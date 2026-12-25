@@ -1,0 +1,51 @@
+import { VitralApiClient } from './vitral-api-client.class';
+import { VitralApiError } from './vitral-api-error.class';
+
+const BASE_URL = 'https://vitral.test';
+
+describe('VitralApiClient', () => {
+    const fetchMock = vi.fn();
+    const answer = (status: number, body?: object) =>
+        fetchMock.mockResolvedValue(new Response(body && JSON.stringify(body), { status }));
+    const lastRequest = () => fetchMock.mock.calls.at(-1)![0] as Request;
+
+    beforeEach(() => {
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('should return what the API answers', async () => {
+        const health = { code: 200, timestamp: '2026-12-25T00:00:00.000Z', uptime: 1 };
+        answer(200, health);
+
+        await expect(new VitralApiClient(BASE_URL).healthCheck()).resolves.toStrictEqual(health);
+        expect(lastRequest().url).toBe(`${BASE_URL}/health-check`);
+        expect(lastRequest().headers.has('cookie')).toBe(false);
+    });
+
+    it('should send the cookie of the user from a server', async () => {
+        answer(200, {});
+
+        await new VitralApiClient(BASE_URL, { cookie: 'session=1' }).healthCheck();
+
+        expect(lastRequest().headers.get('cookie')).toBe('session=1');
+    });
+
+    it('should reject with the status and the reason', async () => {
+        answer(500, { code: 'INTERNAL_SERVER_ERROR', message: 'An error occurred', reason: 'Broken' });
+
+        const error = await new VitralApiClient(BASE_URL).healthCheck().catch((reason) => reason);
+
+        expect(error).toBeInstanceOf(VitralApiError);
+        expect(error).toMatchObject({ status: 500, reason: 'Broken' });
+    });
+
+    it('should reject answers without body', async () => {
+        answer(502);
+
+        await expect(new VitralApiClient(BASE_URL).healthCheck()).rejects.toMatchObject({ status: 502, reason: undefined });
+    });
+});

@@ -1,0 +1,51 @@
+{
+    "header": {
+        "theme": "Cambiar tema",
+        "language": "Idioma",
+        "languages": {
+            "es": "Español",
+            "en": "English"
+        }
+    },
+    "home": {
+        "text": "Tus ficheros, con etiquetas. Las carpetas son reglas que los eligen."
+    },
+    "footer": {
+        "product": "VITRAL // FICHEROS"
+    },
+    "s84": {
+        "close": "Cerrar",
+        "dismiss": "Descartar",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "showPassword": "Mostrar contraseña",
+        "hidePassword": "Ocultar contraseña",
+        "removeChip": "Quitar",
+        "required": "Obligatorio",
+        "optional": "Opcional",
+        "loading": "Cargando",
+        "otpDigitLabel": "Dígito {{index}} de {{length}}",
+        "itemsPerPage": "Por página",
+        "firstPage": "Primera página",
+        "previousPage": "Página anterior",
+        "nextPage": "Página siguiente",
+        "lastPage": "Última página",
+        "rangeLabel": "{{start}}–{{end}} de {{length}}",
+        "sortAscending": "Orden ascendente",
+        "sortDescending": "Orden descendente",
+        "openCalendar": "Abrir calendario",
+        "calendarLabel": "Calendario",
+        "previousMonth": "Mes anterior",
+        "nextMonth": "Mes siguiente",
+        "previousYear": "Año anterior",
+        "nextYear": "Año siguiente",
+        "previousYears": "Años anteriores",
+        "nextYears": "Años siguientes",
+        "switchToMonthView": "Ver meses",
+        "switchToYearView": "Ver años",
+        "today": "Hoy",
+        "stepOptional": "Opcional",
+        "stepCompleted": "Completado",
+        "stepError": "Error"
+    }
+}

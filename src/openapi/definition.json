@@ -1,0 +1,25 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "Vitral",
+        "summary": "Files with tags, and folders that are rules over them",
+        "version": "0.0.0-development"
+    },
+    "servers": [
+        {
+            "url": "http://localhost:4200",
+            "description": "Local server"
+        }
+    ],
+    "tags": [
+        {
+            "name": "Crosscutting",
+            "description": "Operations that belong to no module"
+        }
+    ],
+    "paths": {
+        "/health-check": {
+            "$ref": "./crosscutting/health-check/paths/health-check.path.json"
+        }
+    }
+}

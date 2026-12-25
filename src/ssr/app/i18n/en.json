@@ -1,0 +1,51 @@
+{
+    "header": {
+        "theme": "Toggle theme",
+        "language": "Language",
+        "languages": {
+            "es": "Español",
+            "en": "English"
+        }
+    },
+    "home": {
+        "text": "Your files, with tags. Folders are rules that choose them."
+    },
+    "footer": {
+        "product": "VITRAL // FILES"
+    },
+    "s84": {
+        "close": "Close",
+        "dismiss": "Dismiss",
+        "copy": "Copy",
+        "copied": "Copied",
+        "showPassword": "Show password",
+        "hidePassword": "Hide password",
+        "removeChip": "Remove",
+        "required": "Required",
+        "optional": "Optional",
+        "loading": "Loading",
+        "otpDigitLabel": "Digit {{index}} of {{length}}",
+        "itemsPerPage": "Items per page",
+        "firstPage": "First page",
+        "previousPage": "Previous page",
+        "nextPage": "Next page",
+        "lastPage": "Last page",
+        "rangeLabel": "{{start}}–{{end}} of {{length}}",
+        "sortAscending": "Sorted ascending",
+        "sortDescending": "Sorted descending",
+        "openCalendar": "Open calendar",
+        "calendarLabel": "Calendar",
+        "previousMonth": "Previous month",
+        "nextMonth": "Next month",
+        "previousYear": "Previous year",
+        "nextYear": "Next year",
+        "previousYears": "Previous years",
+        "nextYears": "Next years",
+        "switchToMonthView": "Choose month",
+        "switchToYearView": "Choose year",
+        "today": "Today",
+        "stepOptional": "Optional",
+        "stepCompleted": "Completed",
+        "stepError": "Error"
+    }
+}

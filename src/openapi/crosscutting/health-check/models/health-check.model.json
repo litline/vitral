@@ -1,0 +1,23 @@
+{
+    "type": "object",
+    "required": ["code", "timestamp", "uptime"],
+    "properties": {
+        "code": {
+            "type": "number"
+        },
+        "timestamp": {
+            "type": "string"
+        },
+        "uptime": {
+            "type": "number"
+        },
+        "version": {
+            "type": "string",
+            "description": "Release that runs. Missing when it does not run from an image"
+        },
+        "revision": {
+            "type": "string",
+            "description": "Commit the image was built from"
+        }
+    }
+}

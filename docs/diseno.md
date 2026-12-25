@@ -1,0 +1,345 @@
+# Vitral: diseño de la v1
+
+Estado: **aprobado**, 2026-12-25. Fase 0 terminada, y la base del proyecto creada.
+
+Lo marcado con 🔶, si aparece, es una propuesta pendiente de tu visto bueno. Lo demás está aceptado.
+
+## 1. Qué es
+
+Un gestor de ficheros donde nada se guarda *en* una carpeta. Los ficheros tienen etiquetas y las carpetas son reglas
+que los seleccionan. Es el sucesor de Photron.
+
+Un vitral son trozos de cristal de colores que, con la luz, forman una imagen. Los colores son las etiquetas.
+
+| Pieza | Quién la pone |
+|---|---|
+| Cuentas, login y permisos | Ory, con Bia |
+| Guardar bytes, trocear, deduplicar | Block IO |
+| Ficheros, etiquetas, carpetas, cuotas y transferencias | **Este proyecto** |
+
+**Fuera de la v1:** compartir, versiones, cifrado en el navegador, API S3, y de Photron la zona pública, precios, pedidos y contactos.
+
+## 2. Carpetas
+
+### La regla
+
+Cumple **todos** los grupos y **ninguna** exclusión. Dentro de un grupo basta con uno. Cada elemento es una etiqueta o una carpeta.
+
+```json
+{
+    "all": [
+        { "any": [{ "tag": "foto" }] },
+        { "any": [{ "tag": "2025" }, { "tag": "2026" }] }
+    ],
+    "none": [{ "folder": "Privado" }]
+}
+```
+
+Se lee: *fotos, de 2025 o 2026, que no estén en Privado*. En la base de datos van identificadores, así que renombrar no rompe nada.
+
+### Lo que se cumple siempre
+
+1. **Una subcarpeta solo reduce.** Hereda las reglas de todos sus antepasados, a cualquier profundidad.
+2. **Nombrar una carpeta es nombrar su contenido**, con lo que ella hereda.
+3. **No hay ciclos.** Se comprueba al guardar, contando padres y carpetas nombradas.
+4. **No se mete ni se saca nada de una carpeta.** Solo se cambian etiquetas, y la pantalla avisa de en qué carpetas entrará o saldrá el fichero.
+5. **Lo tirado a la papelera no sale en ninguna carpeta**, tampoco en las que solo tienen exclusiones ("todo menos Trabajo").
+
+### Qué se ve
+
+- **En la raíz:** las carpetas sin padre, los ficheros sin clasificar y, aparte, la [papelera](#papelera).
+- **En una carpeta:** sus subcarpetas y todos los ficheros que la cumplen, también los que salen en una subcarpeta.
+
+**"Sin clasificar" significa que no sale en ninguna carpeta**, no que no tenga etiquetas.
+Con etiquetas automáticas todo fichero tendría alguna, y esa lista estaría siempre vacía.
+Basta con mirar las carpetas de la raíz, porque una subcarpeta nunca añade nada.
+
+### Borrar
+
+- **Una carpeta** borra también sus subcarpetas. No se pierde ningún fichero: solo eran reglas. Si otra carpeta la nombra, no deja y dice cuál.
+- **Una etiqueta** que use alguna carpeta tampoco se puede borrar sin cambiar antes la regla. Si era una exclusión, quitarla haría aparecer ficheros.
+
+## 3. Ficheros
+
+### Subir
+
+1. Se eligen ficheros o una carpeta entera. No hay destino.
+2. El navegador lee las cabeceras y propone etiquetas. No gasta servidor, y se ve al momento.
+3. Se abre el editor (nombre, descripción, etiquetas) **mientras ya se está subiendo**.
+4. Al confirmar, el fichero aparece. Si se cierra antes, queda en "Por preparar".
+
+### Etiquetas o metadatos
+
+| | Ejemplos | Para qué |
+|---|---|---|
+| **Etiqueta automática** | `foto`, `2026`, y cada carpeta de la ruta de origen | Clasificar. Pocas, y se pueden quitar |
+| **Metadato** | Cámara, artista, páginas, duración, ruta original | Distinguir y buscar. En el futuro, reglas |
+
+Si todo fuera etiqueta, habría cientos que nadie usa. Las automáticas se proponen una sola vez: las que quites no vuelven.
+
+Dos ficheros con el mismo nombre conviven. Se distinguen por fecha, tamaño y ruta de origen.
+
+### Papelera
+
+Es una carpeta fija del sistema, no una etiqueta. Se ve en la raíz, aparte de las demás.
+
+- **Su regla es una marca del fichero**, `trashed_at`: la fecha en que se tiró. No se puede editar, borrar ni anidar, y ninguna otra carpeta puede nombrarla.
+- **Lo tirado no sale en ningún otro sitio.** Toda consulta de carpetas, y la de "sin clasificar", lleva `trashed_at is null`.
+- **Las etiquetas se quedan donde están, congeladas.** No hace falta apartarlas en una copia: en la papelera un fichero no se puede editar.
+- **Recuperar es quitar la marca**, y el fichero vuelve solo a sus carpetas. Si entretanto se borró una de sus etiquetas, vuelve sin ella.
+- Sigue ocupando cuota. Se vacía a mano o sola a los 30 días.
+
+La marca es una columna, y no parte de `metadata`, porque la usan todas las consultas y así se puede indexar.
+
+## 4. Transferencias
+
+### Subida
+
+```
+POST /uploads                  reserva cuota → id y tamaño de parte
+PUT  /uploads/{id}/parts/{n}   una parte, con su SHA-256
+GET  /uploads/{id}             qué partes han llegado (así se reanuda)
+POST /uploads/{id}/complete    une las partes en Block IO y borra las sueltas
+```
+
+- **Partes de 16 MiB.** Son la unidad para reintentar y reanudar, vayan por el camino que vayan.
+- **Varias a la vez**, y se ajusta según la velocidad. Block IO rinde bien con cuatro escribiendo.
+- **Una parte que falla se reintenta.** Si no llega, la transferencia falla y lo dice. En Photron se daba por terminada.
+- **Reanudar tras cerrar el navegador:** el servidor sabe qué falta. Chromium puede recordar el fichero; en los demás hay que volver a elegirlo, y se comprueba que es el mismo.
+- Una subida abandonada caduca a los 7 días y libera su cuota.
+
+### Probado con el Block IO real
+
+En el portátil, sin red de por medio, 192 MiB de datos al azar en partes de 16 MiB. Una sola pasada, así que son orientativas:
+
+| Qué | Resultado |
+|---|---|
+| Subir entero | 46 MiB/s |
+| En partes: 1, 4 y 8 a la vez | 39, 65 y 44 MiB/s |
+| Unir 12 partes | 18-42 ms |
+| Bajar por rangos: 1, 4 y 8 a la vez | 363, 306 y 336 MiB/s |
+| ¿Idéntico, con las partes sueltas ya borradas? | Sí |
+| Volver a subir en partes algo ya guardado entero | 2,4 MiB nuevos de 192 |
+
+- Subir en partes apenas estropea la deduplicación: un 1,3 %.
+- Bajar en paralelo **no acelera el disco**. Solo ayuda cuando el límite es la red.
+
+### Guardar en el dispositivo
+
+Lo que ves en Mega es real. He leído su código: baja a un almacén privado del navegador y luego se lo entrega como descarga.
+Tiene tres vías, y guarda en memoria lo pequeño. Su licencia solo permite mirarlo: tomamos la idea, no el código.
+
+**Navegadores: Chrome, Edge y Firefox, en escritorio y Android.** Mac e iOS quedan fuera.
+
+Probado con Chrome 159 y Firefox 161 de escritorio, un fichero de 5 GB, partes de 16 MB desordenadas y solo 2,5 GB de memoria para todo el navegador:
+
+| Vía | Chrome | Firefox | ¿Sigue tras cerrar el navegador? |
+|---|---|---|---|
+| **Almacén privado (OPFS)** | Intacto, +190 MB de memoria | Completo, +105 MB | **Sí.** Matándolo a mitad, siguió donde estaba |
+| Descarga normal, con un *service worker* | Intacto, +143 MB | Intacto, +352 MB | No |
+| Directo al disco | Intacto, +100 MB | No existe | **No.** Quedan 0 bytes y un temporal suelto |
+
+La entrega desde el almacén llegó intacta con 5 GB en Chrome y con 1 GB en Firefox. Con 5 GB en Firefox llegó con su tamaño exacto, pero no se comprobó el contenido.
+
+**Qué vía se usa**
+
+| Caso | Vía |
+|---|---|
+| Lo normal | Almacén privado, y al acabar se entrega como descarga |
+| Ficheros pequeños | En memoria |
+| No hay sitio para dos copias | Directo al disco, o descarga normal donde no exista. Se avisa de que no se podrá reanudar tras cerrar |
+
+Lo que hay que respetar, visto en las pruebas:
+
+- **El almacén necesita el doble de espacio** mientras se entrega. Copiar 5 GB tardó entre 1 y 2 minutos, y la página no sabe cuándo acaba. No se puede borrar el original sin preguntar.
+- **Firefox solo deja 10 GB por sitio** si no se le concede almacenamiento permanente. Al llegar al tope **no da error: escribe de menos**. Hay que pedir el permiso y comprobar cada escritura.
+- **Firefox corta la descarga normal a los 30-40 segundos** y deja un fichero incompleto que parece terminado. Se evita mandando una señal al *service worker* cada 5 segundos: así aguantó 10 minutos.
+- **El límite que anuncia Chrome no es fiable:** en escritorio decía entre 11 y 15 GB, y aceptó uno de 12. En Android decía 2 GB, y guardó uno de 5. No sirve para rechazar un fichero de antemano.
+- Primero se guarda la parte y después se apunta como hecha. Así un corte repite una parte, pero nunca la da por buena sin estarlo.
+
+**En Android, con Chrome 152, el almacén también funciona:** tras cerrar el navegador siguió con 171 de las 320 partes ya guardadas, y los 5 GB entregados en Descargas llegaron intactos. Las otras dos vías y Firefox para Android no están probados.
+
+La prueba está en `pruebas/ficheros-grandes`.
+
+## 5. Sacar los datos del túnel
+
+**Es obligatorio, no una mejora.** Cloudflare exige sus servicios de pago para servir "video and other large files" en los planes
+que no son Enterprise ([condiciones][cf-terms]), y [aclara][cf-video] que incluye las direcciones públicas de Tunnel.
+
+La web y la API siguen por el túnel. Los bytes van **directos entre tu casa y el dispositivo (P2P), sin abrir ningún puerto**.
+
+### Cómo se encuentran los dos lados
+
+Cada uno pregunta a un servidor STUN qué dirección se ve desde fuera, se las cambian a través de la API, y se llaman a la vez (*hole punching*).
+
+- **Tu router lo permite.** Desde el portátil y desde el nodo, tres servidores STUN vieron el mismo puerto de salida.
+- **La red de los pods de k3s no.** Cambia el puerto para cada destino y la conexión directa falla. La solución está abajo.
+- **Depende también del otro lado.** Tu operador móvil lo permitió en la prueba de abajo. Otros, o algunas wifis públicas, pueden impedirlo. Un [estudio con libp2p][punch] mide en torno a un 70 % de éxito.
+- **En casa va por la red local** sin tocar el DNS: los dos lados también se dan su dirección interna.
+
+### Pruebas reales: móvil con datos, 2026-12-25
+
+Un Android con Chrome y sin wifi, sin abrir puertos ni usar intermediario. Una sola pasada en cada sitio. Media en Mbps:
+
+| Camino | Portátil, por wifi | Clúster, red del pod | Clúster, red del nodo |
+|---|---|---|---|
+| **¿Conexión directa?** | Sí, en 0,5 s | **No** | **Sí, en 0,2 s** |
+| Bajada, 1 conexión | 4 | – | 11 |
+| Bajada, 4 conexiones | sin medir | – | 10 |
+| **Bajada, 8 conexiones** | **31** | – | **50** (69 en el mejor segundo) |
+| Bajada, 16 conexiones | sin medir | – | 9 |
+| Bajada, 24 conexiones | 18 | – | sin medir |
+| Subida, 8 conexiones | 12 | – | 12 |
+| Por un túnel de Cloudflare | 11 | 35 | 48 |
+| Lo que daba el móvil contra Cloudflare | sin medir | 30 | 21 |
+
+- **El P2P ya no parece el límite:** con 8 conexiones igualó o superó lo que daba el móvil contra Cloudflare. La red móvil varía mucho de un minuto a otro, así que las cifras sueltas son orientativas.
+- **Más conexiones no siempre es mejor.** Con 16 la respuesta subió a 350 ms, y con 24 a 290. El número tiene que ajustarse solo, vigilando ese retraso.
+- **Algunas conexiones no se abren:** 7 de 8, 14 de 16 y 20 de 24. Las partes se reparten entre las que sí funcionan.
+- **Falta** saber hasta dónde llega con un dispositivo más rápido, en otra fibra.
+
+### Las transferencias, en un servicio aparte
+
+Solo la red del nodo (`hostNetwork`) permite la conexión directa, pero ahí Kubernetes no aplica las `NetworkPolicy`. Por eso conviene separar:
+
+- **La web y la API**, en la red normal de pods, protegidas como las demás.
+- **Un servicio de transferencias** en la red del nodo, lo más pequeño posible: mueve partes entre Block IO y el dispositivo, y nada más. Sin base de datos y sin sesiones.
+- **Solo hace lo que la API le firma:** "este dispositivo puede bajar estas partes de este fichero, hasta tal hora".
+- **No escucha peticiones de nadie:** es él quien se conecta a la API y espera encargos. Los puertos UDP de cada conexión directa sí quedan en el nodo, cifrados y solo mientras dura.
+
+### Navegador o aplicación
+
+Un navegador solo puede hacer esto con WebRTC. Una aplicación puede usar QUIC, y la diferencia es enorme.
+
+Medido en el portátil con una red simulada, sin límite de ancho de banda. Descarga, una pasada, en Mbps:
+
+| Camino | 20 ms de ida y vuelta | 40 ms y 0,1 % de pérdidas |
+|---|---|---|
+| WebRTC, 1 conexión, sin ajustar | 22 | 5 |
+| WebRTC, 1 conexión, ajustado | 90 | 7 |
+| WebRTC, 8 conexiones, ajustado | 222 | 88 |
+| WebRTC, 24 conexiones, ajustado | 270 | 179 |
+| QUIC nativo, 1 conexión (Cubic) | 390 | 73 |
+| **QUIC nativo, 1 conexión (BBR)** | **2.208** | **2.243** |
+
+- **Aquí tu idea de los chunks en paralelo vuelve a ser la clave:** en el navegador, pasar de 1 a 24 conexiones multiplica la velocidad por 3 en la primera red y por 25 en la segunda.
+- De subida, WebRTC con 8 conexiones dio 278 y 92 Mbps.
+- Chrome 129 y `node-datachannel`. Incluso sin distancia, WebRTC se quedó en unos 330 Mbps.
+- BBR apenas frena cuando se pierden datos. En una red real el límite será la fibra, no esas cifras.
+- **Otro navegador no lo arregla:** todos tienen solo WebRTC. Chrome tiene una API de *sockets* directos, pero [solo para aplicaciones aisladas en ChromeOS][sockets].
+
+### Qué camino se usa
+
+| Desde | Camino | Para qué |
+|---|---|---|
+| **La web, en cualquier navegador** | WebRTC, con varias conexiones | Usarlo en cualquier sitio, sin instalar nada |
+| **Una aplicación** | QUIC, con [iroh][iroh] | Velocidad máxima, ficheros enormes, escribir directo al disco |
+| **Si no logran verse** | Ninguno: se avisa | No gastar dinero |
+
+- **iroh** es una librería en Rust, como Block IO, con licencia MIT o Apache. Hace el *hole punching* y cifra. También se usa desde Node. En el navegador [solo funciona con intermediario][iroh-web], por eso la web necesita WebRTC.
+- **La aplicación sería Tauri:** la misma web de Angular en una ventana, con un núcleo en Rust. Sirve para escritorio y móvil. Electron también valdría, pero pesa más.
+- **Sin intermediario de pago.** El TURN de Cloudflare da 1.000 GB gratis al mes, pero después [no se corta: cobra 0,05 $ por GB][turn], y solo ofrece [avisos por correo][alerts]. Queda descartado.
+- **Si no hay conexión directa, se dice claro:** "esta red no permite conectar con Vitral, prueba con otra wifi o con datos". Cuando exista la aplicación, se ofrecerá también.
+- **La aplicación ayuda, pero no lo garantiza:** choca con la misma red. Su ventaja es que iroh tiene [intermediarios públicos gratuitos, con velocidad limitada][iroh-relay]. Los datos pasan cifrados.
+- **Primero la web, después la aplicación.** El código de transferencias pide "la parte 7 del fichero X" y no sabe por qué camino llega.
+
+En los dos casos, bajar desde fuera nunca irá más rápido que la subida de tu fibra.
+
+### Descartado
+
+- **Abrir un puerto.** Sería lo más sencillo, pero decidiste mantener cero puertos.
+- **UPnP**, que abre el puerto solo. Es lo mismo por la puerta de atrás: hay que comprobar que iroh no lo use, y desactivarlo.
+
+## 6. PostgreSQL o MongoDB
+
+**PostgreSQL.** La rigidez se evita con una columna `jsonb`: lo que todos los ficheros comparten son columnas, y lo que depende del tipo va libre.
+
+Probado con 200.000 ficheros, la mitad de un mismo usuario, y 300 etiquetas:
+
+| Consulta | PostgreSQL, etiquetas en lista | PostgreSQL, tabla intermedia | MongoDB |
+|---|---|---|---|
+| Regla amplia, primera página | **1,1 ms** | 2,3 ms | 129 ms |
+| Regla anidada con exclusiones, primera página | **12 ms** | 57 ms | 178 ms |
+| Regla poco frecuente, primera página | **3,0 ms** | 140 ms | 3,2 ms |
+| Sin clasificar, con 40 carpetas | **64 ms** | - | 474 ms |
+| Buscar por un metadato libre | 2,1 ms | - | **1,2 ms** |
+
+- Todas devolvieron lo mismo en las tres. Mediana de 15 repeticiones, con PostgreSQL 16 y MongoDB 8.2.
+- Mongo podría mejorar con otros índices. No he buscado los óptimos.
+- **Un tipo de fichero nuevo, con metadatos que nadie había declarado, entró y se pudo buscar sin migrar nada.**
+
+Lo que decide no es solo la velocidad: cuotas, ciclos y borrados necesitan transacciones. Además, PostgreSQL ya está en tu clúster.
+
+### Tablas
+
+| Tabla | Qué guarda |
+|---|---|
+| `files` | Dueño, nombre, descripción, tamaño, tipo, fechas, `tag_ids int[]`, `metadata jsonb`, blob, estado, `trashed_at` |
+| `tags` | Dueño, nombre (único por dueño), color |
+| `folders` | Dueño, padre, nombre, `rule jsonb` |
+| `uploads`, `upload_parts` | Subidas a medias y los blobs de cada parte |
+| `quotas` | Límite, usado y reservado por persona |
+| `blob_deletions` | Blobs pendientes de borrar en Block IO |
+
+El precio de la lista: PostgreSQL no vigila que cada etiqueta exista. Al borrar una, hay que quitarla de sus ficheros en la misma transacción.
+
+## 7. Hablar con Block IO
+
+Directo por HTTP, detrás de una interfaz propia, por si algún día cambia.
+
+- **Primero el blob, después la base de datos.** Un corte deja un blob suelto, nunca un fichero que apunta a nada.
+- **Al borrar, al revés:** se quita el fichero y se apunta el blob en `blob_deletions`, en la misma transacción. Un proceso lo borra y reintenta.
+- **Limpieza periódica:** compara `GET /blobs` con la base de datos y borra los sueltos con más de 24 h. No toca las partes de subidas vivas.
+- **Cada blob lleva dueño, nombre y fecha** en sus metadatos, para recuperar algo si se pierde la base de datos. Las etiquetas no: cambian, y esos metadatos no se pueden modificar.
+- Admite 64 transferencias a la vez. Un `503 TOO_MANY_TRANSFERS` se reintenta.
+
+**La API S3** podrá vivir aquí, como propones: es quien conoce a los usuarios. Queda un choque por resolver: en S3 cada nombre es único, y aquí no.
+El diseño de Block IO la describe como una pieza aparte sin usuarios; habrá que actualizarlo.
+
+## 8. Usuarios y cuotas
+
+- **OAuth2 con Hydra**, y las pantallas de Bia. El servidor guarda la sesión, y el navegador nunca ve los tokens.
+- **Entra quien tenga `use` sobre `Application:vitral`** en Keto. El modelo actual ya lo permite.
+- **Cada fichero es de su dueño, y eso está en PostgreSQL.** Nada por fichero en Keto mientras no se comparta.
+- **La cuota cuenta lo que pesa el fichero**, no lo que ocupa tras deduplicar. Si no, dependería de lo que suban los demás.
+- Se reserva al empezar a subir, y cuentan la papelera y las subidas a medias. Hay además un límite total, menor que el disco.
+
+**Compartir, más adelante:** tu idea encaja como una etiqueta especial, "compartido con X", que nunca se pone sola.
+Así una etiqueta normal mal puesta no publica nada.
+
+## 9. Código
+
+Mismo stack y organización que Bia: Angular con SSR y Shell 84, Express, Inversify, contrato OpenAPI con cliente tipado, y Vitest.
+
+- Sin `express.json()` en las rutas de partes: el cuerpo es el fichero.
+- Traducir una regla a SQL es una función pura, y lo que más pruebas llevará.
+
+## 10. Fases
+
+| Fase | Resultado | Se da por buena cuando |
+|---|---|---|
+| 0 | Pruebas de riesgo: P2P real, y guardar ficheros grandes | ✅ Conexión directa del móvil con el clúster. ✅ 5 GB guardados en Chrome y Firefox de escritorio, y en Chrome para Android. **Terminada** |
+| 1 | Entrar, subir, bajar y cuotas | Un fichero de 10 GB va y vuelve idéntico, cortando la red a mitad |
+| 2 | Etiquetas, editor, carpetas, raíz y papelera | Las reglas de la sección 2 tienen sus pruebas |
+| 3 | Reanudar tras cerrar, subir carpetas, metadatos | Subir una carpeta de fotos y encontrarla ya clasificada |
+| 4 | Aplicación de escritorio, con QUIC | Va más rápido que la web en la misma red |
+| 5 | En el clúster | Lo usas tú a diario. **Con copias de seguridad antes de guardar algo único** |
+
+### Pendiente en el clúster
+
+En su propio *namespace*, `vitral`:
+
+- El servicio de transferencias, con la red del nodo (`hostNetwork`). Desde el nodo ya se llega a Block IO.
+- Permitir que la API, y solo ella, llegue al puerto 8080 de Block IO, para borrar y limpiar. Hoy no puede ningún pod de la red normal.
+- Poner `ACCESS_TOKEN` en Block IO. Con un servicio en la red del nodo deja de ser opcional.
+- Crear el rol y la base de datos en PostgreSQL, y el cliente OAuth2 en Hydra.
+
+[cf-terms]: https://www.cloudflare.com/service-specific-terms-application-services/
+[cf-video]: https://developers.cloudflare.com/fundamentals/reference/policies-compliances/delivering-videos-with-cloudflare/
+[punch]: https://arxiv.org/pdf/2510.27500v1
+[sockets]: https://developer.chrome.com/docs/iwa/direct-sockets
+[iroh]: https://github.com/n0-computer/iroh
+[iroh-web]: https://docs.iroh.computer/languages/wasm-browser.md
+[alerts]: https://developers.cloudflare.com/billing/manage/budget-alerts/
+[iroh-relay]: https://iroh.computer/blog/v1
+[turn]: https://developers.cloudflare.com/realtime/sfu/platform/pricing/

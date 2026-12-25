@@ -1,0 +1,45 @@
+/* Tokens, fonts and base styles come from @xutyxd/shell-84 (angular.json > styles) */
+
+a {
+    color: var(--s84-primary);
+}
+
+/* Chassis of every screen: top bar, content, footer */
+.vitral-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.vitral-main {
+    flex: 1;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--s84-width-console, 1040px);
+    margin: 0 auto;
+    padding: var(--s84-space-2xl) var(--s84-space-md);
+}
+
+.vitral-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s84-space-sm);
+    color: inherit;
+    text-decoration: none;
+}
+
+.vitral-logo {
+    display: block;
+    width: 28px;
+    height: 28px;
+}
+
+.vitral-title {
+    margin: 0;
+    color: var(--s84-on-surface);
+}
+
+.vitral-muted {
+    margin: 0;
+    color: var(--s84-on-surface-variant);
+}

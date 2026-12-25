@@ -1,0 +1,20 @@
+# Dependencies and builds
+/node_modules
+/dist
+/coverage
+/.angular
+*.tsbuildinfo
+
+# Generated from src/openapi/definition.json (npm run openapi:build)
+/src/openapi/specification.json
+/src/openapi/specification.d.ts
+
+# Local settings
+.env
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea
+
+# Photron, the project this one comes from (not part of the repository)
+/refs
