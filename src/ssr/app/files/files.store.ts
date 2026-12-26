@@ -57,6 +57,11 @@ export class FilesStore {
     public readonly missing = this.notThere.asReadonly();
     /** Uploads that another visit left halfway, and this browser does not remember: it needs the file again to go on */
     public readonly unfinished = computed(() => {
+        // They would be asked for a moment, and then not
+        if (this.transfers.recalling()) {
+            return [];
+        }
+
         this.transfers.items();
         const here = this.transfers.uploadIds();
         const remembered = new Set(this.transfers.unfinished().flatMap(({ entries }) => entries.map(fileKey)));

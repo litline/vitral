@@ -116,6 +116,21 @@ Tiene que decir `Connected with the API`. No hay que crear secretos ni abrir pue
 npm run build:app
 ```
 
+**El de Android** se firma con una clave que solo tienes tú. Créala una vez:
+
+```bash
+sh scripts/android-key.sh
+```
+
+- Queda en `~/.config/vitral`, fuera del repositorio. **Guarda una copia de sus dos ficheros en otro sitio**: un móvil solo acepta una versión nueva si lleva la misma clave. Si se pierde, hay que desinstalar la aplicación y volver a instalarla.
+- Para hacer solo ese instalador: `npm run build:app -- android`.
+- Para instalarlo con el móvil conectado por USB y la depuración activada: `adb install -r dist/app/Vitral_<versión>_arm64.apk`.
+- También vale copiar el fichero al móvil y abrirlo. Android pedirá permiso para instalar aplicaciones de ese origen.
+- **Google va a exigir que los autores se identifiquen.** Desde septiembre de 2026 en Brasil, Indonesia, Singapur y Tailandia, y [en el resto durante 2027][verificacion]. Lo no registrado se podrá seguir instalando por USB o con [un proceso más largo][verificacion-2].
+
+[verificacion]: https://android-developers.googleblog.com/2026/03/android-developer-verification.html
+[verificacion-2]: https://android-developers.googleblog.com/2026/06/android-developer-verification.html
+
 Si los publicas en alguna página, ponla en la variable `APP_URL` de `vitral`: se ofrecerá a quien esté en una red donde el navegador no puede conectar.
 
 ## Si algo va mal
@@ -127,6 +142,7 @@ Si los publicas en alguna página, ponla en la variable `APP_URL` de `vitral`: s
 | "Todavía no puedes entrar" | El paso 5. Los permisos se recuerdan 30 segundos |
 | Las transferencias no empiezan | `kubectl -n vitral logs deploy/vitral-transfer`. Tiene que decir `Connected with the API` |
 | La aplicación abre el navegador para entrar, pero no entra | Que Vitral sea de una versión con ese login. La aplicación y la web tienen que ser las dos posteriores a la 1.3.0 |
+| La de Android abre el navegador, entras, y no vuelve | Que Vitral sea de una versión que conozca la de Android: la posterior a la 1.3.1 |
 | La aplicación no transfiere, y la web sí | El contenedor `quic` del mismo pod, con la orden de arriba |
 | "Esta red no permite conectar" | Es la red del dispositivo. Prueba con otra |
 

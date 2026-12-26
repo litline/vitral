@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- It is added to the one that Tauri generates for the app -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To get photos as they are. It does not let see any that the user has not chosen -->
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- From Android 17 on, for when Vitral is in the same network. Without it, everything goes through a relay -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+
+    <!-- The session is only of this phone: it does not go to the copies of Google -->
+    <application
+        android:allowBackup="false">
+        <activity
+            android:name="dev.xuty.vitral.MainActivity"
+            android:exported="true">
+            <!-- The browser comes back from the login (RFC 8252) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dev.xuty.vitral" />
+            </intent-filter>
+
+            <!-- One file. Without text/plain: it is how links are shared, and there is nothing to keep in them -->
+            <intent-filter android:label="@string/vitral_share">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/*" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/markdown" />
+            </intent-filter>
+            <intent-filter android:label="@string/vitral_share">
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".TransferJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>
+</manifest>

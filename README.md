@@ -56,7 +56,7 @@ npm run start:transfer                    # in another terminal: without it noth
 | `src/metadata/` | What a file says about itself, and how to take its location out     |
 | `src/server/`   | Express + Inversify, one folder per module                          |
 | `src/transfer/` | `browser/`, `service/`, the `protocol/` between them, and `app/`, for the page inside of the app |
-| `native/`       | Rust: the `app`, its transfer `service`, and the `client` and `protocol` they share |
+| `native/`       | Rust: the `app`, its transfer `service`, the `client` and `protocol` they share, and what is only of `android` |
 | `src/block-io/` | Client of Block IO                                                  |
 | `src/ssr/`      | Angular with [Lucernario](https://github.com/xutyxd/lucernario)     |
 | `mocks/`        | Fixtures of the specs (`@mocks/*`)                                  |
@@ -72,7 +72,12 @@ else opens in the browser. Logging in too: the app never sees a password.
 npm run start:quic                                             # with the server running
 VITRAL_URL=http://localhost:4300 npm run build:app             # for this machine
 npm run build:app                                              # for vitral.xuty.dev
+npm run build:app -- android                                   # only one of them: linux, windows or android
 ```
+
+In Android (14 or newer) the files are `content://` addresses instead of paths, and the transfers go on without the
+screen. What is only of Android is a plugin of Tauri, `native/android`, in Kotlin. The project in `native/app/gen` is
+generated each time: do not change it by hand. The APK needs a key: `sh scripts/android-key.sh` creates it, only once.
 
 The tests of Rust, in `native/`: `cargo test`. The app itself is not in them because it needs the libraries of the desktop.
 

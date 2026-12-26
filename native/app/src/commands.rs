@@ -6,14 +6,14 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
-use tauri_plugin_dialog::{DialogExt, FilePath};
-use tauri_plugin_opener::OpenerExt;
 use tokio::sync::oneshot;
 
 use vitral_client::{Client, ClientError, Files, Node, Patch, Picked, Piece, SharedLink};
 
+use crate::system;
+
 /// They are the ones that build.rs declares
-pub const ALL: [&str; 16] = [
+pub const ALL: [&str; 18] = [
     "device",
     "connect",
     "link",
@@ -30,6 +30,8 @@ pub const ALL: [&str; 16] = [
     "discard",
     "clean",
     "reveal",
+    "background",
+    "theme",
 ];
 
 pub struct App {
@@ -38,7 +40,15 @@ pub struct App {
     files: Files,
     /// Parts that are moving, by the name that the page gives them
     moving: Mutex<HashMap<String, oneshot::Sender<()>>>,
-    dropped: Mutex<Option<Channel<Chosen>>>,
+    given: Mutex<Given>,
+}
+
+/// What arrives without the page asking for it: dropped in the window, or shared by another application
+#[derive(Default)]
+struct Given {
+    page: Option<Channel<Chosen>>,
+    /// It arrived before the page
+    waiting: Option<Chosen>,
 }
 
 impl App {
@@ -48,8 +58,18 @@ impl App {
             link: SharedLink::default(),
             files,
             moving: Mutex::default(),
-            dropped: Mutex::default(),
+            given: Mutex::default(),
         }
+    }
+
+    /// The page that was there is not the one that is coming
+    pub fn forget_page(&self) {
+        self.given.lock().unwrap().page = None;
+    }
+
+    #[cfg(target_os = "android")]
+    pub async fn network_changed(&self) {
+        self.client.network_changed().await;
     }
 
     /// Until it ends or the page cancels it
@@ -74,7 +94,7 @@ pub struct Failure {
 }
 
 impl Failure {
-    fn new(code: &str) -> Self {
+    pub fn new(code: &str) -> Self {
         Self { code: code.to_owned() }
     }
 }
@@ -95,11 +115,11 @@ fn unreadable(_: std::io::Error) -> Failure {
     Failure::new("UNREADABLE")
 }
 
-fn not_saved(_: std::io::Error) -> Failure {
+pub fn not_saved(_: std::io::Error) -> Failure {
     Failure::new("NOT_SAVED")
 }
 
-type Answer<T> = Result<T, Failure>;
+pub type Answer<T> = Result<T, Failure>;
 
 #[derive(Clone, Serialize)]
 pub struct Chosen {
@@ -140,7 +160,8 @@ pub fn device(app: State<'_, App>) -> String {
 }
 
 #[tauri::command]
-pub async fn connect(app: State<'_, App>, node: Node, ticket: String) -> Answer<()> {
+pub async fn connect(handle: AppHandle, app: State<'_, App>, node: Node, ticket: String) -> Answer<()> {
+    system::prepare(&handle, &node.addresses).await;
     app.link.open(&app.client, &node, ticket).await?;
 
     Ok(())
@@ -155,13 +176,21 @@ pub async fn link(app: State<'_, App>) -> Answer<LinkState> {
     }))
 }
 
-/// Folders can have thousands of files: the window goes on meanwhile
-async fn choose(app: &AppHandle, paths: Vec<PathBuf>) -> Answer<Chosen> {
+/// Reading and writing can take a while, and the window goes on meanwhile
+async fn with_files<T: Send + 'static>(
+    app: &AppHandle,
+    work: impl FnOnce(&Files) -> std::io::Result<T> + Send + 'static,
+) -> std::io::Result<T> {
     let app = app.clone();
-    let work = move || app.state::<App>().files.pick(paths);
-    let (roots, files) = tauri::async_runtime::spawn_blocking(work)
+
+    tauri::async_runtime::spawn_blocking(move || work(&app.state::<App>().files))
         .await
-        .map_err(|_| Failure::new("UNREADABLE"))?
+        .map_err(std::io::Error::other)?
+}
+
+async fn choose(app: &AppHandle, paths: Vec<PathBuf>) -> Answer<Chosen> {
+    let (roots, files) = with_files(app, move |files| files.pick(paths))
+        .await
         .map_err(unreadable)?;
 
     Ok(Chosen { roots, files })
@@ -170,47 +199,44 @@ async fn choose(app: &AppHandle, paths: Vec<PathBuf>) -> Answer<Chosen> {
 /// Nothing when the user changes its mind
 #[tauri::command]
 pub async fn pick(handle: AppHandle, folder: bool) -> Answer<Option<Chosen>> {
-    let (tell, told) = oneshot::channel::<Option<Vec<FilePath>>>();
-    let dialog = handle.dialog().file();
-
-    if folder {
-        dialog.pick_folder(move |one| void(tell.send(one.map(|path| vec![path]))));
-    } else {
-        dialog.pick_files(move |some| void(tell.send(some)));
+    match system::pick(&handle, folder).await {
+        Some(paths) => choose(&handle, paths).await.map(Some),
+        None => Ok(None),
     }
-
-    let Ok(Some(chosen)) = told.await else {
-        return Ok(None);
-    };
-    let paths = chosen.into_iter().filter_map(|path| path.into_path().ok()).collect();
-
-    choose(&handle, paths).await.map(Some)
 }
-
-fn void<T>(_: T) {}
 
 #[tauri::command]
 pub async fn open_again(handle: AppHandle, roots: Vec<String>) -> Answer<Vec<Picked>> {
-    tauri::async_runtime::spawn_blocking(move || handle.state::<App>().files.open_again(&roots))
+    with_files(&handle, move |files| Ok(files.open_again(&roots)))
         .await
-        .map_err(|_| Failure::new("UNREADABLE"))
+        .map_err(unreadable)
 }
 
-/// Tells the page what is dropped in the window. Only the last one that asks
+/// Tells the page what is given to the window. Only the last one that asks
 #[tauri::command]
 pub fn on_drop(app: State<'_, App>, chosen: Channel<Chosen>) {
-    *app.dropped.lock().unwrap() = Some(chosen);
+    let mut given = app.given.lock().unwrap();
+
+    if let Some(waiting) = given.waiting.take() {
+        let _ = chosen.send(waiting);
+    }
+
+    given.page = Some(chosen);
 }
 
-pub fn dropped(handle: &AppHandle, paths: Vec<PathBuf>) {
+pub fn give(handle: &AppHandle, paths: Vec<PathBuf>) {
     let handle = handle.clone();
 
     tauri::async_runtime::spawn(async move {
         if let Ok(chosen) = choose(&handle, paths).await {
-            let channel = handle.state::<App>().dropped.lock().unwrap().clone();
+            let app = handle.state::<App>();
+            let mut given = app.given.lock().unwrap();
 
-            if let Some(channel) = channel {
-                let _ = channel.send(chosen);
+            match &given.page {
+                Some(page) => {
+                    let _ = page.send(chosen);
+                }
+                None => given.waiting = Some(chosen),
             }
         }
     });
@@ -218,27 +244,30 @@ pub fn dropped(handle: &AppHandle, paths: Vec<PathBuf>) {
 
 #[tauri::command]
 pub async fn read(handle: AppHandle, file: String, offset: u64, length: u64) -> Answer<Response> {
-    let work = move || handle.state::<App>().files.read(&file, offset, length);
-    let data = tauri::async_runtime::spawn_blocking(work)
+    with_files(&handle, move |files| files.read(&file, offset, length))
         .await
-        .map_err(|_| Failure::new("UNREADABLE"))?;
-
-    Ok(Response::new(data.map_err(unreadable)?))
+        .map(Response::new)
+        .map_err(unreadable)
 }
 
 #[tauri::command]
-pub async fn create(app: State<'_, App>, name: String) -> Answer<String> {
-    app.files.create(&name).map_err(not_saved)
+pub async fn create(handle: AppHandle, name: String) -> Answer<String> {
+    with_files(&handle, move |files| files.create(&name))
+        .await
+        .map_err(not_saved)
 }
 
 /// Whether a download of another visit is still there
 #[tauri::command]
-pub async fn resume(app: State<'_, App>, target: String) -> Answer<()> {
-    app.files.target(&target).map(|_| ()).map_err(not_saved)
+pub async fn resume(handle: AppHandle, target: String) -> Answer<()> {
+    with_files(&handle, move |files| files.target(&target).map(|_| ()))
+        .await
+        .map_err(not_saved)
 }
 
 #[tauri::command]
 pub async fn put(
+    handle: AppHandle,
     app: State<'_, App>,
     lane: String,
     place: Place,
@@ -246,9 +275,11 @@ pub async fn put(
     moved: Channel<u64>,
 ) -> Answer<()> {
     let link = app.link.get().await.ok_or_else(|| Failure::new("LOST"))?;
-    let path = app.files.path(&place.file).map_err(unreadable)?;
+    let file = with_files(&handle, move |files| files.open(&place.file))
+        .await
+        .map_err(unreadable)?;
     let piece = Piece {
-        path: &path,
+        file,
         offset: place.offset,
         length: place.length,
     };
@@ -269,11 +300,19 @@ pub async fn put(
 }
 
 #[tauri::command]
-pub async fn get(app: State<'_, App>, lane: String, place: Place, moved: Channel<u64>) -> Answer<()> {
+pub async fn get(
+    handle: AppHandle,
+    app: State<'_, App>,
+    lane: String,
+    place: Place,
+    moved: Channel<u64>,
+) -> Answer<()> {
     let link = app.link.get().await.ok_or_else(|| Failure::new("LOST"))?;
-    let path = app.files.target(&place.file).map_err(not_saved)?;
+    let file = with_files(&handle, move |files| files.target(&place.file))
+        .await
+        .map_err(not_saved)?;
     let piece = Piece {
-        path: &path,
+        file,
         offset: place.offset,
         length: place.length,
     };
@@ -328,28 +367,52 @@ pub fn cancel(app: State<'_, App>, lane: String) {
 
 /// Returns the name it has in the folder of downloads
 #[tauri::command]
-pub async fn finish(app: State<'_, App>, target: String, size: u64) -> Answer<String> {
-    app.files.finish(&target, size).map_err(not_saved)
+pub async fn finish(handle: AppHandle, target: String, size: u64) -> Answer<String> {
+    with_files(&handle, move |files| files.finish(&target, size))
+        .await
+        .map_err(not_saved)
 }
 
 #[tauri::command]
-pub async fn discard(app: State<'_, App>, target: String) -> Answer<()> {
-    app.files.discard(&target).map_err(not_saved)
+pub async fn discard(handle: AppHandle, target: String) -> Answer<()> {
+    with_files(&handle, move |files| files.discard(&target))
+        .await
+        .map_err(not_saved)
 }
 
 /// Forgets everything that another visit left, except what is still of use
 #[tauri::command]
-pub async fn clean(app: State<'_, App>, keep: Vec<String>) -> Answer<()> {
-    app.files.clean(&keep).map_err(not_saved)
+pub async fn clean(handle: AppHandle, keep: Vec<String>) -> Answer<()> {
+    with_files(&handle, move |files| files.clean(&keep))
+        .await
+        .map_err(not_saved)
 }
 
-/// Opens the folder where a download is
+/// Shows where a download is or, in a phone, opens it
 #[tauri::command]
 pub async fn reveal(handle: AppHandle, target: String) -> Answer<()> {
-    let path = handle.state::<App>().files.finished(&target).map_err(not_saved)?;
+    let place = handle.state::<App>().files.finished(&target).map_err(not_saved)?;
 
-    handle
-        .opener()
-        .reveal_item_in_dir(path)
-        .map_err(|_| Failure::new("NOT_SAVED"))
+    system::reveal(&handle, place).await
+}
+
+/// How the transfers go, in the words of the page
+#[derive(Clone, Deserialize, Serialize)]
+pub struct Notice {
+    title: String,
+    text: String,
+    /// From 0 to 100. Without it, everything has ended
+    percent: Option<u8>,
+}
+
+/// Phones stop what is not seen, except if it says what it is doing. Nothing takes the notice away
+#[tauri::command]
+pub async fn background(handle: AppHandle, notice: Option<Notice>) {
+    system::background(&handle, notice).await;
+}
+
+/// The user can choose another one than the one of the device, and the bars of a phone are around the page
+#[tauri::command]
+pub async fn theme(handle: AppHandle, dark: bool) {
+    system::theme(&handle, dark).await;
 }

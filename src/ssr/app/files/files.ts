@@ -1,4 +1,4 @@
-import { afterNextRender, Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -121,8 +121,21 @@ export class Files {
 
     constructor() {
         // The window of the app does not tell the page what is dropped: it does it itself
-        afterNextRender(async () => {
-            await (await this.transfers.app)?.onDrop((picked) => void this.offer(picked));
+        effect(() => {
+            const { given } = this.transfers;
+            const picked = given();
+
+            if (picked) {
+                given.set(undefined);
+                untracked(() => {
+                    // Whoever shared it may not let read it, and without this nothing would happen
+                    if (picked.files.length) {
+                        void this.offer(picked);
+                    } else {
+                        this.feedback.refuse('files.unreadable');
+                    }
+                });
+            }
         });
     }
 

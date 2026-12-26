@@ -14,34 +14,59 @@ const READING: Duration = Duration::from_secs(5);
 /// Longer than any request that a browser makes here
 const LONGEST: usize = 16 << 10;
 
-/// Logging in happens in the browser of the user, not here: it has the passwords, the passkeys and maybe the session.
-/// It gives back a code to a port that only this device reaches, and the code is of no use without the verifier
+/// What the app keeps while the browser logs in: what comes back is of no use without it
 /// (`src/server/auth/services/app-login.service.ts`)
-pub struct Login {
-    listener: TcpListener,
-    pub verifier: String,
-}
+#[derive(Clone)]
+pub struct Secret(String);
 
-impl Login {
-    pub async fn new() -> io::Result<Self> {
+impl Secret {
+    pub fn new() -> io::Result<Self> {
         let mut secret = [0; 32];
 
         SystemRandom::new()
             .fill(&mut secret)
             .map_err(|_| io::Error::other("there is nothing random"))?;
 
+        Ok(Self(BASE64URL_NOPAD.encode(&secret)))
+    }
+
+    pub fn verifier(&self) -> &str {
+        &self.0
+    }
+
+    /// What the page of the login needs to come back here: `app` says how
+    pub fn query(&self, app: &str) -> String {
+        let challenge = BASE64URL_NOPAD.encode(digest(&SHA256, self.0.as_bytes()).as_ref());
+
+        format!("app={app}&challenge={challenge}")
+    }
+
+    /// Codes come from outside, and end inside of a script
+    pub fn is_code(text: &str) -> bool {
+        text.len() == 43
+            && text
+                .chars()
+                .all(|char| char.is_ascii_alphanumeric() || "-_".contains(char))
+    }
+}
+
+/// Logging in happens in the browser of the user, not here: it has the passwords, the passkeys and maybe the session.
+/// It gives back a code to a port that only this device reaches
+pub struct Login {
+    listener: TcpListener,
+    pub secret: Secret,
+}
+
+impl Login {
+    pub async fn new() -> io::Result<Self> {
         Ok(Self {
             listener: TcpListener::bind(("127.0.0.1", 0)).await?,
-            verifier: BASE64URL_NOPAD.encode(&secret),
+            secret: Secret::new()?,
         })
     }
 
-    /// What the page of the login needs to come back here
     pub fn query(&self) -> io::Result<String> {
-        let port = self.listener.local_addr()?.port();
-        let challenge = BASE64URL_NOPAD.encode(digest(&SHA256, self.verifier.as_bytes()).as_ref());
-
-        Ok(format!("app={port}&challenge={challenge}"))
+        Ok(self.secret.query(&self.listener.local_addr()?.port().to_string()))
     }
 
     /// Nothing when the user leaves it for another moment
@@ -96,12 +121,8 @@ async fn attend(mut stream: TcpStream) -> Option<String> {
 
 fn read_code(request: &str) -> Option<String> {
     let code = request.strip_prefix("GET /?code=")?.split(' ').next()?;
-    let good = code.len() == 43
-        && code
-            .chars()
-            .all(|char| char.is_ascii_alphanumeric() || "-_".contains(char));
 
-    good.then(|| code.to_owned())
+    Secret::is_code(code).then(|| code.to_owned())
 }
 
 fn page(request: &str) -> String {
@@ -176,7 +197,7 @@ mod tests {
         let (_, challenge) = query.split_once("&challenge=").unwrap();
 
         assert_eq!(challenge.len(), 43);
-        assert!(!query.contains(&login.verifier));
-        assert_ne!(login.verifier, Login::new().await.unwrap().verifier);
+        assert!(!query.contains(login.secret.verifier()));
+        assert_ne!(login.secret.verifier(), Secret::new().unwrap().verifier());
     }
 }

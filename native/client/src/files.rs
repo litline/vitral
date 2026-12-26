@@ -7,12 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-/// The same as in the browsers: what was left halfway can go on for a week
-const WEEK: u64 = 7 * 24 * 60 * 60;
 /// What is asked for to know what a file says about itself. Some libraries read songs whole
 const LONGEST_READ: u64 = 64 << 20;
-/// Of a folder inside another. Deeper is a mistake of somebody
-const DEEPEST: usize = 64;
 
 /// Names that Windows keeps for itself, with any extension
 const RESERVED: [&str; 22] = [
@@ -34,19 +30,38 @@ pub struct Picked {
     pub kind: String,
 }
 
+/// What each system does in its own way with the files of the user. A place is a path or, in Android, an address that
+/// only the system can open
+pub trait Device: Send + Sync {
+    /// Every file of what was chosen. The ones that can not be read are not there
+    fn list(&self, roots: &[PathBuf]) -> Vec<(PathBuf, Picked)>;
+
+    fn read(&self, place: &Path) -> io::Result<File>;
+
+    /// A place for a download that nobody takes for a whole one. `id` is only of this app
+    fn create(&self, id: &str, name: &str) -> io::Result<PathBuf>;
+
+    fn write(&self, place: &Path) -> io::Result<File>;
+
+    /// It is whole. Returns where it ends, and the name it has: another one if there was already one like it
+    fn finish(&self, place: &Path, name: &str) -> io::Result<(PathBuf, String)>;
+
+    fn delete(&self, place: &Path);
+
+    /// What was chosen will not be opened in another visit
+    fn forget(&self, _roots: &[PathBuf]) {}
+}
+
 /// Where a download is being saved
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct Target {
-    /// With another name until it is whole
+#[derive(Clone, Deserialize, Serialize)]
+struct Target {
     partial: PathBuf,
     name: String,
-    at: u64,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
 struct Root {
     path: PathBuf,
-    at: u64,
 }
 
 /// What another visit has to find
@@ -68,14 +83,8 @@ struct State {
 /// What the page can touch in this device: what the user chose, and what it downloads. Nothing else
 pub struct Files {
     memory: PathBuf,
-    downloads: PathBuf,
+    device: Box<dyn Device>,
     state: Mutex<State>,
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |time| time.as_secs())
 }
 
 fn missing(what: &str) -> io::Error {
@@ -83,28 +92,16 @@ fn missing(what: &str) -> io::Error {
 }
 
 impl Files {
-    /// `memory` is a file of ours, and `downloads` the folder of the user
-    pub fn new(memory: PathBuf, downloads: PathBuf) -> Self {
-        let mut kept: Memory = fs::read(&memory)
+    /// `memory` is a file of ours
+    pub fn new(memory: PathBuf, device: impl Device + 'static) -> Self {
+        let kept: Memory = fs::read(&memory)
             .ok()
             .and_then(|text| serde_json::from_slice(&text).ok())
             .unwrap_or_default();
-        let oldest = now().saturating_sub(WEEK);
-
-        kept.roots.retain(|_, root| root.at > oldest);
-        kept.targets.retain(|_, target| {
-            let fresh = target.at > oldest;
-
-            if !fresh {
-                let _ = fs::remove_file(&target.partial);
-            }
-
-            fresh && target.partial.exists()
-        });
 
         Self {
             memory,
-            downloads,
+            device: Box::new(device),
             state: Mutex::new(State {
                 memory: kept,
                 ..State::default()
@@ -119,13 +116,7 @@ impl Files {
             let ids = paths.iter().map(|_| state.next("r")).collect::<Vec<_>>();
 
             for (id, path) in ids.iter().zip(&paths) {
-                state.memory.roots.insert(
-                    id.clone(),
-                    Root {
-                        path: path.clone(),
-                        at: now(),
-                    },
-                );
+                state.memory.roots.insert(id.clone(), Root { path: path.clone() });
             }
 
             self.save(&state)?;
@@ -149,13 +140,15 @@ impl Files {
         self.list(&paths)
     }
 
-    pub fn path(&self, id: &str) -> io::Result<PathBuf> {
-        self.state().picked.get(id).cloned().ok_or_else(|| missing("The file"))
+    pub fn open(&self, id: &str) -> io::Result<File> {
+        let place = self.state().picked.get(id).cloned();
+
+        self.device.read(&place.ok_or_else(|| missing("The file"))?)
     }
 
     /// Fewer bytes when the file ends before
     pub fn read(&self, id: &str, offset: u64, length: u64) -> io::Result<Vec<u8>> {
-        let mut file = File::open(self.path(id)?)?;
+        let mut file = self.open(id)?;
         let mut data = vec![];
 
         file.seek(SeekFrom::Start(offset))?;
@@ -164,55 +157,34 @@ impl Files {
         Ok(data)
     }
 
-    /// A place for a download, next to where it will be
+    /// A place for a download
     pub fn create(&self, name: &str) -> io::Result<String> {
         let mut state = self.state();
         let id = state.next("d");
         let name = safe_name(name);
-        let partial = self.downloads.join(format!(".{id}.vitral-part"));
+        let partial = self.device.create(&id, &name)?;
 
-        fs::create_dir_all(&self.downloads)?;
-        File::create_new(&partial)?;
-        state.memory.targets.insert(
-            id.clone(),
-            Target {
-                partial,
-                name,
-                at: now(),
-            },
-        );
+        state.memory.targets.insert(id.clone(), Target { partial, name });
         self.save(&state)?;
 
         Ok(id)
     }
 
-    /// Where it is being saved. It fails when it was deleted
-    pub fn target(&self, id: &str) -> io::Result<PathBuf> {
-        let state = self.state();
-        let target = state.memory.targets.get(id).filter(|target| target.partial.exists());
-
-        target
-            .map(|target| target.partial.clone())
-            .ok_or_else(|| missing("The download"))
+    /// Where a download is being saved. It fails when it was deleted
+    pub fn target(&self, id: &str) -> io::Result<File> {
+        self.device.write(&self.known(id)?.partial)
     }
 
     /// It is whole. Returns the name it has, which is another one if there was already one like it
     pub fn finish(&self, id: &str, size: u64) -> io::Result<String> {
-        let mut state = self.state();
-        let Target { partial, name, .. } = state
-            .memory
-            .targets
-            .get(id)
-            .cloned()
-            .ok_or_else(|| missing("The download"))?;
+        let Target { partial, name } = self.known(id)?;
 
-        if fs::metadata(&partial)?.len() != size {
+        if self.device.write(&partial)?.metadata()?.len() != size {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "It is not whole"));
         }
 
-        mark(&partial);
-        let place = put_in_place(&partial, &self.downloads, &name)?;
-        let name = place.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let (place, name) = self.device.finish(&partial, &name)?;
+        let mut state = self.state();
 
         state.memory.targets.remove(id);
         state.finished.insert(id.to_owned(), place);
@@ -234,29 +206,51 @@ impl Files {
         let mut state = self.state();
 
         if let Some(target) = state.memory.targets.remove(id) {
-            let _ = fs::remove_file(target.partial);
+            self.device.delete(&target.partial);
             self.save(&state)?;
         }
 
         Ok(())
     }
 
-    /// Deletes the downloads and forgets what was chosen, except what is still of use
+    /// Deletes the downloads and forgets what was chosen, except what is still of use. The page says it when it starts,
+    /// and there nothing is of use for more than a week
     pub fn clean(&self, keep: &[String]) -> io::Result<()> {
         let mut state = self.state();
+        let mut useless = vec![];
 
-        state.memory.roots.retain(|id, _| keep.contains(id));
-        state.memory.targets.retain(|id, target| {
+        state.memory.roots.retain(|id, root| {
             let useful = keep.contains(id);
 
             if !useful {
-                let _ = fs::remove_file(&target.partial);
+                useless.push(root.path.clone());
             }
 
             useful
         });
+        state.memory.targets.retain(|id, target| {
+            let useful = keep.contains(id);
+
+            if !useful {
+                self.device.delete(&target.partial);
+            }
+
+            useful
+        });
+        // The same file may have been chosen two times
+        useless.retain(|path| state.memory.roots.values().all(|root| root.path != *path));
+        self.device.forget(&useless);
 
         self.save(&state)
+    }
+
+    fn known(&self, id: &str) -> io::Result<Target> {
+        self.state()
+            .memory
+            .targets
+            .get(id)
+            .cloned()
+            .ok_or_else(|| missing("The download"))
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -264,12 +258,7 @@ impl Files {
     }
 
     fn list(&self, paths: &[PathBuf]) -> Vec<Picked> {
-        let mut found = vec![];
-
-        for path in paths {
-            walk(path, "", 0, &mut found);
-        }
-
+        let found = self.device.list(paths);
         let mut state = self.state();
 
         found
@@ -305,51 +294,6 @@ impl State {
             .map_or(0, |time| time.as_nanos());
 
         format!("{kind}{nanoseconds:x}-{}", self.last)
-    }
-}
-
-/// One that can not be read does not stop the rest. Links are not followed: they can go anywhere, also in circles
-fn walk(path: &Path, inside: &str, depth: usize, found: &mut Vec<(PathBuf, Picked)>) {
-    let (Ok(facts), Some(name)) = (fs::symlink_metadata(path), path.file_name()) else {
-        return;
-    };
-    let name = name.to_string_lossy().into_owned();
-
-    if facts.is_file() {
-        let modified = facts
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(UNIX_EPOCH).ok());
-        let kind = mime_guess::from_path(path).first_raw().unwrap_or_default().to_owned();
-
-        found.push((
-            path.to_owned(),
-            Picked {
-                id: String::new(),
-                name,
-                path: inside.to_owned(),
-                size: facts.len(),
-                modified: modified.map_or(0, |time| time.as_millis() as u64),
-                kind,
-            },
-        ));
-    } else if facts.is_dir() && depth < DEEPEST {
-        let inside = if inside.is_empty() {
-            name
-        } else {
-            format!("{inside}/{name}")
-        };
-        let mut children: Vec<PathBuf> = fs::read_dir(path)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|one| one.path())
-            .collect();
-
-        children.sort();
-        for child in children {
-            walk(&child, &inside, depth + 1, found);
-        }
     }
 }
 
@@ -393,48 +337,12 @@ fn shorten(name: &str) -> String {
     format!("{}{extension}", &stem[..end])
 }
 
-/// Never over another file
-fn put_in_place(partial: &Path, folder: &Path, name: &str) -> io::Result<PathBuf> {
-    let (stem, extension) = match name.rsplit_once('.') {
-        Some((stem, extension)) if !stem.is_empty() => (stem, format!(".{extension}")),
-        _ => (name, String::new()),
-    };
-
-    for number in 0..10_000 {
-        let place = folder.join(if number == 0 {
-            name.to_owned()
-        } else {
-            format!("{stem} ({number}){extension}")
-        });
-
-        // Creating it is what makes sure that nobody else takes that name
-        match File::create_new(&place) {
-            Ok(_) => {
-                return fs::rename(partial, &place).map(|()| place.clone()).inspect_err(|_| {
-                    let _ = fs::remove_file(&place);
-                });
-            }
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(error),
-        }
-    }
-
-    Err(io::Error::new(io::ErrorKind::AlreadyExists, "Too many with that name"))
-}
-
-/// Windows warns before opening what comes from Internet, as with the downloads of a browser
-#[cfg(windows)]
-fn mark(path: &Path) {
-    let mut stream = path.as_os_str().to_owned();
-    stream.push(":Zone.Identifier");
-    let _ = fs::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n");
-}
-
-#[cfg(not(windows))]
-fn mark(_: &Path) {}
-
 #[cfg(test)]
 mod tests {
+    use std::io::Write;
+
+    use crate::Disk;
+
     use super::*;
 
     fn scene() -> (tempfile::TempDir, Files) {
@@ -445,7 +353,7 @@ mod tests {
     }
 
     fn open(folder: &Path) -> Files {
-        Files::new(folder.join("ours/files.json"), folder.join("Downloads"))
+        Files::new(folder.join("ours/files.json"), Disk::new(folder.join("Downloads")))
     }
 
     #[test]
@@ -470,7 +378,7 @@ mod tests {
 
         // Another visit, with other ids
         let later = open(folder.path());
-        assert!(later.path(&picked[1].id).is_err());
+        assert!(later.open(&picked[1].id).is_err());
         assert_eq!(later.open_again(&roots).len(), 2);
         assert!(later.open_again(&["r0".into()]).is_empty());
         later.clean(&[]).unwrap();
@@ -483,7 +391,7 @@ mod tests {
         let (folder, files) = scene();
         let save = |files: &Files| {
             let id = files.create("../a.txt").unwrap();
-            fs::write(files.target(&id).unwrap(), "hello").unwrap();
+            files.target(&id).unwrap().write_all(b"hello").unwrap();
 
             id
         };

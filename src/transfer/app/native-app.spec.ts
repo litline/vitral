@@ -2,9 +2,10 @@ import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 
 import { readFile } from '../../metadata/read-file.function';
 
+import { ITransferView } from '../browser/transfer.class';
 import { ConnectionBlockedError, ConnectionLostError, PartError, toFailure } from '../browser/errors';
 
-import { isApp } from './is-app.function';
+import { isApp, isPhoneApp } from './is-app.function';
 import { NativeApp } from './native-app.class';
 
 type Values = Record<string, unknown> & { moved?: { onmessage(bytes: number): void } };
@@ -45,6 +46,9 @@ describe('App', () => {
         expect(isApp()).toBe(false);
         vi.stubGlobal('isTauri', true);
         expect(isApp()).toBe(true);
+        expect(isPhoneApp()).toBe(false);
+        vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 16; wv)' });
+        expect(isPhoneApp()).toBe(true);
     });
 
     it('should open one connection for everything that is asked at once', async () => {
@@ -179,6 +183,50 @@ describe('App', () => {
         );
         await app.onDrop(dropped);
         expect(dropped).toHaveBeenCalledWith({ files: [expect.objectContaining({ path: 'Fotos' })], handles: [] });
+    });
+
+    it('should tell a phone how the transfers go', async () => {
+        const view = (id: string, status: string, bytes = 0) =>
+            ({ id, name: `${id}.txt`, kind: 'upload', size: 10, bytes, status }) as ITransferView;
+        const notices = () => answer.mock.calls.map(([, { notice }]) => notice);
+        const told = async () => {
+            await new Promise((resolve) => setTimeout(resolve));
+            const all = notices();
+            answer.mockClear();
+
+            return all;
+        };
+        const now = vi.spyOn(Date, 'now').mockReturnValue(0);
+        app = new NativeApp(getAccess, (key, values) => [key, ...Object.values(values ?? {})].join(' '));
+
+        app.follow([view('old', 'paused')]);
+        await expect(told()).resolves.toStrictEqual([]);
+
+        app.follow([view('a', 'working', 5), view('b', 'waiting')]);
+        // Too soon to draw it again
+        app.follow([view('a', 'working', 6), view('b', 'waiting')]);
+        await expect(told()).resolves.toStrictEqual([{ title: 'upload', text: 'files 0 2', percent: 25 }]);
+
+        now.mockReturnValue(2000);
+        app.arrived(view('a', 'finishing', 10));
+        app.follow([view('b', 'working'), { ...view('c', 'waiting'), kind: 'download' }]);
+        await expect(told()).resolves.toStrictEqual([{ title: 'mixed', text: 'files 1 3', percent: 33 }]);
+
+        // The last one was cancelled
+        app.arrived(view('b', 'finishing', 10));
+        app.follow([]);
+        app.follow([]);
+        await expect(told()).resolves.toStrictEqual([{ title: 'ended', text: 'files 2 2' }]);
+
+        app.follow([view('d', 'working')]);
+        app.follow([view('d', 'paused')]);
+        app.follow([view('d', 'working')]);
+        app.follow([view('d', 'failed')]);
+        await expect(told()).resolves.toMatchObject([{ percent: 0 }, null, { percent: 0 }, { title: 'broken', text: 'd.txt' }]);
+        now.mockRestore();
+
+        app.paint(true);
+        await vi.waitFor(() => expect(answer).toHaveBeenLastCalledWith('theme', { dark: true }));
     });
 
     it('should read of a file only what is asked for', async () => {

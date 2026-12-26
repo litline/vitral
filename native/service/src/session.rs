@@ -5,9 +5,11 @@ use iroh::endpoint::{Connection, RecvStream, SendStream};
 use ring::digest::{Context, SHA256};
 use serde_json::json;
 use tokio::io::AsyncReadExt;
+use tokio::sync::Mutex;
 
 use vitral_protocol::{
-    Answer, ErrorCode, Grant, HASH, Request, part_count, part_length, read_grant, read_message, write_message,
+    Answer, ErrorCode, Grant, HASH, Request, oldest_first, part_count, part_length, read_grant, read_message,
+    write_message,
 };
 
 use crate::api::StoredPart;
@@ -31,8 +33,10 @@ pub async fn serve(connection: Connection, shared: Arc<Shared>) {
         return;
     };
 
+    let turn = Arc::<Mutex<()>>::default();
+
     while let Ok((send, receive)) = connection.accept_bi().await {
-        tokio::spawn(part(send, receive, user.clone(), shared.clone()));
+        tokio::spawn(part(send, receive, user.clone(), shared.clone(), turn.clone()));
     }
 }
 
@@ -57,9 +61,14 @@ async fn arrive(connection: &Connection, shared: &Arc<Shared>) -> Option<(String
     found.ok()
 }
 
-async fn part(mut send: SendStream, mut receive: RecvStream, user: String, shared: Arc<Shared>) {
+async fn part(mut send: SendStream, mut receive: RecvStream, user: String, shared: Arc<Shared>, turn: Arc<Mutex<()>>) {
     match read_message::<Request>(&mut receive).await {
-        Ok(Request::Get { token, part }) => give(send, token, part, &user, &shared).await,
+        Ok(Request::Get { token, part }) => {
+            // One by one, as the app does when it sends them (`Link::put`)
+            let _turn = turn.lock().await;
+
+            give(send, token, part, &user, &shared).await;
+        }
         Ok(Request::Put { token, part }) => {
             let result = take(&mut receive, token, part, &user, &shared).await;
 
@@ -120,6 +129,8 @@ async fn give(mut send: SendStream, token: String, part: u64, user: &str, shared
         Ok(opened) => opened,
         Err(code) => return answer(&mut send, Err(code)).await,
     };
+
+    oldest_first(&send);
 
     if write_message(&mut send, &Answer::Ok).await.is_err() {
         return;

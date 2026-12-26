@@ -1,6 +1,7 @@
 //! The app and the service, for real, in this computer. Only Block IO and the API are pretended
 
 use std::collections::HashMap;
+use std::fs::OpenOptions;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -206,9 +207,9 @@ fn download_token(user: &str, size: u64, blob: &str) -> String {
     )
 }
 
-fn piece(path: &Path, size: u64, part: u64) -> Piece<'_> {
+fn piece(path: &Path, size: u64, part: u64) -> Piece {
     Piece {
-        path,
+        file: OpenOptions::new().read(true).write(true).open(path).unwrap(),
         offset: part * PART,
         length: vitral_protocol::part_length(size, PART, part),
     }

@@ -477,19 +477,21 @@ describe('Files', () => {
                 handles: [{ root: 'r1' }],
             });
             const pick = vi.spyOn(NativeApp.prototype, 'pick').mockResolvedValue(picked('chosen.jpg'));
-            const onDrop = vi.spyOn(NativeApp.prototype, 'onDrop').mockResolvedValue();
-            vi.spyOn(NativeApp.prototype, 'clean').mockResolvedValue();
             const screen = await open();
-            await vi.waitFor(() => expect(onDrop).toHaveBeenCalled());
-            const upload = vi.spyOn(TestBed.inject(TransfersStore), 'upload').mockReturnValue([]);
+            const store = TestBed.inject(TransfersStore);
+            const upload = vi.spyOn(store, 'upload').mockReturnValue([]);
 
             await screen.press('Subir carpeta');
             await vi.waitFor(() => expect(upload.mock.lastCall![0][0].file.name).toBe('chosen.jpg'));
             expect(pick).toHaveBeenCalledWith(true);
             expect(upload.mock.lastCall![1]).toStrictEqual([{ root: 'r1' }]);
 
-            onDrop.mock.lastCall![0](picked('dropped.jpg'));
+            store.given.set(picked('dropped.jpg'));
             await vi.waitFor(() => expect(upload.mock.lastCall![0][0].file.name).toBe('dropped.jpg'));
+            expect(store.given()).toBeUndefined();
+
+            store.given.set({ files: [], handles: [] });
+            await vi.waitFor(() => expect(document.body.textContent).toContain('No hay nada que se pueda leer'));
             vi.unstubAllGlobals();
         });
 
@@ -531,6 +533,20 @@ describe('Files', () => {
             expect(screen.text()).toContain('No se han encontrado, o han cambiado: 1');
             await screen.press('Descartar');
             expect(discard).toHaveBeenCalledWith(record, []);
+        });
+
+        it('should not ask for a file until it is known that it is not remembered', async () => {
+            api.uploads.list.mockResolvedValue([getUpload('half', 'half.mkv')]);
+            let remember: (records: IUploadRecord[]) => void = () => {};
+            vi.spyOn(TransferMemory.prototype, 'take').mockReturnValue(new Promise((resolve) => (remember = resolve)));
+            const screen = await open();
+            TestBed.inject(TransfersStore).init();
+            await screen.settle();
+            expect(screen.text()).not.toContain('Subida sin terminar');
+
+            remember([]);
+            await screen.settle();
+            expect(screen.text()).toContain('Subida sin terminar');
         });
 
         it('should download', async () => {

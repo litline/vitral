@@ -1,6 +1,8 @@
 import { afterNextRender, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
+import { isPhoneApp } from '../../transfer/app/is-app.function';
+
 import { FeedbackService } from '@common/services/feedback.service';
 
 import { TransfersStore } from './transfers/transfers.store';
@@ -21,7 +23,7 @@ export class App {
                 'transfers.saved',
                 { name },
                 () => void feedback.attempt(async () => (await transfers.app)?.reveal(id)),
-                'transfers.reveal',
+                isPhoneApp() ? 'transfers.open' : 'transfers.reveal',
             ),
         );
         afterNextRender(() => transfers.init());

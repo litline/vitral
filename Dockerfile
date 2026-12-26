@@ -27,8 +27,8 @@ COPY native/Cargo.toml native/Cargo.lock ./
 COPY native/protocol protocol
 COPY native/client client
 COPY native/service service
-# The app needs a desktop, and is not in the image
-RUN sed -i 's/^members = \["app", /members = [/' Cargo.toml \
+# The app is not in the image
+RUN sed -i 's/^members = .*/members = ["client", "protocol", "service"]/' Cargo.toml \
     && cargo zigbuild --release --package vitral-service \
         --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl \
     && install -D target/x86_64-unknown-linux-musl/release/vitral-service /out/amd64/vitral-service \

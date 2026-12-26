@@ -81,10 +81,12 @@
             "cancel": "Discard",
             "choose": "Choose"
         },
+        "unreadable": "There is nothing that can be read.",
         "halfway": {
             "title": "Upload left halfway",
             "more": "and {{count}} more",
             "text": "The page was closed before it finished. The browser will ask you for permission to read them again.",
+            "app": "The app was closed before it finished. It will go on where it stopped.",
             "choose": "The page was closed before it finished. Choose the same again and it will go on where it was.",
             "goOn": "Continue",
             "missing": "Not found, or changed: {{count}}",
@@ -302,6 +304,15 @@
         },
         "saved": "“{{name}}” is in your downloads.",
         "reveal": "Open folder",
+        "open": "Open",
+        "notice": {
+            "upload": "Uploading to Vitral",
+            "download": "Downloading from Vitral",
+            "mixed": "Uploading and downloading",
+            "files": "{{done}} of {{total}} files",
+            "ended": "Vitral has finished",
+            "broken": "Vitral could not finish"
+        },
         "progress": "{{done}} of {{total}}",
         "more": "And {{count}} more",
         "cancel": "Cancel",

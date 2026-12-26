@@ -7,6 +7,8 @@ import { Download, Upload, VitralFile } from '@package';
 
 import { SessionStore } from '@common/stores/session.store';
 
+import { LcTheme } from '@xutyxd/lucernario/core';
+
 import { NativeApp } from '../../../transfer/app/native-app.class';
 import { IConnection } from '../../../transfer/browser/connection.interface';
 import { ConnectionBlockedError } from '../../../transfer/browser/errors';
@@ -129,6 +131,9 @@ describe('Transfers', () => {
             });
             vi.spyOn(NativeApp.prototype, 'openAgain').mockResolvedValue([]);
             vi.spyOn(NativeApp.prototype, 'clean').mockResolvedValue();
+            vi.spyOn(NativeApp.prototype, 'onDrop').mockResolvedValue();
+            vi.spyOn(NativeApp.prototype, 'follow').mockReturnValue();
+            vi.spyOn(NativeApp.prototype, 'arrived').mockReturnValue();
             api.files.download.mockResolvedValue({
                 token: 'token',
                 partSize: 10,
@@ -146,6 +151,30 @@ describe('Transfers', () => {
             expect(native('createStore')).toHaveBeenCalledWith('a.txt', 5);
             expect(RtcConnection.open).not.toHaveBeenCalled();
             await vi.waitFor(() => expect(store.items()).toHaveLength(0));
+            // Only phones stop what is not seen
+            expect(native('follow')).not.toHaveBeenCalled();
+        });
+
+        it('should tell a phone how they go, and let it turn the screen off', async () => {
+            const request = vi.fn();
+            vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 16)', wakeLock: { request } });
+            store.download({ id: 'a', name: 'a.txt', size: 5, hasLocation: false } as VitralFile);
+
+            await vi.waitFor(() => expect(store.items()).toHaveLength(0));
+            expect(vi.mocked(NativeApp.prototype.arrived)).toHaveBeenCalledWith(expect.objectContaining({ name: 'a.txt' }));
+            expect(vi.mocked(NativeApp.prototype.follow)).toHaveBeenLastCalledWith([]);
+            expect(request).not.toHaveBeenCalled();
+        });
+
+        it('should give its colours to the bars of a phone', async () => {
+            const paint = vi.spyOn(NativeApp.prototype, 'paint').mockReturnValue();
+            vi.stubGlobal('navigator', { userAgent: 'Android' });
+            store.init();
+            TestBed.inject(LcTheme).setMode('dark');
+
+            await vi.waitFor(() => expect(paint).toHaveBeenLastCalledWith(true));
+            TestBed.inject(LcTheme).setMode('light');
+            await vi.waitFor(() => expect(paint).toHaveBeenLastCalledWith(false));
         });
 
         it('should say when it goes through a relay', async () => {
@@ -172,6 +201,10 @@ describe('Transfers', () => {
             store.init();
 
             await vi.waitFor(() => expect(native('clean')).toHaveBeenCalledWith(['r', 'r1']));
+            const shared = { files: [], handles: [] };
+            await vi.waitFor(() => expect(native('onDrop')).toHaveBeenCalled());
+            vi.mocked(NativeApp.prototype.onDrop).mock.lastCall![0](shared);
+            expect(store.given()).toBe(shared);
             await expect(store.goOn(record)).resolves.toBe(1);
             expect(native('openAgain')).toHaveBeenCalledWith(handles);
 

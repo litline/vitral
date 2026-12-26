@@ -76,12 +76,12 @@ describe('AuthController', () => {
         const verifier = 'secret of the app';
         const challenge = createHash('sha256').update(verifier).digest('base64url');
         const redeem = (body: unknown, origin = PUBLIC_URL) => call('POST', '/auth/app', body, { origin });
-        const enter = async () => {
-            const start = await call('GET', `/auth/login?app=5000&challenge=${challenge}`);
+        const enter = async (app = '5000', address = 'http://127.0.0.1:5000/') => {
+            const start = await call('GET', `/auth/login?app=${app}&challenge=${challenge}`);
             const cookie = start.headers.get('set-cookie')!.split(';')[0];
             const end = await call('GET', '/auth/callback?code=1&state=s', undefined, { cookie });
             const url = new URL(end.headers.get('location')!);
-            expect(url.origin).toBe('http://127.0.0.1:5000');
+            expect(url.href.split('?')[0]).toBe(address);
             // The browser does not enter
             expect(end.headers.getSetCookie()).toStrictEqual([expect.stringMatching(/^vitral_login=;/)]);
             expect(sessionService.create).not.toHaveBeenCalled();
@@ -98,6 +98,12 @@ describe('AuthController', () => {
             expect(entered.headers.get('set-cookie')).toMatch(/^vitral_session=token;.*HttpOnly/);
             expect(sessionService.create).toHaveBeenCalledExactlyOnceWith(ada, { idToken: 'id' });
             expect((await redeem({ code, verifier })).status).toBe(403);
+        });
+
+        it('should find it in a phone by an address of its own', async () => {
+            const code = await enter('android', 'dev.xuty.vitral:/login');
+
+            expect((await redeem({ code, verifier })).status).toBe(204);
         });
 
         it('should give nothing without the secret, or too late', async () => {

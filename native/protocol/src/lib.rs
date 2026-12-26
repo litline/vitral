@@ -5,7 +5,7 @@ mod endpoint;
 mod grant;
 mod message;
 
-pub use endpoint::{ALPN, builder};
+pub use endpoint::{ALPN, builder, oldest_first};
 pub use grant::{Grant, read_grant, sign_grant};
 pub use message::{Answer, ErrorCode, Node, Request, WireError, read_message, write_message};
 

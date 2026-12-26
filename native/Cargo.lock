@@ -5017,6 +5017,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauri-plugin-vitral-android"
+version = "0.1.0"
+dependencies = [
+ "mime_guess",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
+ "vitral-client",
+]
+
+[[package]]
 name = "tauri-runtime"
 version = "2.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5646,6 +5658,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
+ "tauri-plugin-vitral-android",
  "tokio",
  "vitral-client",
 ]

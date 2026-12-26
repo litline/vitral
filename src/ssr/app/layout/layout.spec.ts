@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 
 import { ADA_ME, getApi } from '@mocks/api.mock';
 import { provideAppTesting } from '@mocks/app-testing.mock';
 
 import { SessionStore } from '@common/stores/session.store';
+
+import { TransfersStore } from '../transfers/transfers.store';
 
 import { Layout } from './layout';
 
@@ -39,6 +42,21 @@ describe('Layout', () => {
         await vi.waitFor(() => expect(element.textContent!.includes('Sigue en tu navegador')).toBe(app));
         expect(element.textContent!.includes('No se ha podido entrar')).toBe(!app);
         vi.unstubAllGlobals();
+    });
+
+    it.each([
+        ['/tags', true],
+        ['/folders/a', false],
+    ])('should take what is shared from %s to the files: %s', async (url, moves) => {
+        api.me.mockResolvedValue(ADA_ME);
+        await render();
+        const router = TestBed.inject(Router);
+        const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+        vi.spyOn(router, 'url', 'get').mockReturnValue(url);
+        TestBed.inject(TransfersStore).given.set({ files: [], handles: [] });
+        TestBed.tick();
+
+        expect(navigate.mock.calls).toStrictEqual(moves ? [[['/']]] : []);
     });
 
     it('should explain that it has no permission, and let it log out', async () => {

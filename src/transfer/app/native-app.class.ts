@@ -6,10 +6,15 @@ import { IConnection, IPartRequest, IPartSource, IPartTarget } from '../browser/
 import { ConnectionBlockedError, ConnectionLostError, PartError } from '../browser/errors';
 import { IPicked as IPickedFiles, IPickedFile } from '../browser/picker/picked-file.interface';
 import { IDownloadStore, NotSavedError } from '../browser/stores/download-store.interface';
+import { ITransferView } from '../browser/transfer.class';
 import { TransferErrorCode } from '../protocol/messages.type';
 
 import { NativeFile } from './native-file.class';
 import { IChosen, ILinkState, INativeRoot, IPicked } from './native.types';
+import { NoticeWords, TransferNotice } from './transfer-notice.class';
+
+/** Phones do not draw it more often */
+const TELL = 1000;
 
 const toError = (error: unknown) => {
     const { code } = (error ?? {}) as { code?: string };
@@ -123,12 +128,17 @@ class NativeStore implements IDownloadStore {
 export class NativeApp {
     private device?: Promise<string>;
     private connecting?: Promise<void>;
+    private readonly notice = new TransferNotice();
+    private told?: { at: number; going: boolean };
 
     /** `direct` changes: without a relay it goes much faster */
     public onDirect: (direct: boolean) => void = () => {};
     public onSaved: (id: string, name: string) => void = () => {};
 
-    constructor(private readonly access: (device: string) => Promise<NodeAccess>) {}
+    constructor(
+        private readonly access: (device: string) => Promise<NodeAccess>,
+        private readonly words: NoticeWords = (key) => key,
+    ) {}
 
     public async open(): Promise<IConnection> {
         await (this.connecting ??= this.connect().finally(() => (this.connecting = undefined)));
@@ -143,7 +153,30 @@ export class NativeApp {
         return chosen ? this.toFiles(chosen) : undefined;
     }
 
-    /** What is dropped in the window, from now on. Only for the last one that asks */
+    /** A phone goes on with the transfers while the user does something else, and tells how they go. Only for phones */
+    public follow(items: ITransferView[]) {
+        const notice = this.notice.read(items, this.words);
+        const going = notice?.percent !== undefined;
+
+        if (notice === undefined || (going && this.told?.going && Date.now() - this.told.at < TELL)) {
+            return;
+        }
+
+        this.told = { at: Date.now(), going };
+        void call('background', { notice }).catch(() => {});
+    }
+
+    /** The bars of a phone are around the page */
+    public paint(dark: boolean) {
+        void call('theme', { dark }).catch(() => {});
+    }
+
+    /** The page forgets what has arrived */
+    public arrived(view: ITransferView) {
+        this.notice.arrived(view);
+    }
+
+    /** What is dropped in the window or shared by another application, from now on. Only for the last one that asks */
     public onDrop(listener: (picked: IPickedFiles) => void) {
         return call<void>('on_drop', { chosen: new Channel<IChosen>((chosen) => listener(this.toFiles(chosen))) });
     }

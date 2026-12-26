@@ -81,10 +81,12 @@
             "cancel": "Descartar",
             "choose": "Elegir"
         },
+        "unreadable": "No hay nada que se pueda leer.",
         "halfway": {
             "title": "Subida a medias",
             "more": "y {{count}} más",
             "text": "Se cerró la página antes de terminar. El navegador te pedirá permiso para volver a leerlos.",
+            "app": "Se cerró la aplicación antes de terminar. Seguirá donde se quedó.",
             "choose": "Se cerró la página antes de terminar. Elige otra vez lo mismo y seguirá donde se quedó.",
             "goOn": "Seguir",
             "missing": "No se han encontrado, o han cambiado: {{count}}",
@@ -302,6 +304,15 @@
         },
         "saved": "«{{name}}» está en tus descargas.",
         "reveal": "Abrir carpeta",
+        "open": "Abrir",
+        "notice": {
+            "upload": "Subiendo a Vitral",
+            "download": "Descargando de Vitral",
+            "mixed": "Subiendo y descargando",
+            "files": "{{done}} de {{total}} ficheros",
+            "ended": "Vitral ha terminado",
+            "broken": "Vitral no ha podido terminar"
+        },
         "progress": "{{done}} de {{total}}",
         "more": "Y {{count}} más",
         "cancel": "Cancelar",

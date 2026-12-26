@@ -327,6 +327,20 @@ Una ventana (Tauri) que carga la web de siempre. Lo que cambia es quién mueve l
 - **Cerrar sesión en la aplicación** cierra solo la suya. La de Ory es del navegador.
 - **En Linux depende del servicio nuevo:** su ventana (WebKitGTK) no tiene WebRTC.
 
+### La de Android
+
+El mismo Rust y la misma web. Cambia lo que Android hace a su manera. Android 14 o posterior.
+
+- **No hay rutas, hay direcciones prestadas.** Se elige con la ventana de ficheros de Android, sin pedir permiso para ver tus fotos. La aplicación solo alcanza lo que eliges, y lo recuerda para seguir tras cerrarse.
+- **Lo descargado va a Descargas**, y no aparece hasta que está entero. Si se abandona, Android lo borra en una semana.
+- **Sigue sin mirarla.** Es una [transferencia iniciada por el usuario][uidt]: Android la mantiene con la pantalla apagada y a cambio exige una notificación, con el progreso. Al terminar, avisa.
+- **Compartir → Vitral**, desde la galería o cualquier aplicación, con uno o varios ficheros. Android [borra la ubicación de las fotos][original] antes de darlas, sin decirlo. Con su permiso llegan idénticas, y se pregunta si quitarla como siempre.
+- **Se entra con el navegador del móvil**, igual que en el escritorio. En lugar de un puerto, la vuelta es la dirección `dev.xuty.vitral:/login`. Otra aplicación podría quedarse con ella, pero el código no sirve sin el secreto.
+- **Al cambiar de wifi a datos sigue**, con la misma conexión y directa en las dos.
+- **Permiso de red local, solo desde Android 17 y solo si Vitral está en tu misma red.** Android lo llama «dispositivos cercanos». [Sin él][lan], los datos salen a Internet y vuelven por un intermediario: visto en un móvil real, con 410 ms en lugar de 20. Desde fuera de casa no hace falta, y no se pide.
+
+**Las partes van por turnos**, en los dos sentidos y en todos los sistemas. Antes avanzaban varias a la vez y, con una red lenta, un corte las perdía todas: 27 MB en una prueba. Ahora sale una detrás de otra, y mientras tanto se guardan las que ya han llegado.
+
 **Los intermediarios (relays).** Hace falta uno para que los dos lados se pongan en contacto. Después los datos van directos y, solo si no se puede, pasan por él, cifrados. Por defecto se usan los públicos de iroh; `RELAY_URLS` pone otros. Un relay **tiene que poder alcanzarse desde fuera**, así que una Raspberry Pi en casa, sin puertos abiertos, no sirve: tendría que estar en otro sitio con un puerto abierto.
 
 ### Descartado
@@ -419,7 +433,7 @@ Mismo stack y organización que Bia: Angular con SSR y Lucernario, Express, Inve
 | 1 | Entrar, subir, bajar, cuotas, administración y despliegue de pruebas | ✅ Un fichero de 10 GB fue y volvió idéntico, con tres cortes en cada sentido. **Terminada**, a falta de desplegar |
 | 2 | Etiquetas, editor, carpetas, raíz y papelera | ✅ Cada regla de la sección 2 tiene su prueba, y el SQL y el navegador dicen lo mismo con reglas al azar. **Terminada** |
 | 3 | Reanudar tras cerrar, subir carpetas, metadatos, quitar la ubicación de las fotos | ✅ Una carpeta con fotos, vídeo, música y un PDF llegó idéntica y clasificada, y una subida y una bajada siguieron tras cerrar la página. **Terminada**, a falta de ver el permiso de Chrome y las fotos de Android en un equipo real |
-| 4 | Aplicación para Linux y Windows, con QUIC. Después, Android | ✅ En Linux: carpetas, cortes, pausas y descargas, con contenido idéntico. **Falta** medirla contra la web en una red real, y probar Windows |
+| 4 | Aplicación para Linux y Windows, con QUIC. Después, Android | ✅ En Linux: carpetas, cortes, pausas y descargas, con contenido idéntico. ✅ En un móvil real con Android 17: entrar, subir, bajar, compartir, segundo plano y paso de wifi a datos. **Falta** medirla contra la web en una red real, y probar Windows |
 | 5 | En el clúster, de verdad | Lo usas tú a diario. **Con copias de seguridad antes de guardar algo único** |
 
 ### En el clúster
@@ -436,6 +450,9 @@ En su propio *namespace*, `vitral`. Los manifiestos y los pasos están en [despl
 [punch]: https://arxiv.org/pdf/2510.27500v1
 [sockets]: https://developer.chrome.com/docs/iwa/direct-sockets
 [rfc8252]: https://www.rfc-editor.org/rfc/rfc8252
+[uidt]: https://developer.android.com/develop/background-work/background-tasks/uidt
+[original]: https://developer.android.com/training/data-storage/shared/media
+[lan]: https://developer.android.com/privacy-and-security/local-network-permission
 [iroh]: https://github.com/n0-computer/iroh
 [iroh-web]: https://docs.iroh.computer/languages/wasm-browser.md
 [alerts]: https://developers.cloudflare.com/billing/manage/budget-alerts/

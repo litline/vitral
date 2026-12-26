@@ -202,7 +202,14 @@
                             </p>
                         </div>
                         <p class="lc-body-sm">
-                            {{ (record.handles.length ? 'files.halfway.text' : 'files.halfway.choose') | transloco }}
+                            {{
+                                (!record.handles.length
+                                    ? 'files.halfway.choose'
+                                    : transfers.app
+                                      ? 'files.halfway.app'
+                                      : 'files.halfway.text'
+                                ) | transloco
+                            }}
                         </p>
                     </lc-card-content>
                     <lc-card-actions>

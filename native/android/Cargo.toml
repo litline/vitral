@@ -1,0 +1,21 @@
+[package]
+name = "tauri-plugin-vitral-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "What Vitral needs of Android: its files, going on in the background and what other applications share"
+links = "tauri-plugin-vitral-android"
+
+[lints]
+workspace = true
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }
+
+[dependencies]
+mime_guess = "2.0.5"
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2.13.1", default-features = false }
+vitral-client.workspace = true

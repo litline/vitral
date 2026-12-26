@@ -2,9 +2,10 @@ import { IUser } from '../../people';
 
 import { ITokens } from './oauth.service.interface';
 
-/** Who asks for a login from the app: where it listens in its own device, and the SHA-256 of a secret that it keeps */
+/** Who asks for a login from the app: how to find it in its device, and the SHA-256 of a secret that it keeps */
 export interface IAppLogin {
-    port: number;
+    /** The port where it listens or, in a phone, `android` */
+    app: number | 'android';
     challenge: string;
 }
 

@@ -16,6 +16,8 @@ const COMMANDS: &[&str] = &[
     "discard",
     "clean",
     "reveal",
+    "background",
+    "theme",
 ];
 
 fn main() {

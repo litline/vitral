@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["app", "client", "protocol", "service"]
+members = ["android", "app", "client", "protocol", "service"]
 # The app needs the libraries of the desktop: it is built apart (README)
 default-members = ["client", "protocol", "service"]
 

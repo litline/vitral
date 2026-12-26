@@ -1,10 +1,11 @@
 //! Moves parts between the files of this device and the transfer service of Vitral. It knows nothing of windows: other
 //! programs can use it
 
+mod disk;
 mod files;
 mod login;
 
-use std::path::Path;
+use std::fs::File as OpenFile;
 use std::str::FromStr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -13,14 +14,15 @@ use iroh::endpoint::Connection;
 use iroh::{Endpoint, EndpointAddr, EndpointId, RelayUrl, SecretKey, TransportAddr};
 use ring::digest::{Context, SHA256};
 use thiserror::Error;
-use tokio::fs::{File, OpenOptions};
+use tokio::fs::File;
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, SeekFrom};
 use tokio::sync::Mutex;
 
-use vitral_protocol::{ALPN, Answer, CHUNK, HASH, Request, builder, read_message, write_message};
+use vitral_protocol::{ALPN, Answer, CHUNK, HASH, Request, builder, oldest_first, read_message, write_message};
 
-pub use files::{Files, Picked, Target};
-pub use login::Login;
+pub use disk::Disk;
+pub use files::{Device, Files, Picked};
+pub use login::{Login, Secret};
 pub use vitral_protocol::{ErrorCode, Node};
 
 const CONNECTING: Duration = Duration::from_secs(15);
@@ -52,10 +54,10 @@ pub struct Patch {
     pub bytes: Vec<u8>,
 }
 
-/// A piece of a file: a part
-#[derive(Clone, Debug)]
-pub struct Piece<'a> {
-    pub path: &'a Path,
+/// A piece of a file: a part. Each one needs the file open for itself, because all of them move at the same time
+#[derive(Debug)]
+pub struct Piece {
+    pub file: OpenFile,
     pub offset: u64,
     pub length: u64,
 }
@@ -87,6 +89,20 @@ impl Client {
         tokio::time::timeout(CONNECTING, Link::open(&endpoint, node, ticket))
             .await
             .map_err(|_| ClientError::Blocked)?
+    }
+
+    /// The device has gone from one network to another. In computers it is noticed without this
+    pub async fn network_changed(&self) {
+        let endpoint = self
+            .endpoint
+            .lock()
+            .await
+            .as_ref()
+            .map(|(_, endpoint)| endpoint.clone());
+
+        if let Some(endpoint) = endpoint {
+            endpoint.network_change().await;
+        }
     }
 
     pub async fn close(&self) {
@@ -122,6 +138,9 @@ impl Client {
 #[derive(Clone)]
 pub struct Link {
     connection: Connection,
+    /// Of sending a part. What is not whole is lost if the network goes: with a slow one, it is better to end them one by
+    /// one than all of them at the end. Meanwhile, Vitral saves the ones that have already gone
+    turn: Arc<Mutex<()>>,
 }
 
 impl Link {
@@ -142,7 +161,10 @@ impl Link {
             .connect(address, ALPN)
             .await
             .map_err(|_| ClientError::Blocked)?;
-        let link = Self { connection };
+        let link = Self {
+            connection,
+            turn: Arc::default(),
+        };
 
         link.hello(ticket).await?;
         link.go_direct().await;
@@ -175,13 +197,7 @@ impl Link {
     }
 
     /// Writes a part in its place of the file, which has to exist. It is good only if this ends well
-    pub async fn get(
-        &self,
-        token: String,
-        part: u64,
-        piece: Piece<'_>,
-        on_bytes: impl Fn(u64),
-    ) -> Result<(), ClientError> {
+    pub async fn get(&self, token: String, part: u64, piece: Piece, on_bytes: impl Fn(u64)) -> Result<(), ClientError> {
         let (mut send, mut receive) = self.connection.open_bi().await.map_err(|_| ClientError::Lost)?;
 
         write_message(&mut send, &Request::Get { token, part })
@@ -190,11 +206,7 @@ impl Link {
         let _ = send.finish();
         self.answer(&mut receive).await?;
 
-        let mut file = OpenOptions::new()
-            .write(true)
-            .open(piece.path)
-            .await
-            .map_err(ClientError::NotSaved)?;
+        let mut file = File::from_std(piece.file);
         let mut hash = Context::new(&SHA256);
         let mut buffer = vec![0; CHUNK];
         let mut left = piece.length;
@@ -234,21 +246,23 @@ impl Link {
         &self,
         token: String,
         part: u64,
-        piece: Piece<'_>,
+        piece: Piece,
         patches: &[Patch],
         on_bytes: impl Fn(u64),
     ) -> Result<(), ClientError> {
-        let mut file = File::open(piece.path).await.map_err(ClientError::Unreadable)?;
+        let mut file = File::from_std(piece.file);
 
         file.seek(SeekFrom::Start(piece.offset))
             .await
             .map_err(ClientError::Unreadable)?;
 
+        let turn = self.turn.lock().await;
         let (mut send, mut receive) = self.connection.open_bi().await.map_err(|_| ClientError::Lost)?;
         let mut hash = Context::new(&SHA256);
         let mut buffer = vec![0; CHUNK];
         let mut sent = 0;
 
+        oldest_first(&send);
         write_message(&mut send, &Request::Put { token, part })
             .await
             .map_err(|_| self.broken())?;
@@ -277,6 +291,7 @@ impl Link {
             let _ = send.finish();
         }
 
+        drop(turn);
         self.answer(&mut receive).await
     }
 

@@ -3,7 +3,7 @@ import { Subject } from 'rxjs';
 
 import { Upload, VitralFile } from '@package';
 
-import { isApp } from '../../../transfer/app/is-app.function';
+import { isApp, isPhoneApp } from '../../../transfer/app/is-app.function';
 import type { NativeApp } from '../../../transfer/app/native-app.class';
 import { INativeRoot, isRoot } from '../../../transfer/app/native.types';
 import { IConnection } from '../../../transfer/browser/connection.interface';
@@ -13,7 +13,7 @@ import { TransferMemory } from '../../../transfer/browser/memory/transfer-memory
 import { PartQueue, QueueState } from '../../../transfer/browser/part-queue.class';
 import { factsOf, fileKey } from '../../../transfer/browser/picker/file-key.function';
 import { openAgain } from '../../../transfer/browser/picker/pick.function';
-import { IPickedFile, Remembered } from '../../../transfer/browser/picker/picked-file.interface';
+import { IPicked, IPickedFile, Remembered } from '../../../transfer/browser/picker/picked-file.interface';
 import { RtcConnection } from '../../../transfer/browser/rtc-connection.class';
 import { DiskStore } from '../../../transfer/browser/stores/disk-store.class';
 import { IDownloadStore } from '../../../transfer/browser/stores/download-store.interface';
@@ -23,6 +23,10 @@ import { StreamStore } from '../../../transfer/browser/stores/stream-store.class
 import { ITransferView, Transfer } from '../../../transfer/browser/transfer.class';
 import { IUploadPlan, IUploadSource, UploadTransfer } from '../../../transfer/browser/upload-transfer.class';
 import { PART_SIZE, partCount } from '../../../transfer/protocol/parts.function';
+
+import { TranslocoService } from '@jsverse/transloco';
+
+import { LcTheme } from '@xutyxd/lucernario/core';
 
 import { CommonTokens } from '@common/common.tokens';
 import { SessionStore } from '@common/stores/session.store';
@@ -70,6 +74,8 @@ export class TransfersStore {
     private readonly api = inject(CommonTokens.API);
     private readonly session = inject(SessionStore);
     private readonly injector = inject(Injector);
+    private readonly transloco = inject(TranslocoService);
+    private readonly theme = inject(LcTheme);
     private readonly memory = new TransferMemory();
     private readonly batches: IBatch[] = [];
     private readonly left = signal<IUploadRecord[]>([]);
@@ -87,6 +93,7 @@ export class TransfersStore {
 
     /** Only in the app */
     private native?: Promise<NativeApp>;
+    private phone?: NativeApp;
     private stunUrls?: Promise<string[]>;
     private reading = 0;
     private leaving = false;
@@ -102,8 +109,12 @@ export class TransfersStore {
     public readonly uploaded = new Subject<VitralFile>();
     /** Uploads that another visit left halfway, and this browser remembers */
     public readonly unfinished = this.left.asReadonly();
+    /** It is not known yet what is remembered */
+    public readonly recalling = signal(false);
     /** A download of the app is in its folder */
     public readonly saved = new Subject<{ id: string; name: string }>();
+    /** Dropped in the window of the app, or shared by another application. The screen of the files takes it */
+    public readonly given = signal<IPicked | undefined>(undefined);
     /** There is no direct way, and it goes slowly through someone else */
     public readonly relayed = this.relay.asReadonly();
     /** Where the app is: it can connect in networks where a browser can not */
@@ -137,6 +148,17 @@ export class TransfersStore {
             }
         });
 
+        if (isPhoneApp()) {
+            effect(
+                () => {
+                    const dark = this.theme.scheme() === 'dark';
+
+                    void this.app?.then((app) => app.paint(dark));
+                },
+                { injector: this.injector },
+            );
+        }
+
         // The session may arrive after the page
         const waiting = effect(
             () => {
@@ -145,7 +167,9 @@ export class TransfersStore {
                 if (user) {
                     waiting.destroy();
                     // Private windows may not have where to save
-                    untracked(() => void this.recall(user).catch(() => {}));
+                    this.recalling.set(true);
+                    untracked(() => void this.recall(user).catch(() => {}).finally(() => this.recalling.set(false)));
+                    void this.app?.then((app) => app.onDrop((picked) => this.given.set(picked))).catch(() => {});
                 }
             },
             { injector: this.injector, manualCleanup: true },
@@ -587,6 +611,7 @@ export class TransfersStore {
             this.entries
                 .filter(({ transfer: { current, copy } }) => current === 'done' && !copy)
                 .forEach((entry) => {
+                    this.phone?.arrived(entry.transfer.view);
                     this.entries.splice(this.entries.indexOf(entry), 1);
                     this.gone(entry.transfer);
                 });
@@ -630,6 +655,8 @@ export class TransfersStore {
             }),
         );
 
+        this.phone?.follow(this.items());
+
         // When nothing arrives nobody warns, and the last speed would stay there
         if (this.items().some(({ status }) => status === 'working')) {
             this.heartbeat = setTimeout(() => this.refresh(), 1000);
@@ -650,10 +677,14 @@ export class TransfersStore {
 
     private async loadApp() {
         const { NativeApp: App } = await import('../../../transfer/app/native-app.class');
-        const app = new App((device) => this.api.connections.node(device));
+        const app = new App(
+            (device) => this.api.connections.node(device),
+            (key, values) => this.transloco.translate(`transfers.notice.${key}`, values),
+        );
 
         app.onDirect = (direct) => this.relay.set(!direct);
         app.onSaved = (id, name) => this.saved.next({ id, name });
+        this.phone = isPhoneApp() ? app : undefined;
 
         return app;
     }
@@ -709,9 +740,9 @@ export class TransfersStore {
         }
     }
 
-    /** A phone that turns its screen off stops the page */
+    /** A phone that turns its screen off stops the page, except the one of the app */
     private stayAwake() {
-        if (this.running()) {
+        if (this.running() && !isPhoneApp()) {
             this.wakeLock ??= (async () => navigator.wakeLock?.request('screen'))().catch(() => undefined);
         } else {
             void this.wakeLock?.then((lock) => lock?.release());

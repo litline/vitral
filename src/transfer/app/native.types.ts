@@ -30,3 +30,11 @@ export interface INativeRoot {
 }
 
 export const isRoot = (handle: object): handle is INativeRoot => 'root' in handle;
+
+/** What a phone tells about the transfers */
+export interface INotice {
+    title: string;
+    text: string;
+    /** From 0 to 100. Without it, everything has ended */
+    percent?: number;
+}
