@@ -37,6 +37,17 @@
         "createdAt": {
             "type": "string",
             "format": "date-time"
+        },
+        "originalName": {
+            "type": "string",
+            "description": "The one of the file in the device: `name` can be another one"
+        },
+        "path": {
+            "type": "string"
+        },
+        "modifiedAt": {
+            "type": "string",
+            "format": "date-time"
         }
     },
     "required": [
@@ -47,6 +58,8 @@
         "parts",
         "token",
         "expiresAt",
-        "createdAt"
+        "createdAt",
+        "originalName",
+        "path"
     ]
 }

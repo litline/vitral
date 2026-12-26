@@ -1,4 +1,4 @@
-import { Upload, UploadCreate, VitralFile } from '../../../package';
+import { Upload, UploadCreate, UploadsKnown, VitralFile } from '../../../package';
 
 /** A part that the transfer service has already saved in Block IO */
 export interface IUploadPart {
@@ -11,6 +11,8 @@ export interface IUploadPart {
 export interface IUploadService {
     /** Reserves its space. If the same file was left halfway, goes on with it */
     create(userId: string, file: UploadCreate): Promise<Upload>;
+    /** Positions of the files that are already in Vitral, out of the trash */
+    known(userId: string, files: UploadsKnown['files']): Promise<number[]>;
     list(userId: string): Promise<Upload[]>;
     get(userId: string, id: string): Promise<Upload>;
     cancel(userId: string, id: string): Promise<void>;

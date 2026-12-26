@@ -38,6 +38,9 @@
                             "src/styles.scss"
                         ],
                         "server": "src/server/main.server.ts",
+                        "allowedCommonJsDependencies": [
+                            "ieee754"
+                        ],
                         "outputMode": "server",
                         "security": {
                             "allowedHosts": [
@@ -110,6 +113,7 @@
                             "coverageExclude": [
                                 "src/package/**",
                                 "src/transfer/**",
+                                "src/metadata/**",
                                 "src/ssr/main.ts",
                                 "src/ssr/app/app.config.ts",
                                 "src/ssr/app/app.config.server.ts",

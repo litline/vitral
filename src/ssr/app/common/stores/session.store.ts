@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 
-import { Me } from '@package';
+import { Me, MeUpdate } from '@package';
 
 import { CommonTokens } from '../common.tokens';
 import { onceRendered } from '../functions/once-rendered.function';
@@ -41,6 +41,14 @@ export class SessionStore {
         if (session.state !== 'error') {
             this.session.set(session);
         }
+    }
+
+    /** What each one chooses for itself */
+    public async update(settings: MeUpdate) {
+        await this.api.updateMe(settings);
+        this.session.update((session) =>
+            session.state === 'known' ? { ...session, me: { ...session.me, ...settings } } : session,
+        );
     }
 
     private async ask(): Promise<Session> {

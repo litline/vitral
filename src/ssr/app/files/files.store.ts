@@ -2,7 +2,10 @@ import { computed, effect, inject, Injectable, signal, untracked } from '@angula
 
 import { FilePage, FilesQuery, FilesUpdate, Upload, VitralFile } from '@package';
 
-import { UploadTransfer } from '../../../transfer/browser/upload-transfer.class';
+import { fileKey } from '../../../transfer/browser/picker/file-key.function';
+import { IPickedFile } from '../../../transfer/browser/picker/picked-file.interface';
+import { IUploadPlan, UploadTransfer } from '../../../transfer/browser/upload-transfer.class';
+import { IUploadRecord } from '../../../transfer/browser/memory/memory-record.type';
 
 import { CommonTokens } from '@common/common.tokens';
 import { onceRendered } from '@common/functions/once-rendered.function';
@@ -10,8 +13,9 @@ import { SessionStore } from '@common/stores/session.store';
 
 import { LibraryStore } from '../library/library.store';
 import { TransfersStore } from '../transfers/transfers.store';
+import { uploadKey } from '../transfers/upload-key.function';
 
-export type Place = Pick<FilesQuery, 'folder' | 'in'>;
+export type Place = Pick<FilesQuery, 'folder' | 'in' | 'search'>;
 export type FileChanges = Omit<FilesUpdate, 'ids'>;
 
 /** The most that the API takes in one request */
@@ -20,6 +24,8 @@ const PAGE = 100;
 const MAX_PAGE = 200;
 /** Hundreds of small files can finish almost at once */
 const SOON = 300;
+const NOT_SO_SOON = 2000;
+const MANY = 10;
 const RETRY = 5000;
 
 /** Files of the place that is on the screen */
@@ -42,19 +48,20 @@ export class FilesStore {
 
     private place: Place = {};
     private soon?: ReturnType<typeof setTimeout>;
-    /** What the user wrote of uploads that the API does not know yet */
-    private waiting: { transfers: UploadTransfer[]; changes: FileChanges }[] = [];
+    /** Uploads with something decided. If the API knew them before, it has to be told */
+    private planned: UploadTransfer[] = [];
 
     public readonly files = this.loaded.asReadonly();
     public readonly more = computed(() => !!this.next());
     /** The folder has been deleted, or it never was */
     public readonly missing = this.notThere.asReadonly();
-    /** Uploads that another visit left halfway. The browser needs the file again to go on */
+    /** Uploads that another visit left halfway, and this browser does not remember: it needs the file again to go on */
     public readonly unfinished = computed(() => {
         this.transfers.items();
         const here = this.transfers.uploadIds();
+        const remembered = new Set(this.transfers.unfinished().flatMap(({ entries }) => entries.map(fileKey)));
 
-        return this.left().filter(({ id }) => !here.includes(id));
+        return this.left().filter((upload) => !here.includes(upload.id) && !remembered.has(uploadKey(upload)));
     });
 
     constructor() {
@@ -98,22 +105,36 @@ export class FilesStore {
         this.show(place, await this.ask({ ...place, after: this.next() }), this.loaded());
     }
 
-    public async update(files: VitralFile[], changes: FileChanges) {
-        await this.inBatches(files, (ids) => this.api.files.update({ ids, ...changes }));
+    public async update(groups: { files: VitralFile[]; changes: FileChanges }[]) {
+        try {
+            for (const { files, changes } of groups) {
+                await this.inBatches(files, (ids) => this.api.files.update({ ids, ...changes }));
+            }
+        } finally {
+            // Also when only some could change
+            await this.reload();
+        }
     }
 
-    /** What the user wrote while they are uploading. It is sent as soon as it can */
-    public prepare(transfers: UploadTransfer[], changes: FileChanges) {
-        this.waiting.push({ transfers, changes });
+    /** What the user decided while they are uploading. It goes with them, or as soon as it can */
+    public prepare(transfers: UploadTransfer[], plan: IUploadPlan) {
+        this.transfers.plan(transfers, plan);
+        this.planned.push(...transfers);
         this.sendChanges();
     }
 
     public async trash(files: VitralFile[]) {
-        await this.inBatches(files, (ids) => this.api.trash.add(ids));
+        await this.inBatches(files, (ids) => this.api.trash.add(ids)).finally(() => this.reload());
     }
 
     public async restore(files: VitralFile[]) {
-        await this.inBatches(files, (ids) => this.api.trash.restore(ids));
+        await this.inBatches(files, (ids) => this.api.trash.restore(ids)).finally(() => this.reload());
+    }
+
+    /** For ever: the file no longer says where it was made */
+    public async removeLocation({ id }: VitralFile) {
+        await this.api.files.removeLocation(id);
+        await this.reload();
     }
 
     /** For ever */
@@ -133,35 +154,47 @@ export class FilesStore {
         await this.session.refresh();
     }
 
+    /** With the files that are given, or with what the browser remembers. Returns how many are not there anymore */
+    public goOn(record: IUploadRecord, given?: IPickedFile[]) {
+        return this.transfers.goOn(record, given, new Set(this.library.tags().map(({ id }) => id)));
+    }
+
+    public async discard(record: IUploadRecord) {
+        await this.transfers.discard(record, this.left());
+        await this.session.refresh();
+        this.left.set(await this.api.uploads.list());
+    }
+
     private async inBatches(files: VitralFile[], work: (ids: string[]) => Promise<void>) {
         const ids = files.map(({ id }) => id);
 
-        try {
-            for (let index = 0; index < ids.length; index += BATCH) {
-                await work(ids.slice(index, index + BATCH));
-            }
-        } finally {
-            // Also when only some could change
-            await this.reload();
+        for (let index = 0; index < ids.length; index += BATCH) {
+            await work(ids.slice(index, index + BATCH));
         }
     }
 
     private sendChanges() {
-        const { waiting } = this;
-        this.waiting = [];
+        const late = new Map<IUploadPlan, UploadTransfer[]>();
 
-        for (const { transfers, changes } of waiting) {
-            const ready = transfers.filter(({ uploadId }) => uploadId);
-            const left = transfers.filter(({ uploadId }) => !uploadId);
+        for (const transfer of this.planned) {
+            if (transfer.late && transfer.plan) {
+                const same = late.get(transfer.plan);
 
-            if (left.length) {
-                this.waiting.push({ transfers: left, changes });
-            }
+                if (same) {
+                    same.push(transfer);
+                } else {
+                    late.set(transfer.plan, [transfer]);
+                }
 
-            if (ready.length) {
-                void this.send(ready, changes);
+                transfer.sent();
             }
         }
+
+        // The API knows the plan of the others when it knows them
+        this.planned = this.planned.filter(({ uploadId }) => !uploadId);
+        late.forEach((transfers, { tagIds, ...changes }) => {
+            void this.send(transfers, { ...changes, addTags: tagIds, removeTags: [] });
+        });
     }
 
     private async send(transfers: UploadTransfer[], changes: FileChanges) {
@@ -184,14 +217,21 @@ export class FilesStore {
     }
 
     private reloadSoon() {
+        const wait = this.transfers.items().length > MANY ? NOT_SO_SOON : SOON;
+
         this.soon ??= setTimeout(() => {
             this.soon = undefined;
             // The next change tries again
             this.reload().catch(() => {});
-        }, SOON);
+        }, wait);
     }
 
     private async ask(query: FilesQuery): Promise<FilePage | undefined> {
+        // Nothing was written yet
+        if (query.search === '') {
+            return { data: [] };
+        }
+
         try {
             return await this.api.files.list(query);
         } catch (error) {

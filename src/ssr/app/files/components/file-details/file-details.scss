@@ -1,0 +1,42 @@
+.file-details__name,
+.file-details__facts dd {
+    overflow-wrap: anywhere;
+}
+
+.file-details__text {
+    margin: 0;
+    white-space: pre-line;
+}
+
+.file-details__facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 18px;
+    margin: 0;
+
+    dt {
+        color: var(--lc-on-surface-variant);
+    }
+
+    dd {
+        margin: 0;
+    }
+}
+
+.file-details__location {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: var(--lc-radius-lg);
+    background: var(--lc-soft);
+
+    p {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+    }
+}

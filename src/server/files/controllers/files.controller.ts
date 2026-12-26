@@ -13,6 +13,7 @@ import { IHTTPController, IHTTPRoute } from '../../crosscutting/http-server/inte
 
 import { FilesTokens } from '../files.tokens';
 import { IFileService } from '../interfaces/file.service.interface';
+import { ILocationService } from '../interfaces/location.service.interface';
 import { ITrashService } from '../interfaces/trash.service.interface';
 import { IDS_BODY } from '../schemas/ids-body.schema';
 
@@ -24,6 +25,7 @@ const QUERY = {
         limit: { type: 'string', pattern: '^([1-9]\\d?|1\\d\\d|200)$' },
         in: { enum: ['unclassified', 'drafts', 'trash'] },
         folder: ID_PARAMS.properties.id,
+        search: { type: 'string', minLength: 1, maxLength: 200 },
     },
     // One place or the other
     not: { required: ['in', 'folder'] },
@@ -52,6 +54,7 @@ export class FilesController implements IHTTPController {
     constructor(
         @inject(FilesTokens.IFileService) private readonly fileService: IFileService,
         @inject(FilesTokens.ITrashService) private readonly trashService: Pick<ITrashService, 'delete'>,
+        @inject(FilesTokens.ILocationService) private readonly locationService: ILocationService,
         @inject(AuthTokens.IGuard) guard: IGuard,
     ) {
         const id = { before: [new ValidateParams(ID_PARAMS)] };
@@ -70,6 +73,12 @@ export class FilesController implements IHTTPController {
             },
             { method: EHTTPMethod.DELETE, path: '/:id', action: this.delete.bind(this), middlewares: id },
             { method: EHTTPMethod.POST, path: '/:id/download', action: this.download.bind(this), middlewares: id },
+            {
+                method: EHTTPMethod.DELETE,
+                path: '/:id/location',
+                action: this.removeLocation.bind(this),
+                middlewares: id,
+            },
         ];
     }
 
@@ -97,5 +106,10 @@ export class FilesController implements IHTTPController {
         const download = await this.fileService.download(currentUser(response).id, params['id'] as string);
 
         await new HTTPResponse(download, {}).reply(response);
+    }
+
+    public async removeLocation({ params }: Request, response: Response) {
+        await this.locationService.remove(currentUser(response).id, params['id'] as string);
+        await new NoContentHTTPResponse().reply(response);
     }
 }

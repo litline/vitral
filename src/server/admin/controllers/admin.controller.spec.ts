@@ -5,7 +5,14 @@ import { getGuard, serve } from '@mocks/serve.mock';
 import { AdminController } from './admin.controller';
 
 describe('AdminController', () => {
-    const people = { save: vi.fn(), list: vi.fn(), names: vi.fn(), setQuota: vi.fn() };
+    const people = {
+        save: vi.fn(),
+        list: vi.fn(),
+        names: vi.fn(),
+        setQuota: vi.fn(),
+        settings: vi.fn(),
+        setSettings: vi.fn(),
+    };
     const quota = { of: vi.fn(), reserve: vi.fn(), limits: vi.fn(), setLimits: vi.fn(), used: vi.fn() };
     const access = { get: vi.fn() };
     const blockIo = { stats: vi.fn() };

@@ -39,6 +39,8 @@ export class FileTable {
     /** There they can only go back, or be deleted for ever */
     public readonly trash = input(false);
 
+    /** Only one, to see what it is */
+    public readonly opened = output<VitralFile>();
     public readonly edited = output<VitralFile[]>();
     public readonly trashed = output<VitralFile[]>();
     public readonly restored = output<VitralFile[]>();

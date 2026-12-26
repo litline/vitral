@@ -1,10 +1,15 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, Injector, signal, untracked } from '@angular/core';
 import { Subject } from 'rxjs';
 
-import { VitralFile } from '@package';
+import { Upload, VitralFile } from '@package';
 
 import { DownloadTransfer } from '../../../transfer/browser/download-transfer.class';
+import { IDownloadRecord, IUploadRecord } from '../../../transfer/browser/memory/memory-record.type';
+import { TransferMemory } from '../../../transfer/browser/memory/transfer-memory.class';
 import { PartQueue, QueueState } from '../../../transfer/browser/part-queue.class';
+import { factsOf, fileKey } from '../../../transfer/browser/picker/file-key.function';
+import { openAgain } from '../../../transfer/browser/picker/pick.function';
+import { IPickedFile } from '../../../transfer/browser/picker/picked-file.interface';
 import { RtcConnection } from '../../../transfer/browser/rtc-connection.class';
 import { DiskStore } from '../../../transfer/browser/stores/disk-store.class';
 import { IDownloadStore } from '../../../transfer/browser/stores/download-store.interface';
@@ -12,11 +17,13 @@ import { MemoryStore } from '../../../transfer/browser/stores/memory-store.class
 import { PrivateStore } from '../../../transfer/browser/stores/private-store.class';
 import { StreamStore } from '../../../transfer/browser/stores/stream-store.class';
 import { ITransferView, Transfer } from '../../../transfer/browser/transfer.class';
-import { UploadTransfer } from '../../../transfer/browser/upload-transfer.class';
+import { IUploadPlan, IUploadSource, UploadTransfer } from '../../../transfer/browser/upload-transfer.class';
 import { PART_SIZE, partCount } from '../../../transfer/protocol/parts.function';
 
 import { CommonTokens } from '@common/common.tokens';
+import { SessionStore } from '@common/stores/session.store';
 
+import { uploadKey } from './upload-key.function';
 import { createPrivateWorker } from './create-private-worker.function';
 
 export interface ITransferItem extends ITransferView {
@@ -29,8 +36,23 @@ const SMALL = 64 * 1024 * 1024;
 /** The rest wait: with hundreds of files, each one asks the API for something */
 const MAX_AT_ONCE = 3;
 const REFRESH = 250;
+/** With more, the screen does not follow every change */
+const MANY = 100;
+/** Files that say what they are at the same time */
+const READERS = 4;
+/** How often it is written what is left, for another visit */
+const REMEMBER = 1500;
+/** The API takes a hundred */
+const ASK = 100;
 
 const RUNNING: ITransferView['status'][] = ['waiting', 'working', 'finishing'];
+
+/** Uploads that were chosen at once */
+interface IBatch {
+    record: IUploadRecord;
+    transfers: UploadTransfer[];
+    changed: boolean;
+}
 
 interface IEntry {
     transfer: Transfer;
@@ -42,6 +64,15 @@ interface IEntry {
 @Injectable({ providedIn: 'root' })
 export class TransfersStore {
     private readonly api = inject(CommonTokens.API);
+    private readonly session = inject(SessionStore);
+    private readonly injector = inject(Injector);
+    private readonly memory = new TransferMemory();
+    private readonly batches: IBatch[] = [];
+    private readonly left = signal<IUploadRecord[]>([]);
+    private readonly reads = signal(0);
+    /** What was written of each download */
+    private readonly written = new Map<string, number>();
+    private readonly unread: UploadTransfer[] = [];
     private readonly entries: IEntry[] = [];
     /** Without starting, in order */
     private readonly fresh: Transfer[] = [];
@@ -49,6 +80,10 @@ export class TransfersStore {
     private readonly queueState = signal<QueueState>('idle');
 
     private stunUrls?: Promise<string[]>;
+    private reading = 0;
+    private leaving = false;
+    private telling?: ReturnType<typeof setTimeout>;
+    private remembering?: ReturnType<typeof setTimeout>;
     private refreshing?: ReturnType<typeof setTimeout>;
     private heartbeat?: ReturnType<typeof setTimeout>;
     private wakeLock?: Promise<{ release(): Promise<void> } | undefined>;
@@ -57,6 +92,10 @@ export class TransfersStore {
     public readonly state = this.queueState.asReadonly();
     public readonly running = computed(() => this.items().some(({ status }) => RUNNING.includes(status)));
     public readonly uploaded = new Subject<VitralFile>();
+    /** Uploads that another visit left halfway, and this browser remembers */
+    public readonly unfinished = this.left.asReadonly();
+    /** It changes when files say something about themselves */
+    public readonly found = this.reads.asReadonly();
 
     private readonly queue = new PartQueue({
         open: () => this.open(),
@@ -78,22 +117,167 @@ export class TransfersStore {
                 this.stayAwake();
             }
         });
-        // Private windows may not have where to save
-        PrivateStore.clean().catch(() => {});
+
+        // The session may arrive after the page
+        const waiting = effect(
+            () => {
+                const user = this.session.me()?.id;
+
+                if (user) {
+                    waiting.destroy();
+                    // Private windows may not have where to save
+                    untracked(() => void this.recall(user).catch(() => {}));
+                }
+            },
+            { injector: this.injector, manualCleanup: true },
+        );
     }
 
-    /** They start at once. What is returned knows its id of the API later, when its turn arrives */
-    public upload(files: File[]) {
-        return files.map((file) => {
-            const { create, complete, cancel } = this.api.uploads;
-
-            return this.add(
+    /**
+     * They start at once, except the ones that wait for a decision. What is returned knows its id of the API later, when
+     * its turn arrives
+     */
+    public upload(files: IUploadSource[], handles: FileSystemHandle[] = []) {
+        const { create, complete, cancel } = this.api.uploads;
+        const transfers = files.map((file) =>
+            this.add(
                 (onChange) =>
                     new UploadTransfer(file, { create, complete, cancel }, this.queue, onChange, (uploaded) =>
                         this.uploaded.next(uploaded),
                     ),
-            );
+            ),
+        );
+        const user = this.session.me()?.id;
+
+        if (user && transfers.length) {
+            const id = crypto.randomUUID();
+
+            this.batches.push({
+                record: { id, kind: 'upload', user, handles, entries: [], at: 0 },
+                transfers,
+                changed: true,
+            });
+            this.rememberSoon();
+        }
+
+        this.unread.push(...transfers);
+        this.read();
+        this.refresh();
+        this.next();
+
+        return transfers;
+    }
+
+    /** What is already going up is not sent twice */
+    public withoutRunning(files: IPickedFile[]) {
+        const running = new Set(
+            this.entries.flatMap(({ transfer }) =>
+                transfer instanceof UploadTransfer ? fileKey(factsOf(transfer)) : [],
+            ),
+        );
+
+        return files.filter((file) => !running.has(fileKey(factsOf(file))));
+    }
+
+    /** Divides them by whether Vitral has them. When it can not be known, they are new */
+    public async divide<T extends IPickedFile>(files: T[]): Promise<{ fresh: T[]; known: T[] }> {
+        const known = new Set<T>();
+
+        try {
+            for (let index = 0; index < files.length; index += ASK) {
+                const some = files.slice(index, index + ASK);
+                const positions = await this.api.uploads.known(
+                    some.map(({ file, path }) => ({
+                        path,
+                        name: file.name,
+                        size: file.size,
+                        modifiedAt: new Date(file.lastModified).toISOString(),
+                    })),
+                );
+
+                positions.forEach((position) => known.add(some[position]));
+            }
+        } catch {
+            // Uploading them again is better than not uploading them
+        }
+
+        return { fresh: files.filter((file) => !known.has(file)), known: [...known] };
+    }
+
+    /** What to do with the ones that say where they were made. They were waiting for it */
+    public decide(transfers: UploadTransfer[], removeLocation: boolean) {
+        transfers.forEach((transfer) => (transfer.removeLocation ??= removeLocation));
+        this.touch(transfers);
+        this.next();
+    }
+
+    public plan(transfers: UploadTransfer[], plan: IUploadPlan) {
+        transfers.forEach((transfer) => (transfer.plan = plan));
+        this.touch(transfers);
+    }
+
+    /**
+     * Goes on with what another visit left: with the files that are given, or with what the browser remembers. Returns how
+     * many are not there anymore
+     */
+    public async goOn({ id, handles, entries }: IUploadRecord, given?: IPickedFile[], tagIds?: Set<number>) {
+        const wanted = new Map(entries.map((entry) => [fileKey(entry), entry]));
+        const files = (given ?? (await openAgain(handles, entries))).flatMap((picked): IUploadSource[] => {
+            const entry = wanted.get(fileKey(factsOf(picked)));
+
+            if (!entry) {
+                return [];
+            }
+
+            const plan = entry.plan && {
+                ...entry.plan,
+                // Some may have been deleted meanwhile
+                tagIds: entry.plan.tagIds.filter((tag) => tagIds?.has(tag) ?? true),
+            };
+
+            return [
+                { ...picked, plan, removeLocation: entry.removeLocation ?? !!this.session.me()?.removeLocation },
+            ];
         });
+
+        if (!files.length) {
+            return entries.length;
+        }
+
+        // The last ones may have arrived without time to write it
+        this.upload((await this.divide(files)).fresh, handles);
+        await this.drop(id);
+
+        return entries.length - files.length;
+    }
+
+    /** What another visit left will not go on */
+    public async discard({ id, entries }: IUploadRecord, uploads: Upload[]) {
+        const keys = new Set(entries.map(fileKey));
+
+        await this.drop(id);
+        await Promise.all(
+            uploads.filter((upload) => keys.has(uploadKey(upload))).map((upload) => this.api.uploads.cancel(upload.id)),
+        );
+    }
+
+    /** Whoever logs out leaves nothing in this browser */
+    public async leave() {
+        const user = this.session.me()?.id;
+
+        this.leaving = true;
+        this.fresh.length = 0;
+        await Promise.all(
+            this.entries.map(({ transfer }) =>
+                transfer instanceof DownloadTransfer ? transfer.cancel().catch(() => {}) : transfer.pause(),
+            ),
+        );
+
+        const records = await this.memory.all().catch(() => []);
+
+        await Promise.all(
+            records.filter((record) => record.user === user).map(({ id }) => this.memory.delete(id).catch(() => {})),
+        );
     }
 
     public download(file: VitralFile) {
@@ -107,6 +291,8 @@ export class TransfersStore {
                     onChange,
                 ),
         );
+        this.refresh();
+        this.next();
     }
 
     /** Ids of the API of the uploads that are here */
@@ -150,6 +336,7 @@ export class TransfersStore {
             this.entries.findIndex((entry) => entry.transfer === transfer),
             1,
         );
+        this.gone(transfer);
 
         if (transfer instanceof DownloadTransfer && transfer.copy && transfer.view.status === 'done') {
             void transfer.release();
@@ -188,19 +375,176 @@ export class TransfersStore {
 
         this.entries.push({ transfer, speed: 0, measured: { at: Date.now(), bytes: 0 } });
         this.fresh.push(transfer);
-        this.refresh();
-        this.next();
 
         return transfer;
+    }
+
+    /** The ones that are first in the list, as they are the first ones that will start */
+    private read() {
+        while (this.reading < READERS && this.unread.length) {
+            this.reading++;
+            void this.unread
+                .shift()!
+                .read()
+                // It will fail again when it starts, and there it is told
+                .catch(() => {})
+                .finally(() => {
+                    this.reading--;
+                    this.tellReads();
+                    this.read();
+                    this.next();
+                });
+        }
+    }
+
+    private tellReads() {
+        const tell = () => {
+            clearTimeout(this.telling);
+            this.telling = undefined;
+            this.reads.update((times) => times + 1);
+        };
+
+        if (this.reading || this.unread.length) {
+            this.telling ??= setTimeout(tell, REFRESH);
+        } else {
+            tell();
+        }
+    }
+
+    private touch(transfers: UploadTransfer[]) {
+        const some = new Set(transfers);
+
+        this.batches
+            .filter((batch) => batch.transfers.some((transfer) => some.has(transfer)))
+            .forEach((batch) => (batch.changed = true));
+        this.rememberSoon();
+    }
+
+    /** It finished, or it will not go on */
+    private gone(transfer: Transfer) {
+        if (transfer instanceof UploadTransfer) {
+            const batch = this.batches.find(({ transfers }) => transfers.includes(transfer));
+
+            if (batch) {
+                batch.transfers.splice(batch.transfers.indexOf(transfer), 1);
+                batch.changed = true;
+
+                // If the page is closed now, nothing has to look as if it was halfway
+                if (!batch.transfers.length && !this.leaving) {
+                    void this.remember().catch(() => {});
+                    return;
+                }
+            }
+        }
+
+        this.rememberSoon();
+    }
+
+    private rememberSoon() {
+        if (this.leaving) {
+            return;
+        }
+
+        this.remembering ??= setTimeout(() => {
+            this.remembering = undefined;
+            // Private windows may not have where. Transfers do not need it
+            void this.remember().catch(() => {});
+        }, REMEMBER);
+    }
+
+    private async remember() {
+        if (this.leaving) {
+            return;
+        }
+
+        const user = this.session.me()?.id;
+        const at = Date.now();
+
+        for (const batch of this.batches.filter(({ changed }) => changed)) {
+            batch.changed = false;
+
+            if (batch.transfers.length) {
+                const entries = batch.transfers.map((transfer) => ({
+                    ...factsOf(transfer),
+                    plan: transfer.plan,
+                    removeLocation: transfer.removeLocation,
+                }));
+
+                await this.memory.save({ ...batch.record, entries, at });
+            } else {
+                this.batches.splice(this.batches.indexOf(batch), 1);
+                await this.memory.delete(batch.record.id);
+            }
+        }
+
+        const downloads = this.entries.flatMap(({ transfer }) =>
+            transfer instanceof DownloadTransfer && transfer.progress
+                ? { file: transfer.file, ...transfer.progress }
+                : [],
+        );
+
+        for (const { file, id, partSize, done } of downloads) {
+            if (user && this.written.get(id) !== done.length) {
+                this.written.set(id, done.length);
+                await this.memory.save({ kind: 'download', id, user, file, partSize, done, at });
+            }
+        }
+
+        for (const id of [...this.written.keys()].filter((known) => !downloads.some((one) => one.id === known))) {
+            this.written.delete(id);
+            await this.memory.delete(id);
+        }
+    }
+
+    private async recall(user: string) {
+        const records = await this.memory.take(user);
+        const downloads = records.filter((record): record is IDownloadRecord => record.kind === 'download');
+
+        this.left.set(records.filter((record): record is IUploadRecord => record.kind === 'upload'));
+        downloads.forEach(({ id, file, partSize, done }) => {
+            this.written.set(id, done.length);
+            this.entries.push({
+                transfer: new DownloadTransfer(
+                    file,
+                    (fileId) => this.api.files.download(fileId),
+                    (target) => this.openStore(target),
+                    this.queue,
+                    (status) => this.changed(status),
+                    {
+                        id,
+                        partSize,
+                        done,
+                        open: () => PrivateStore.open(file.name, file.size, createPrivateWorker(), id),
+                        remove: () => PrivateStore.remove(id),
+                    },
+                ),
+                speed: 0,
+                measured: { at: Date.now(), bytes: 0 },
+            });
+        });
+        this.refresh();
+        await PrivateStore.clean((await this.memory.all()).map(({ id }) => id));
+    }
+
+    private async drop(id: string) {
+        this.left.update((records) => records.filter((record) => record.id !== id));
+        await this.memory.delete(id).catch(() => {});
     }
 
     private next() {
         const waiting = new Set(this.fresh);
         const running = this.entries.filter(
-            ({ transfer }) => !waiting.has(transfer) && RUNNING.includes(transfer.view.status),
+            ({ transfer }) => !waiting.has(transfer) && RUNNING.includes(transfer.current),
         ).length;
 
-        this.fresh.splice(0, Math.max(0, MAX_AT_ONCE - running)).forEach((transfer) => void transfer.start());
+        this.fresh
+            // Until it is known what to do with them, the ones behind go before
+            .filter((transfer) => !(transfer instanceof UploadTransfer) || (transfer.looked && !transfer.undecided))
+            .slice(0, Math.max(0, MAX_AT_ONCE - running))
+            .forEach((transfer) => {
+                this.unqueue(transfer);
+                void transfer.start();
+            });
         this.stayAwake();
     }
 
@@ -208,14 +552,22 @@ export class TransfersStore {
         if (status) {
             // It is already in the list of files, or in the downloads of the browser
             this.entries
-                .filter(({ transfer: { view } }) => view.status === 'done' && !view.copy)
-                .forEach((entry) => this.entries.splice(this.entries.indexOf(entry), 1));
-            this.refresh();
+                .filter(({ transfer: { current, copy } }) => current === 'done' && !copy)
+                .forEach((entry) => {
+                    this.entries.splice(this.entries.indexOf(entry), 1);
+                    this.gone(entry.transfer);
+                });
+
+            if (this.entries.length <= MANY) {
+                this.refresh();
+            }
+
             // Not from inside of the one that is changing
             queueMicrotask(() => this.next());
-        } else {
-            this.refreshing ??= setTimeout(() => this.refresh(), REFRESH);
         }
+
+        this.refreshing ??= setTimeout(() => this.refresh(), REFRESH);
+        this.rememberSoon();
     }
 
     private refresh() {

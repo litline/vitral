@@ -32,5 +32,8 @@ export const getFile = (id: string, more: Partial<VitralFile> = {}): VitralFile 
     description: '',
     tagIds: [],
     ready: true,
+    path: '',
+    metadata: {},
+    hasLocation: false,
     ...more,
 });

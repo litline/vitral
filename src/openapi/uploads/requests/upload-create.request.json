@@ -17,8 +17,51 @@
         },
         "modifiedAt": {
             "type": "string",
-            "description": "Last change of the file. With the same name, size and date, an upload that did not finish goes on",
+            "description": "Last change of the file. With the same path, name, size and date, an upload that did not finish goes on",
             "format": "date-time"
+        },
+        "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "Folders where it is in the device, as `Fotos/Roma`"
+        },
+        "metadata": {
+            "$ref": "../../files/models/file-metadata.model.json"
+        },
+        "location": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+                "$ref": "../../files/models/file-patch.model.json"
+            },
+            "description": "What to write over the file so it no longer says where it was made. Only when it is uploaded with it"
+        },
+        "prepared": {
+            "type": "object",
+            "description": "What the user has already decided. Without it, the file is left to prepare",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                },
+                "description": {
+                    "type": "string",
+                    "maxLength": 4000
+                },
+                "tagIds": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1
+                    }
+                }
+            },
+            "required": [
+                "tagIds"
+            ],
+            "additionalProperties": false
         }
     },
     "required": [

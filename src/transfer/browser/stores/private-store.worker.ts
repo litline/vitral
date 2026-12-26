@@ -21,7 +21,7 @@ async function run(request: PrivateStoreRequest) {
 
         const root = await navigator.storage.getDirectory();
         const folder = await root.getDirectoryHandle(request.folder, { create: true });
-        const file = await folder.getFileHandle(request.name, { create: true });
+        const file = await folder.getFileHandle(request.name, { create: !request.again });
 
         handle = await (file as unknown as { createSyncAccessHandle(): Promise<ISyncHandle> }).createSyncAccessHandle();
         // The whole size from the start: if it does not fit, it is better to know it now

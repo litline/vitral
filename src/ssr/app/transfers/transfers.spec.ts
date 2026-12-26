@@ -1,16 +1,24 @@
 import { TestBed } from '@angular/core/testing';
 
-import { getApi } from '@mocks/api.mock';
+import { ADA_ME, getApi } from '@mocks/api.mock';
 import { provideAppTesting } from '@mocks/app-testing.mock';
 
 import { Upload, VitralFile } from '@package';
 
+import { SessionStore } from '@common/stores/session.store';
+
+import { IDownloadRecord, IUploadRecord } from '../../../transfer/browser/memory/memory-record.type';
+import { TransferMemory } from '../../../transfer/browser/memory/transfer-memory.class';
 import { RtcConnection } from '../../../transfer/browser/rtc-connection.class';
+import { PrivateStore } from '../../../transfer/browser/stores/private-store.class';
+import { UploadTransfer } from '../../../transfer/browser/upload-transfer.class';
 
 import { TransferList } from './components/transfer-list/transfer-list';
 import { TransfersStore } from './transfers.store';
 
 const upload = (id: string) => ({ id, token: 'token', partSize: 10, parts: [] as number[] }) as unknown as Upload;
+
+const toSource = (file: File, path = '') => ({ file, path });
 
 describe('Transfers', () => {
     const api = getApi();
@@ -73,7 +81,7 @@ describe('Transfers', () => {
             now--;
             uploaded.push(id);
         });
-        store.upload(Array.from({ length: 8 }, (_, index) => new File(['content'], `${index}`)));
+        store.upload(Array.from({ length: 8 }, (_, index) => toSource(new File(['content'], `${index}`))));
         expect(store.items()).toHaveLength(8);
         expect(store.running()).toBe(true);
 
@@ -86,7 +94,7 @@ describe('Transfers', () => {
     it('should pause, go on and cancel from its card', async () => {
         let open = () => {};
         gate = new Promise((resolve) => (open = resolve));
-        store.upload([new File(['a'.repeat(25)], 'a.txt')]);
+        store.upload([toSource(new File(['a'.repeat(25)], 'a.txt'))]);
         await vi.waitFor(() => expect(store.items()[0].active).toHaveLength(3));
         const { element, press } = await render();
         expect(element.textContent).toContain('Subiendo');
@@ -105,7 +113,7 @@ describe('Transfers', () => {
 
     it('should explain why it failed, and try again', async () => {
         api.uploads.create.mockRejectedValueOnce({ status: 409, code: 'QUOTA_EXCEEDED' });
-        store.upload([new File(['a'], 'a.txt')]);
+        store.upload([toSource(new File(['a'], 'a.txt'))]);
         await vi.waitFor(() => expect(store.items()[0].status).toBe('failed'));
         const { element, press } = await render();
         expect(element.textContent).toContain('No cabe en tu espacio');
@@ -116,7 +124,7 @@ describe('Transfers', () => {
 
     it('should say what is wrong with the network', async () => {
         vi.mocked(RtcConnection.open).mockRejectedValue(new TypeError('fetch failed'));
-        store.upload([new File(['a'], 'a.txt')]);
+        store.upload([toSource(new File(['a'], 'a.txt'))]);
         await vi.waitFor(() => expect(store.state()).toBe('offline'));
         const { element } = await render();
 
@@ -135,7 +143,7 @@ describe('Transfers', () => {
             await new Promise(() => {});
         });
         api.uploads.create.mockResolvedValue({ ...upload('slow'), partSize: 50_000 });
-        store.upload([new File(['a'.repeat(100_000)], 'slow')]);
+        store.upload([toSource(new File(['a'.repeat(100_000)], 'slow'))]);
 
         await vi.waitFor(() => expect(store.items()[0].speed).toBeGreaterThan(0), 3000);
         await vi.waitFor(() => expect(store.items()[0].speed).toBe(0), 15_000);
@@ -144,12 +152,154 @@ describe('Transfers', () => {
 
     it('should show only the first ones when there are many', async () => {
         gate = new Promise(() => {});
-        store.upload(Array.from({ length: 8 }, (_, index) => new File(['a'], `${index}`)));
+        store.upload(Array.from({ length: 8 }, (_, index) => toSource(new File(['a'], `${index}`))));
         const { element } = await render();
 
         expect(element.querySelectorAll('app-transfer-card')).toHaveLength(5);
         expect(element.textContent).toContain('Y 3 más');
         await Promise.all(store.items().map(({ id }) => store.cancel(id)));
+    });
+
+    it('should wait for a decision about the location, while the ones behind go up', async () => {
+        const located = toSource(new File(['a'], 'located.jpg'));
+        vi.spyOn(UploadTransfer.prototype, 'undecided', 'get').mockImplementation(function (this: UploadTransfer) {
+            return this.name === 'located.jpg' && this.removeLocation === undefined;
+        });
+        const uploaded: string[] = [];
+        store.uploaded.subscribe(({ id }) => uploaded.push(id));
+        const [waiting, other] = store.upload([located, toSource(new File(['a'], 'b'))]);
+        await vi.waitFor(() => expect(uploaded).toStrictEqual(['b']));
+        expect(store.items()).toHaveLength(1);
+
+        store.decide([waiting, other], true);
+        await vi.waitFor(() => expect(uploaded).toStrictEqual(['b', 'located.jpg']));
+        // The first decision is the good one
+        store.decide([waiting], false);
+        expect(waiting.removeLocation).toBe(true);
+    });
+
+    it('should try to upload also what could not be looked at', async () => {
+        vi.spyOn(UploadTransfer.prototype, 'read').mockRejectedValue(new Error('It is not there'));
+        vi.spyOn(UploadTransfer.prototype, 'looked', 'get').mockReturnValue(true);
+        store.upload([toSource(new File(['a'], 'a'))]);
+
+        await vi.waitFor(() => expect(store.items()[0]).toMatchObject({ status: 'failed', failure: 'UNKNOWN' }));
+        await store.cancel(store.items()[0].id);
+    });
+
+    it('should know what is already in Vitral, or going up', async () => {
+        const files = Array.from({ length: 150 }, (_, index) => toSource(new File(['a'], `${index}`), 'Fotos'));
+        api.uploads.known.mockResolvedValueOnce([0, 5]).mockResolvedValueOnce([1]);
+        const { fresh, known } = await store.divide(files);
+        expect(known.map(({ file }) => file.name)).toStrictEqual(['0', '5', '101']);
+        expect(fresh).toHaveLength(147);
+        expect(api.uploads.known.mock.calls.map(([some]) => some.length)).toStrictEqual([100, 50]);
+
+        api.uploads.known.mockRejectedValueOnce({ status: 503 });
+        await expect(store.divide(files)).resolves.toMatchObject({ known: [] });
+
+        gate = new Promise(() => {});
+        const [{ id }] = store.upload([files[0]]);
+        expect(store.withoutRunning(files)).toHaveLength(149);
+        await store.cancel(id);
+    });
+
+    describe('memory', () => {
+        const all = vi.fn<TransferMemory['all']>();
+        const take = vi.fn<TransferMemory['take']>();
+        const save = vi.fn<TransferMemory['save']>();
+        const forget = vi.fn<TransferMemory['delete']>();
+        const file = new File(['content'], 'a.txt', { lastModified: 5 });
+        const entry = { path: 'Fotos', name: 'a.txt', size: 7, modifiedAt: 5 };
+        const record: IUploadRecord = { id: 'r', kind: 'upload', user: 'ada', at: 1, handles: [], entries: [entry] };
+        const video = { id: 'file', name: 'big.mkv', size: 25 } as VitralFile;
+        const download: IDownloadRecord = { id: 'd', kind: 'download', user: 'ada', at: 1, file: video, partSize: 10, done: [0] };
+
+        beforeEach(async () => {
+            all.mockResolvedValue([record, download, { ...record, id: 'bob', user: 'bob' }]);
+            take.mockResolvedValue([record, download]);
+            save.mockResolvedValue();
+            forget.mockResolvedValue();
+            vi.spyOn(TransferMemory.prototype, 'all').mockImplementation(all);
+            vi.spyOn(TransferMemory.prototype, 'take').mockImplementation(take);
+            vi.spyOn(TransferMemory.prototype, 'save').mockImplementation(save);
+            vi.spyOn(TransferMemory.prototype, 'delete').mockImplementation(forget);
+            vi.spyOn(PrivateStore, 'clean').mockResolvedValue();
+            vi.spyOn(PrivateStore, 'remove').mockResolvedValue();
+            api.me.mockResolvedValue(ADA_ME);
+            await TestBed.inject(SessionStore).load();
+        });
+
+        it('should write what is left of what was chosen, with what was decided', async () => {
+            gate = new Promise(() => {});
+            const handles = [{ name: 'Fotos' } as FileSystemHandle];
+            const transfers = store.upload([toSource(file, 'Fotos'), toSource(new File([], 'empty'), 'Fotos')], handles);
+            store.plan(transfers, { tagIds: [1] });
+            store.decide(transfers, true);
+
+            await vi.waitFor(() => expect(save).toHaveBeenCalled(), 4000);
+            // The empty one has arrived
+            expect(save.mock.lastCall![0]).toMatchObject({
+                kind: 'upload',
+                user: 'ada',
+                handles,
+                entries: [{ ...entry, plan: { tagIds: [1] }, removeLocation: true }],
+            });
+
+            const { id } = save.mock.lastCall![0];
+            await store.cancel(store.items()[0].id);
+            await vi.waitFor(() => expect(forget).toHaveBeenCalledWith(id), 4000);
+        }, 10_000);
+
+        it('should show what another visit left, and clean the rest', async () => {
+            store.init();
+            await vi.waitFor(() => expect(store.unfinished()).toStrictEqual([record]));
+            expect(store.items()).toMatchObject([{ kind: 'download', name: 'big.mkv', status: 'paused', done: [0] }]);
+            expect(PrivateStore.clean).toHaveBeenCalledWith(['r', 'd', 'bob']);
+
+            await store.cancel(store.items()[0].id);
+            expect(PrivateStore.remove).toHaveBeenCalledWith('d');
+            await vi.waitFor(() => expect(forget).toHaveBeenCalledWith('d'), 4000);
+        });
+
+        it('should go on with the files that are the same, without the tags that are gone', async () => {
+            store.init();
+            await vi.waitFor(() => expect(store.unfinished()).toHaveLength(1));
+            const planned = { ...record, entries: [{ ...entry, plan: { tagIds: [1, 2] } }, { ...entry, name: 'gone' }] };
+            const upload = vi.spyOn(store, 'upload').mockReturnValue([]);
+            await expect(store.goOn(planned, [toSource(new File([], 'other'))])).resolves.toBe(2);
+            expect(upload).not.toHaveBeenCalled();
+
+            await expect(store.goOn(planned, [toSource(file, 'Fotos')], new Set([2]))).resolves.toBe(1);
+            expect(upload).toHaveBeenCalledWith(
+                [{ file, path: 'Fotos', plan: { tagIds: [2] }, removeLocation: false }],
+                [],
+            );
+            expect(store.unfinished()).toStrictEqual([]);
+            expect(forget).toHaveBeenCalledWith('r');
+        });
+
+        it('should also forget it in the server when it is discarded', async () => {
+            const known = { originalName: 'a.txt', path: 'Fotos', size: 7, modifiedAt: '1970-01-01T00:00:00.005Z' };
+            const uploads = [{ ...upload('same'), ...known }, { ...upload('other'), ...known, path: '' }];
+            await store.discard(record, uploads);
+
+            expect(forget).toHaveBeenCalledWith('r');
+            expect(api.uploads.cancel.mock.calls).toStrictEqual([['same']]);
+        });
+
+        it('should leave nothing of who logs out', async () => {
+            store.init();
+            await vi.waitFor(() => expect(store.items()).toHaveLength(1));
+            gate = new Promise(() => {});
+            store.upload([toSource(file)]);
+            await store.leave();
+
+            expect(forget.mock.calls.flat().sort()).toStrictEqual(['d', 'r']);
+            expect(PrivateStore.remove).toHaveBeenCalledWith('d');
+            await new Promise((resolve) => setTimeout(resolve, 1700));
+            expect(save).not.toHaveBeenCalled();
+        });
     });
 
     describe('downloads', () => {

@@ -15,6 +15,7 @@
     "account": {
         "menu": "Cuenta",
         "profile": "Tu cuenta",
+        "settings": "Ajustes",
         "admin": "Administrar",
         "logout": "Cerrar sesión"
     },
@@ -35,6 +36,7 @@
     "files": {
         "title": "Ficheros",
         "upload": "Subir",
+        "uploadFolder": "Subir carpeta",
         "name": "Nombre",
         "date": "Subido",
         "size": "Tamaño",
@@ -62,6 +64,14 @@
             "trash": {
                 "title": "La papelera está vacía",
                 "text": "Lo que borres se quedará aquí 30 días."
+            },
+            "search": {
+                "title": "No hay nada con eso",
+                "text": "Prueba con menos palabras. También se busca en las descripciones, las etiquetas y lo que dicen los ficheros."
+            },
+            "nothing": {
+                "title": "¿Qué buscas?",
+                "text": "Un nombre, una etiqueta, una cámara, un artista, un año…"
             }
         },
         "unfinished": {
@@ -69,6 +79,19 @@
             "text": "Elige otra vez el mismo fichero y seguirá donde se quedó.",
             "cancel": "Descartar",
             "choose": "Elegir"
+        },
+        "halfway": {
+            "title": "Subida a medias",
+            "more": "y {{count}} más",
+            "text": "Se cerró la página antes de terminar. El navegador te pedirá permiso para volver a leerlos.",
+            "choose": "Se cerró la página antes de terminar. Elige otra vez lo mismo y seguirá donde se quedó.",
+            "goOn": "Seguir",
+            "missing": "No se han encontrado, o han cambiado: {{count}}",
+            "denied": "Sin tu permiso no se pueden leer los ficheros."
+        },
+        "repeated": {
+            "text": "Ya estaban en Vitral, y no se han subido otra vez: {{count}}",
+            "force": "Subir de nuevo"
         },
         "path": "Dónde estás",
         "places": "Otros sitios",
@@ -93,7 +116,20 @@
         "trash": {
             "title": "Papelera",
             "text": "Se borra sola a los 30 días. Mientras tanto, sigue ocupando tu espacio."
+        },
+        "search": {
+            "title": "Buscar",
+            "text": "En los nombres, las descripciones, las etiquetas, las carpetas de origen y lo que dicen los ficheros."
         }
+    },
+    "search": {
+        "label": "Buscar ficheros y carpetas"
+    },
+    "kinds": {
+        "photo": "foto",
+        "video": "vídeo",
+        "music": "música",
+        "document": "documento"
     },
     "picker": {
         "tags": "Busca o crea una etiqueta",
@@ -106,10 +142,52 @@
         "uploading": "Puedes hacerlo mientras se sube. Si lo dejas para luego, estará en «Por preparar».",
         "description": "Descripción",
         "some": "Solo en algunos",
+        "suggested": "Propuestas. Quita las que no quieras:",
+        "ignored": "Hay {{count}} carpetas más, sin etiqueta propuesta.",
+        "folders": "Crear también estas carpetas",
+        "location": "Quitar la ubicación",
+        "locatedOne": "El fichero dice dónde se hizo.",
+        "located": "Dicen dónde se hicieron: {{count}} de {{total}}.",
+        "reading": "Mirando qué son. Quedan {{count}}.",
         "enter": "Aparecerá en {{names}}.",
         "leave": "Dejará de estar en {{names}}.",
         "unclassified": "No estará en ninguna carpeta: lo verás en «Sin clasificar».",
         "later": "Más tarde"
+    },
+    "details": {
+        "edit": "Editar",
+        "close": "Cerrar",
+        "download": "Descargar",
+        "description": "Descripción",
+        "tags": "Etiquetas",
+        "folders": "Carpetas",
+        "noFolders": "En ninguna: está en «Sin clasificar».",
+        "size": "Tamaño",
+        "type": "Tipo",
+        "path": "Carpeta de origen",
+        "created": "Subido",
+        "modified": "Modificado",
+        "takenAt": "Hecho",
+        "camera": "Cámara",
+        "dimensions": "Dimensiones",
+        "duration": "Duración",
+        "title": "Título",
+        "artist": "Artista",
+        "album": "Álbum",
+        "author": "Autoría",
+        "pages": "Páginas",
+        "located": "Guarda la ubicación donde se hizo.",
+        "location": {
+            "title": "Quitar la ubicación",
+            "text": "«{{name}}» dejará de decir dónde se hizo, y no se puede deshacer.",
+            "confirm": "Quitar"
+        }
+    },
+    "settings": {
+        "title": "Ajustes",
+        "close": "Cerrar",
+        "location": "Quitar la ubicación al subir",
+        "locationText": "Las fotos y los vídeos suelen decir dónde se hicieron. Se quita en este dispositivo, antes de subirlos, y puedes cambiarlo en cada subida."
     },
     "folders": {
         "new": "Nueva carpeta",

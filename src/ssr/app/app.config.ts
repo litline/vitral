@@ -1,4 +1,4 @@
-import { ApplicationConfig, isDevMode, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, inject, isDevMode, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 
@@ -9,9 +9,11 @@ import { provideLcTheme } from '@xutyxd/lucernario/core';
 import { DEFAULT_LANGUAGE, LANGUAGES } from '@common/i18n/language.const';
 import { provideLanguage } from '@common/i18n/language.provider';
 import { provideLcIntlTranslations } from '@common/i18n/lc-intl.provider';
+import { LEAVING } from '@common/leaving.token';
 import { provideApi } from '@common/providers/api.provider';
 
 import { routes } from './app.routes';
+import { TransfersStore } from './transfers/transfers.store';
 import { AppTranslocoLoader } from './transloco-loader';
 
 export const appConfig: ApplicationConfig = {
@@ -32,5 +34,6 @@ export const appConfig: ApplicationConfig = {
         }),
         provideLanguage(),
         provideLcIntlTranslations(),
+        { provide: LEAVING, useFactory: (transfers = inject(TransfersStore)) => () => transfers.leave() },
     ],
 };

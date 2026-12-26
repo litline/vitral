@@ -52,6 +52,18 @@
     margin-top: 22px;
 }
 
+.files__search {
+    margin-bottom: 26px;
+}
+
+.files__repeated {
+    margin-top: 22px;
+
+    p {
+        margin: 0;
+    }
+}
+
 .files__folders {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));

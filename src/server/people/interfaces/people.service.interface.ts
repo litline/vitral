@@ -1,4 +1,4 @@
-import { Person } from '../../../package';
+import { MeUpdate, Person } from '../../../package';
 
 export interface IUser {
     /** Identity of Ory */
@@ -14,4 +14,7 @@ export interface IPeopleService {
     names(): Promise<Map<string, string>>;
     /** `null`: the default one */
     setQuota(id: string, quota: number | null): Promise<void>;
+    /** What each one chooses for itself */
+    settings(id: string): Promise<MeUpdate>;
+    setSettings(id: string, settings: MeUpdate): Promise<void>;
 }

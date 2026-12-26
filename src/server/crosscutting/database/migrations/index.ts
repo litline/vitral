@@ -1,5 +1,6 @@
 import { FILES } from './001-files';
 import { TAGS } from './002-tags';
+import { METADATA } from './003-metadata';
 
 /** In order. The version of each one is its position */
-export const MIGRATIONS = [FILES, TAGS];
+export const MIGRATIONS = [FILES, TAGS, METADATA];

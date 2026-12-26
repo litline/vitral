@@ -124,6 +124,46 @@ export class LibraryStore {
         return tag;
     }
 
+    /** The ones that are not there are created. Returns the id of each name */
+    public async ensureTags(names: string[]) {
+        const ids: number[] = [];
+
+        for (const name of names) {
+            const known = this.tags().find((tag) => tag.name.toLowerCase() === name.toLowerCase());
+
+            ids.push((known ?? (await this.createTag(name))).id);
+        }
+
+        return ids;
+    }
+
+    /** From the first to the last: `parent` is the position of one before. The ones that are there are used */
+    public async ensureFolders(folders: { name: string; tagId: number; parent?: number }[], root: string | null) {
+        const ids: string[] = [];
+        const known = [...this.folders()];
+
+        try {
+            for (const { name, tagId, parent } of folders) {
+                const parentId = parent === undefined ? root : ids[parent];
+                const same = known.find(
+                    (folder) => folder.parentId === parentId && folder.name.toLowerCase() === name.toLowerCase(),
+                );
+                const folder =
+                    same ??
+                    (await this.api.folders.create({
+                        name,
+                        parentId,
+                        rule: { all: [{ any: [{ tag: tagId }] }], none: [] },
+                    }));
+
+                ids.push(folder.id);
+            }
+        } finally {
+            // Also when only some could be created
+            await this.refresh();
+        }
+    }
+
     public async updateTag(id: number, changes: TagUpdate) {
         await this.api.tags.update(id, changes);
         await this.refresh();

@@ -45,8 +45,8 @@ describe('Rules', () => {
 
         for (const tags of combinations) {
             await database.query(
-                `insert into files (id, owner_id, name, size, blob_id, tag_ids)
-                 values (gen_random_uuid(), $1, $2, 1, 'blob', $3)`,
+                `insert into files (id, owner_id, name, original_name, size, blob_id, tag_ids)
+                 values (gen_random_uuid(), $1, $2, $2, 1, 'blob', $3)`,
                 [ADA, String(tags), tags],
             );
         }

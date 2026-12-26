@@ -21,8 +21,8 @@ describe('Tags and folders', () => {
     const library = async () => (await call('GET', '/folders')).body as Library;
     const addFile = (tagIds: number[], fields = 'true, null', owner = ADA) =>
         database.query(
-            `insert into files (id, owner_id, name, size, blob_id, tag_ids, ready, trashed_at)
-             values (gen_random_uuid(), $1, 'file', 1, 'blob', $2, ${fields})`,
+            `insert into files (id, owner_id, name, original_name, size, blob_id, tag_ids, ready, trashed_at)
+             values (gen_random_uuid(), $1, 'file', 'file', 1, 'blob', $2, ${fields})`,
             [owner, tagIds],
         );
     const tagsOfFiles = async () =>

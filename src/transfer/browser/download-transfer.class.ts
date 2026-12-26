@@ -11,23 +11,50 @@ import { Transfer } from './transfer.class';
 /** Opens where the parts are saved. Nothing: there is no space for two copies, and the user has to choose */
 export type OpenStore = (file: VitralFile) => Promise<IDownloadStore | undefined>;
 
+/** What another visit left halfway */
+export interface ISavedDownload {
+    id: string;
+    partSize: number;
+    done: number[];
+    /** Opens what was saved. It fails when it is not there anymore */
+    open(): Promise<IDownloadStore>;
+    remove(): Promise<void>;
+}
+
 export class DownloadTransfer extends Transfer {
     public readonly kind = 'download';
     public readonly name: string;
     public readonly size: number;
 
     private store?: IDownloadStore;
+    /** It could be paused and started again meanwhile */
+    private opening?: Promise<IDownloadStore | undefined>;
+    private cancelled = false;
 
     constructor(
-        private readonly file: VitralFile,
+        public readonly file: VitralFile,
         private readonly download: (id: string) => Promise<Download>,
         private readonly openStore: OpenStore,
         queue: PartQueue,
         onChange: (status: boolean) => void,
+        private saved?: ISavedDownload,
     ) {
         super(queue, onChange);
         this.name = file.name;
         this.size = file.size;
+
+        if (saved) {
+            this.partSize = saved.partSize;
+            saved.done.forEach((part) => this.done.add(part));
+            this.status = 'paused';
+        }
+    }
+
+    /** What is needed to go on in another visit */
+    public get progress() {
+        const id = this.store?.id ?? this.saved?.id;
+
+        return id && this.status !== 'done' ? { id, partSize: this.partSize, done: [...this.done] } : undefined;
     }
 
     public override get copy() {
@@ -51,7 +78,12 @@ export class DownloadTransfer extends Transfer {
     }
 
     public async renew() {
-        const { token, partSize } = await patient(() => this.download(this.file.id), this.signal);
+        const { token, partSize, file } = await patient(() => this.download(this.file.id), this.signal);
+
+        // Its parts are not the same as the ones that were saved
+        if (this.saved && (partSize !== this.saved.partSize || file.hasLocation !== this.file.hasLocation)) {
+            await this.forgetSaved();
+        }
 
         this.token = token;
         this.partSize = partSize;
@@ -85,17 +117,13 @@ export class DownloadTransfer extends Transfer {
         }
 
         const { signal } = this;
-        const store = await this.openStore(this.file);
-
-        if (signal.aborted) {
-            await store?.discard();
-            return;
-        }
+        this.opening ??= this.open().finally(() => (this.opening = undefined));
+        const store = await this.opening;
 
         if (store) {
             this.store = store;
             this.follow(store);
-        } else {
+        } else if (!signal.aborted) {
             this.show('choosing');
         }
     }
@@ -116,7 +144,46 @@ export class DownloadTransfer extends Transfer {
     }
 
     protected async discard() {
+        this.cancelled = true;
         await this.store?.discard();
+        await this.forgetSaved();
+    }
+
+    private async open() {
+        const store = (await this.openSaved()) ?? (await this.openStore(this.file));
+
+        if (this.cancelled) {
+            await store?.discard();
+
+            return undefined;
+        }
+
+        return store;
+    }
+
+    private async openSaved() {
+        try {
+            const store = await this.saved?.open();
+
+            this.saved = undefined;
+
+            return store;
+        } catch {
+            // The browser deleted it: from the beginning
+            await this.forgetSaved();
+
+            return undefined;
+        }
+    }
+
+    private async forgetSaved() {
+        const { saved } = this;
+
+        if (saved) {
+            this.saved = undefined;
+            this.done.clear();
+            await saved.remove().catch(() => {});
+        }
     }
 
     private follow(store: IDownloadStore) {

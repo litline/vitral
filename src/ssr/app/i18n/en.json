@@ -15,6 +15,7 @@
     "account": {
         "menu": "Account",
         "profile": "Your account",
+        "settings": "Settings",
         "admin": "Administration",
         "logout": "Sign out"
     },
@@ -35,6 +36,7 @@
     "files": {
         "title": "Files",
         "upload": "Upload",
+        "uploadFolder": "Upload folder",
         "name": "Name",
         "date": "Uploaded",
         "size": "Size",
@@ -62,6 +64,14 @@
             "trash": {
                 "title": "The trash is empty",
                 "text": "What you delete will stay here for 30 days."
+            },
+            "search": {
+                "title": "Nothing matches that",
+                "text": "Try fewer words. Descriptions, tags and what the files say are searched too."
+            },
+            "nothing": {
+                "title": "What are you looking for?",
+                "text": "A name, a tag, a camera, an artist, a year…"
             }
         },
         "unfinished": {
@@ -69,6 +79,19 @@
             "text": "Choose the same file again and it will go on where it stopped.",
             "cancel": "Discard",
             "choose": "Choose"
+        },
+        "halfway": {
+            "title": "Upload left halfway",
+            "more": "and {{count}} more",
+            "text": "The page was closed before it finished. The browser will ask you for permission to read them again.",
+            "choose": "The page was closed before it finished. Choose the same again and it will go on where it was.",
+            "goOn": "Continue",
+            "missing": "Not found, or changed: {{count}}",
+            "denied": "The files can not be read without your permission."
+        },
+        "repeated": {
+            "text": "Already in Vitral, so not uploaded again: {{count}}",
+            "force": "Upload anyway"
         },
         "path": "Where you are",
         "places": "Other places",
@@ -93,7 +116,20 @@
         "trash": {
             "title": "Trash",
             "text": "It is emptied by itself after 30 days. Until then, it still takes up your space."
+        },
+        "search": {
+            "title": "Search",
+            "text": "In names, descriptions, tags, original folders and what the files say."
         }
+    },
+    "search": {
+        "label": "Search files and folders"
+    },
+    "kinds": {
+        "photo": "photo",
+        "video": "video",
+        "music": "music",
+        "document": "document"
     },
     "picker": {
         "tags": "Find or create a tag",
@@ -106,10 +142,52 @@
         "uploading": "You can do it while it uploads. If you leave it for later, it will be in “To prepare”.",
         "description": "Description",
         "some": "Only in some",
+        "suggested": "Suggested. Remove the ones you do not want:",
+        "ignored": "There are {{count}} more folders, without a suggested tag.",
+        "folders": "Create these folders too",
+        "location": "Remove the location",
+        "locatedOne": "The file says where it was made.",
+        "located": "They say where they were made: {{count}} of {{total}}.",
+        "reading": "Looking at what they are. {{count}} left.",
         "enter": "It will show up in {{names}}.",
         "leave": "It will no longer be in {{names}}.",
         "unclassified": "It will not be in any folder: you will see it in “Unclassified”.",
         "later": "Later"
+    },
+    "details": {
+        "edit": "Edit",
+        "close": "Close",
+        "download": "Download",
+        "description": "Description",
+        "tags": "Tags",
+        "folders": "Folders",
+        "noFolders": "In none: it is in “Unclassified”.",
+        "size": "Size",
+        "type": "Type",
+        "path": "Original folder",
+        "created": "Uploaded",
+        "modified": "Modified",
+        "takenAt": "Made",
+        "camera": "Camera",
+        "dimensions": "Dimensions",
+        "duration": "Duration",
+        "title": "Title",
+        "artist": "Artist",
+        "album": "Album",
+        "author": "Author",
+        "pages": "Pages",
+        "located": "It keeps the location where it was made.",
+        "location": {
+            "title": "Remove the location",
+            "text": "“{{name}}” will no longer say where it was made, and this can not be undone.",
+            "confirm": "Remove"
+        }
+    },
+    "settings": {
+        "title": "Settings",
+        "close": "Close",
+        "location": "Remove the location when uploading",
+        "locationText": "Photos and videos usually say where they were made. It is removed on this device, before uploading them, and you can change it in each upload."
     },
     "folders": {
         "new": "New folder",

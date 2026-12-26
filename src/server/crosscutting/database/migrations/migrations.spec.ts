@@ -5,7 +5,7 @@ import { MIGRATIONS } from '.';
 const OWNER = 'aaaaaaaa-0000-4000-8000-000000000001';
 
 /** With what was already there: an empty database would accept almost anything */
-describe('002-tags', () => {
+describe('Migrations', () => {
     let database: PGlite;
 
     // Starting it is what takes long
@@ -42,6 +42,22 @@ describe('002-tags', () => {
         ]);
         await expect(read('select name, original_name, tag_ids, ready from uploads')).resolves.toStrictEqual([
             { name: 'half.mkv', original_name: 'half.mkv', tag_ids: [], ready: false },
+        ]);
+    });
+
+    // After the one above, with the same data
+    it('should fill what the files of before need to be found and not repeated', async () => {
+        for (const statement of MIGRATIONS[2]) {
+            await database.query(statement);
+        }
+
+        await database.query(`update files set description = 'Mérida'`);
+        const { rows } = await database.query(
+            'select original_name, path, metadata, location, trim(search_text) as text from files',
+        );
+
+        expect(rows).toStrictEqual([
+            { original_name: 'old.jpg', path: '', metadata: {}, location: null, text: 'old.jpg merida' },
         ]);
     });
 });

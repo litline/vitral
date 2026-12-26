@@ -65,6 +65,9 @@
         "/api/files/{id}/download": {
             "$ref": "./files/paths/download.path.json"
         },
+        "/api/files/{id}/location": {
+            "$ref": "./files/paths/location.path.json"
+        },
         "/api/trash": {
             "$ref": "./files/paths/trash.path.json"
         },
@@ -85,6 +88,9 @@
         },
         "/api/uploads": {
             "$ref": "./uploads/paths/uploads.path.json"
+        },
+        "/api/uploads/known": {
+            "$ref": "./uploads/paths/uploads-known.path.json"
         },
         "/api/uploads/{id}": {
             "$ref": "./uploads/paths/upload.path.json"

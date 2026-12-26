@@ -75,7 +75,7 @@ Al nombrar carpetas que nombran a otras, una regla puede crecer sin fin. Hay un 
 ### Subir
 
 1. Se eligen ficheros o una carpeta entera. No hay destino.
-2. El navegador lee las cabeceras y propone etiquetas. No gasta servidor, y se ve al momento.
+2. El navegador lee las cabeceras y propone etiquetas. No gasta servidor, y se ve al momento. Ninguna se crea hasta guardar.
 3. Se abre el editor (nombre, descripción, etiquetas) **mientras ya se está subiendo**.
 4. Al confirmar, el fichero aparece. Si se cierra antes, queda en "Por preparar".
 
@@ -88,7 +88,35 @@ Al nombrar carpetas que nombran a otras, una regla puede crecer sin fin. Hay un 
 
 Si todo fuera etiqueta, habría cientos que nadie usa. Las automáticas se proponen una sola vez: las que quites no vuelven.
 
+- **Propuestas:** el tipo (`foto`, `vídeo`, `música`, `documento`), cada carpeta de la ruta (30 como mucho, empezando por las de arriba) y el año, solo si el fichero dice cuándo se hizo.
+- **"Crear también estas carpetas"** está sin marcar. Rehace el árbol del dispositivo con reglas: `Fotos` pide la etiqueta `Fotos`, y dentro, `Roma` pide `Roma`. Si ya existe una con ese nombre en ese sitio, se usa.
+
 Dos ficheros con el mismo nombre conviven. Se distinguen por fecha, tamaño y ruta de origen.
+
+**Lo que ya está no se vuelve a subir:** misma ruta, nombre original, tamaño y fecha. Se dice cuántos son y se puede forzar. La papelera no cuenta. Un fichero renombrado en el dispositivo, o elegido suelto en vez de dentro de su carpeta, se toma por otro.
+
+### Metadatos
+
+Los lee el navegador antes de subir, y van a `metadata jsonb`. Lo subido antes de la fase 3 se queda sin ellos.
+
+| Tipo | Qué se guarda | Formatos |
+|---|---|---|
+| Foto | Fecha, cámara, dimensiones | JPEG, HEIC, AVIF, PNG, WebP, TIFF y los RAW hechos como TIFF |
+| Vídeo | Fecha, duración, dimensiones, título | MP4, MOV, MKV, WebM |
+| Música | Título, artista, álbum, duración | MP3, FLAC, M4A, OGG, WAV, con `music-metadata` |
+| Documento | Título, autoría, páginas | PDF, con `pdfjs-dist` |
+
+Un fichero roto o desconocido se sube igual, sin metadatos. Las miniaturas quedan para otra fase.
+
+**El buscador** mira el nombre, la descripción, la ruta, las etiquetas y los metadatos, sin acentos ni mayúsculas. Todas las palabras tienen que estar. También enseña carpetas y lo que está por preparar, pero no la papelera.
+
+### Ubicación
+
+- **Se quita en el dispositivo, antes de subir**, escribiendo ceros o espacios encima. El fichero no cambia de tamaño ni se vuelve a comprimir, y conserva la fecha y la cámara.
+- El ajuste de la cuenta empieza apagado, y se puede cambiar en cada subida.
+- **Si se conserva, se puede quitar después** desde los detalles del fichero. La subida guarda qué bytes tapar (`location`), así que el servidor no tiene que entender formatos. Escribe un blob nuevo y borra el anterior: no se puede deshacer.
+- Hasta que se decide, los ficheros que la llevan esperan. Los demás van subiendo.
+- **No se quita** el recorrido GPS que algunas cámaras de acción graban dentro del vídeo, ni el nombre del lugar si alguien lo escribió como texto, ni la de los formatos que no están en la tabla.
 
 ### Papelera
 
@@ -120,7 +148,10 @@ Una parte se da por subida cuando está en Block IO y apuntada en la base de dat
 - **Partes de 16 MiB.** Son la unidad para reintentar y reanudar, vayan por el camino que vayan.
 - **Varias a la vez**, y se ajusta según la velocidad. Block IO rinde bien con cuatro escribiendo.
 - **Una parte que falla se reintenta.** Si no llega, la transferencia falla y lo dice. En Photron se daba por terminada.
-- **Reanudar tras cerrar el navegador:** el servidor sabe qué falta. Chromium puede recordar el fichero; en los demás hay que volver a elegirlo, y se comprueba que es el mismo.
+- **Reanudar tras cerrar el navegador:** el servidor sabe qué falta. El navegador apunta en IndexedDB qué se eligió y qué se decidió (nombre, etiquetas, ubicación).
+  - Chrome y Edge de escritorio recuerdan los ficheros, y solo piden permiso. En Firefox, y con fotos sueltas en Android, hay que volver a elegirlos.
+  - Las bajadas siguen sin elegir nada, con lo que ya había en el almacén privado.
+  - Lo apuntado dura 7 días y se borra al cerrar sesión. Solo lo ve quien lo empezó, y solo en una pestaña.
 - Una subida abandonada caduca a los 7 días y libera su cuota.
 
 ### Probado con el Block IO real
@@ -301,7 +332,7 @@ Lo que decide no es solo la velocidad: cuotas, ciclos y borrados necesitan trans
 
 | Tabla | Qué guarda |
 |---|---|
-| `files` | Dueño, nombre, descripción, tamaño, tipo, fechas, `tag_ids int[]`, blob, `ready` (si ya se preparó), `trashed_at`. En la fase 3, `metadata jsonb` |
+| `files` | Dueño, nombre, descripción, tamaño, tipo, fechas, `tag_ids int[]`, blob, `ready` (si ya se preparó), `trashed_at`, `original_name`, `path`, `metadata jsonb`, `location` (cómo quitarle la ubicación) y `search_text`, que calcula PostgreSQL |
 | `tags` | Dueño, nombre (único por dueño), color |
 | `folders` | Dueño, padre, nombre, `rule jsonb` |
 | `uploads`, `upload_parts` | Subidas a medias y los blobs de cada parte. También lo que se escribe mientras suben, y `original_name`, para reconocer el fichero aunque se renombre |
@@ -361,7 +392,7 @@ Mismo stack y organización que Bia: Angular con SSR y Lucernario, Express, Inve
 | 0 | Pruebas de riesgo: P2P real, y guardar ficheros grandes | ✅ Conexión directa del móvil con el clúster. ✅ 5 GB guardados en Chrome y Firefox de escritorio, y en Chrome para Android. **Terminada** |
 | 1 | Entrar, subir, bajar, cuotas, administración y despliegue de pruebas | ✅ Un fichero de 10 GB fue y volvió idéntico, con tres cortes en cada sentido. **Terminada**, a falta de desplegar |
 | 2 | Etiquetas, editor, carpetas, raíz y papelera | ✅ Cada regla de la sección 2 tiene su prueba, y el SQL y el navegador dicen lo mismo con reglas al azar. **Terminada** |
-| 3 | Reanudar tras cerrar, subir carpetas, metadatos, quitar la ubicación de las fotos | Subir una carpeta de fotos y encontrarla ya clasificada |
+| 3 | Reanudar tras cerrar, subir carpetas, metadatos, quitar la ubicación de las fotos | ✅ Una carpeta con fotos, vídeo, música y un PDF llegó idéntica y clasificada, y una subida y una bajada siguieron tras cerrar la página. **Terminada**, a falta de ver el permiso de Chrome y las fotos de Android en un equipo real |
 | 4 | Aplicación de escritorio, con QUIC | Va más rápido que la web en la misma red |
 | 5 | En el clúster, de verdad | Lo usas tú a diario. **Con copias de seguridad antes de guardar algo único** |
 

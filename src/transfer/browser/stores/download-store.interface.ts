@@ -1,5 +1,7 @@
 /** Where the parts of a download are put together */
 export interface IDownloadStore {
+    /** It can be opened again in another visit, with what it had */
+    readonly id?: string;
     /** It is a copy of the browser, that has to be deleted when the user has the file */
     readonly copy?: boolean;
     /** What was saved is lost */

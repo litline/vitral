@@ -4,12 +4,14 @@ import { getGuard, serve } from '@mocks/serve.mock';
 
 import { FilePage } from '../../package';
 import { readGrant } from '../../transfer/protocol/grant-token.function';
+import { PART_SIZE } from '../../transfer/protocol/parts.function';
 
 import { FolderService } from '../folders/services/folder.service';
 import { TagService } from '../tags/services/tag.service';
 
 import { FilesController } from './controllers/files.controller';
 import { TrashController } from './controllers/trash.controller';
+import { LocationService } from './services/location.service';
 import { FileService } from './services/file.service';
 import { TrashService } from './services/trash.service';
 
@@ -22,11 +24,12 @@ describe('Files', () => {
     let trash: TrashService;
     const tags = { a: 0, b: 0, c: 0, bob: 0 };
     const deletions = { add: vi.fn(), run: vi.fn() };
+    const blockIo = { join: vi.fn(), read: vi.fn(), upload: vi.fn() };
 
     const add = (number: number, owner = ADA, created = '2026-12-25 10:00:00.123456+00') =>
         database.query(
-            `insert into files (id, owner_id, name, size, media_type, blob_id, created_at)
-             values ($1, $2, $3, 20, 'text/plain', $4, $5)`,
+            `insert into files (id, owner_id, name, original_name, size, media_type, blob_id, created_at)
+             values ($1, $2, $3, $3, 20, 'text/plain', $4, $5)`,
             [id(number), owner, `file ${number}`, `blob ${number}`, created],
         );
 
@@ -51,7 +54,7 @@ describe('Files', () => {
             path: '',
             routes: [],
             subControllers: [
-                new FilesController(service, trash, getGuard()),
+                new FilesController(service, trash, new LocationService(database, blockIo, deletions), getGuard()),
                 new TrashController(trash, getGuard()),
             ],
         }));
@@ -75,6 +78,9 @@ describe('Files', () => {
             description: '',
             tagIds: [],
             ready: true,
+            path: '',
+            metadata: {},
+            hasLocation: false,
         });
 
         const second = (await call('GET', `/files?limit=2&after=${first.next}`)).body as FilePage;
@@ -221,6 +227,97 @@ describe('Files', () => {
         });
     });
 
+    describe('search', () => {
+        const find = async (text: string, more = '') =>
+            ((await call('GET', `/files?search=${encodeURIComponent(text)}${more}`)).body as FilePage).data
+                .map((file) => file.name)
+                .sort();
+
+        beforeEach(async () => {
+            for (const number of [1, 2, 3, 4, 5]) {
+                await add(number, number === 5 ? BOB : ADA);
+            }
+
+            const change = (number: number, sql: string) =>
+                database.query(`update files set ${sql} where id = $1`, [id(number)]);
+            await change(1, `name = 'Atardecer.jpg', path = 'Fotos/Mérida', metadata = '{"camera": "Canon EOS R6"}'`);
+            await change(2, `name = 'Hyperballad.mp3', metadata = '{"artist": "Björk"}', ready = false`);
+            await change(3, `name = '100%_real.txt', description = 'Una TARDE en Mérida', tag_ids = '{${tags.b}}'`);
+            await change(4, `name = 'atardecer viejo.jpg', trashed_at = now()`);
+            await change(5, `name = 'Atardecer de Bob.jpg'`);
+            await database.query(`update tags set name = 'Órbita' where id = $1`, [tags.b]);
+        });
+
+        it.each([
+            ['ATARDECER', ['Atardecer.jpg']],
+            // In its description and in the folders it came from
+            ['merida', ['100%_real.txt', 'Atardecer.jpg']],
+            ['mérida  canon', ['Atardecer.jpg']],
+            // Also what is left to prepare
+            ['bjork', ['Hyperballad.mp3']],
+            ['orbita', ['100%_real.txt']],
+            ['orbita canon', []],
+            // They are not wildcards
+            ['0%_r', ['100%_real.txt']],
+            ['a%r', []],
+        ])('should find %s', async (text, names) => {
+            await expect(find(text)).resolves.toStrictEqual(names);
+        });
+
+        it('should look only in one place when it is said', async () => {
+            await expect(find('atardecer', '&in=trash')).resolves.toStrictEqual(['atardecer viejo.jpg']);
+            await expect(find('bjork', '&in=unclassified')).resolves.toStrictEqual([]);
+        });
+    });
+
+    describe('location', () => {
+        const SIZE = PART_SIZE + 10;
+        const content = () => new Uint8Array(SIZE).fill(7);
+        const remove = () => call('DELETE', `/files/${id(1)}/location`);
+
+        beforeEach(async () => {
+            await add(1);
+            // Between the first part and the second
+            const location = JSON.stringify([{ offset: PART_SIZE - 1, data: btoa('\0\0') }]);
+            await database.query('update files set size = $1, location = $2::jsonb', [SIZE, location]);
+            blockIo.read.mockImplementation(async (_, offset, length) => content().slice(offset, offset + length));
+            blockIo.upload.mockResolvedValueOnce({ id: 'part 0' }).mockResolvedValueOnce({ id: 'part 1' });
+            blockIo.join.mockResolvedValue({ id: 'clean' });
+        });
+
+        it('should write the file again without it, once', async () => {
+            expect(((await call('GET', '/files')).body as FilePage).data[0].hasLocation).toBe(true);
+            await expect(remove()).resolves.toMatchObject({ status: 204 });
+
+            const [first, second] = blockIo.upload.mock.calls.map(([data]) => data as Uint8Array);
+            expect([first.length, first.at(-2), first.at(-1)]).toStrictEqual([PART_SIZE, 7, 0]);
+            expect([second.length, second[0], second[1]]).toStrictEqual([10, 0, 7]);
+            expect(blockIo.join.mock.lastCall![0]).toStrictEqual(['part 0', 'part 1']);
+            expect(deletions.add).toHaveBeenLastCalledWith(expect.anything(), ['part 0', 'part 1', 'blob 1']);
+            await expect(database.query('select blob_id, location from files')).resolves.toStrictEqual([
+                { blob_id: 'clean', location: null },
+            ]);
+
+            await expect(remove()).resolves.toMatchObject({ status: 204 });
+            expect(blockIo.join).toHaveBeenCalledTimes(1);
+        });
+
+        it('should leave it as it was when Block IO fails, or when it goes to the trash meanwhile', async () => {
+            blockIo.join.mockRejectedValueOnce(new Error('down'));
+            await expect(remove()).resolves.toMatchObject({ status: 503 });
+
+            blockIo.upload.mockResolvedValue({ id: 'part' });
+            blockIo.join.mockImplementationOnce(async () => {
+                await database.query('update files set trashed_at = now()');
+                return { id: 'late' };
+            });
+            await expect(remove()).resolves.toMatchObject({ status: 409 });
+            expect(deletions.add).toHaveBeenLastCalledWith(expect.anything(), ['part', 'part', 'late']);
+            await expect(database.query('select blob_id from files')).resolves.toStrictEqual([{ blob_id: 'blob 1' }]);
+            await expect(remove()).resolves.toMatchObject({ status: 404 });
+        });
+    });
+
     it('should give permission to download it', async () => {
         await add(1);
         const { body } = await call('POST', `/files/${id(1)}/download`);
@@ -249,7 +346,7 @@ describe('Files', () => {
     });
 
     it('should need permission', async () => {
-        const closed = await serve(new FilesController({} as never, {} as never, getGuard(['use'])));
+        const closed = await serve(new FilesController({} as never, {} as never, {} as never, getGuard(['use'])));
 
         await expect(closed.call('GET', '/files')).resolves.toMatchObject({ status: 403 });
     });

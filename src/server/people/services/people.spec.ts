@@ -12,7 +12,8 @@ describe('People and their space', () => {
         database.transaction((transaction) => quota.reserve(transaction, user, size));
     const file = (owner: string, size: number) =>
         database.query(
-            `insert into files (id, owner_id, name, size, blob_id) values (gen_random_uuid(), $1, 'a', $2, 'b')`,
+            `insert into files (id, owner_id, name, original_name, size, blob_id)
+             values (gen_random_uuid(), $1, 'a', 'a', $2, 'b')`,
             [owner, size],
         );
     const upload = (owner: string, size: number) =>
@@ -96,5 +97,13 @@ describe('People and their space', () => {
             ]),
         );
         await expect(quota.of(ADA)).resolves.toMatchObject({ limit: 7 });
+    });
+
+    it('should remember what each one chooses', async () => {
+        await expect(people.settings(ADA)).resolves.toStrictEqual({ removeLocation: false });
+        await people.setSettings(ADA, { removeLocation: true });
+
+        await expect(people.settings(ADA)).resolves.toStrictEqual({ removeLocation: true });
+        await expect(people.settings(BOB)).resolves.toStrictEqual({ removeLocation: false });
     });
 });

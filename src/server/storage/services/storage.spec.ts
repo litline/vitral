@@ -83,7 +83,7 @@ describe('Cleaning', () => {
     it('should delete only old loose parts of ours that belong to nothing', async () => {
         await upload(1);
         await database.query(
-            `insert into files (id, owner_id, name, size, blob_id) values ($1, $2, 'a', 1, 'of-file')`,
+            `insert into files (id, owner_id, name, original_name, size, blob_id) values ($1, $2, 'a', 'a', 1, 'of-file')`,
             [UPLOAD, ADA],
         );
         const old = new Date(Date.now() - 2 * DAY);

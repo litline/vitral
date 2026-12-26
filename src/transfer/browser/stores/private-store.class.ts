@@ -28,7 +28,7 @@ export class PrivateStore implements IDownloadStore {
     private readonly waiting = new Map<number, { resolve(): void; reject(error: Error): void }>();
 
     private constructor(
-        private readonly id: string,
+        public readonly id: string,
         private readonly name: string,
         private readonly worker: Worker,
         private readonly unlock: () => void,
@@ -51,13 +51,17 @@ export class PrivateStore implements IDownloadStore {
     }
 
     /** Fails when the browser does not have that much space for us */
-    public static async open(name: string, size: number, worker: Worker): Promise<PrivateStore> {
-        const id = crypto.randomUUID();
-        const unlock = await new Promise<() => void>((locked) => {
-            void navigator.locks.request(lockName(id), () => new Promise<void>((release) => locked(release)));
+    public static async open(name: string, size: number, worker: Worker, known?: string): Promise<PrivateStore> {
+        const id = known ?? crypto.randomUUID();
+        const unlock = await new Promise<() => void>((locked, failed) => {
+            navigator.locks
+                .request(lockName(id), { ifAvailable: true }, (lock) => {
+                    return lock ? new Promise<void>((release) => locked(release)) : failed(new Error('In use'));
+                })
+                .catch(failed);
         });
         const store = new PrivateStore(id, name, worker, unlock);
-        const reserve = () => store.ask({ action: 'open', folder: FOLDER, name: id, size });
+        const reserve = () => store.ask({ action: 'open', folder: FOLDER, name: id, size, again: !!known });
 
         try {
             await reserve().catch(async (error: Error) => {
@@ -76,11 +80,20 @@ export class PrivateStore implements IDownloadStore {
         }
     }
 
-    /** Deletes what other visits left */
-    public static async clean() {
+    /** One of another visit, that has not been opened */
+    public static async remove(id: string) {
+        await (await folder()).removeEntry(id);
+    }
+
+    /** Deletes what other visits left, except the ones that can go on */
+    public static async clean(keep: string[] = []) {
         const downloads = await folder();
 
         for await (const [id, handle] of downloads.entries()) {
+            if (keep.includes(id)) {
+                continue;
+            }
+
             await navigator.locks.request(lockName(id), { ifAvailable: true }, async (lock) => {
                 if (lock && (await (handle as FileSystemFileHandle).getFile()).lastModified < Date.now() - OLD) {
                     await downloads.removeEntry(id);

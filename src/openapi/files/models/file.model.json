@@ -43,6 +43,17 @@
             "type": "string",
             "description": "Only in the trash. It is deleted 30 days after this",
             "format": "date-time"
+        },
+        "path": {
+            "type": "string",
+            "description": "Folders where it was in the device, as `Fotos/Roma`. Empty: it was chosen alone"
+        },
+        "metadata": {
+            "$ref": "./file-metadata.model.json"
+        },
+        "hasLocation": {
+            "type": "boolean",
+            "description": "It still says where it was made"
         }
     },
     "required": [
@@ -53,6 +64,9 @@
         "createdAt",
         "description",
         "tagIds",
-        "ready"
+        "ready",
+        "path",
+        "metadata",
+        "hasLocation"
     ]
 }

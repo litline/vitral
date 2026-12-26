@@ -138,10 +138,96 @@ describe('Uploads', () => {
             description: '',
             tagIds: [],
             ready: false,
+            path: '',
+            metadata: {},
+            hasLocation: false,
             size: 0,
             type: '',
             createdAt: expect.any(String),
         });
+    });
+
+    it('should not mix two files that only differ in their folder', async () => {
+        const one = await service.create(ADA, { ...file, size: 5, path: 'Discos/Uno' });
+        const two = await service.create(ADA, { ...file, size: 5, path: 'Discos/Dos' });
+
+        expect(two.id).not.toBe(one.id);
+        expect(two).toMatchObject({ path: 'Discos/Dos', originalName: file.name, modifiedAt: file.modifiedAt });
+        await expect(service.create(ADA, { ...file, size: 5, path: 'Discos/Uno' })).resolves.toMatchObject({
+            id: one.id,
+        });
+    });
+
+    it('should save what the file says and what the user has decided before starting', async () => {
+        const [{ id: tag }] = await database.query<{ id: number }>(
+            `insert into tags (owner_id, name, hue) values ($1, 'foto', 'sky') returning id`,
+            [ADA],
+        );
+        const metadata = { camera: 'Canon', takenAt: '2026-08-03T18:20:01' };
+        const location = [{ offset: 0, data: 'AAAA' }];
+        const prepared = { name: ' Playa ', description: 'Una tarde', tagIds: [tag, tag] };
+        const { status, body } = await call('POST', '/uploads', { ...file, metadata, location, prepared });
+        expect(status).toBe(201);
+        await Promise.all([0, 1, 2].map((number) => part(body.id, number)));
+
+        await expect(service.complete(ADA, body.id)).resolves.toMatchObject({
+            name: 'Playa',
+            description: 'Una tarde',
+            tagIds: [tag],
+            ready: true,
+            metadata,
+            hasLocation: true,
+        });
+        await expect(call('POST', '/uploads', { ...file, prepared: { tagIds: [9999] } })).resolves.toMatchObject({
+            status: 404,
+        });
+    });
+
+    it('should send again only the parts that change with the location', async () => {
+        const location = [{ offset: PART_SIZE - 1, data: 'AAAA' }];
+        const { id } = await service.create(ADA, { ...file, location });
+        await Promise.all([0, 1, 2].map((number) => part(id, number)));
+
+        await expect(service.create(ADA, { ...file, location })).resolves.toMatchObject({ id, parts: [0, 1, 2] });
+        // Now without it
+        await expect(service.create(ADA, { ...file, prepared: { tagIds: [], name: 'b' } })).resolves.toMatchObject({
+            id,
+            name: 'b',
+            parts: [2],
+        });
+        await expect(pending()).resolves.toStrictEqual(['part 0', 'part 1']);
+        // And with it again
+        await expect(service.create(ADA, { ...file, location })).resolves.toMatchObject({ parts: [2], name: 'b' });
+    });
+
+    it('should know which files are already here, although their name is another one now', async () => {
+        const { modifiedAt } = file;
+        const wanted = (path: string, name = 'a.jpg', size = 5) => ({ path, name, size, modifiedAt });
+        blockIo.join.mockResolvedValue({ id: 'whole', size: 5, createdAt: '' });
+
+        for (const path of ['Fotos', 'Fotos/Roma', 'Fotos/Tirada']) {
+            const { id } = await service.create(ADA, wanted(path));
+            await service.addPart(id, { number: 0, blob: path, sha256: path, size: 5 });
+            await service.complete(ADA, id);
+        }
+
+        await database.query(`update files set name = 'otro.jpg' where path = 'Fotos/Roma'`);
+        await database.query(`update files set trashed_at = now() where path = 'Fotos/Tirada'`);
+        await service.create(ADA, wanted('Fotos/A medias'));
+        const files = [
+            wanted('Fotos/Tirada'),
+            wanted('Fotos/Roma'),
+            wanted('Fotos/A medias'),
+            wanted('Fotos', 'b.jpg'),
+            wanted('Fotos', 'a.jpg', 6),
+            wanted('Fotos'),
+        ];
+
+        await expect(call('POST', '/uploads/known', { files })).resolves.toMatchObject({
+            status: 200,
+            body: { known: [1, 5] },
+        });
+        await expect(service.known(BOB, files)).resolves.toStrictEqual([]);
     });
 
     it('should not keep two blobs of the same part', async () => {
@@ -192,6 +278,8 @@ describe('Uploads', () => {
         { name: 'a', size: 1.5 },
         { name: 'a', size: 1, modifiedAt: 'yesterday' },
         { name: 'a', size: 1, owner: BOB },
+        { name: 'a', size: 1, metadata: { other: 1 } },
+        { name: 'a', size: 1, location: [{ offset: 0, data: 'not base64!' }] },
     ])('should refuse %j', async (body) => {
         await expect(call('POST', '/uploads', body)).resolves.toMatchObject({ status: 400 });
     });

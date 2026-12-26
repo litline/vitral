@@ -5,7 +5,9 @@ A stained glass window is made of coloured pieces, and the light makes the pictu
 
 - **Files go directly** between the browser and the server (WebRTC), in parts, several at once. They never go through
   the tunnel, and no port has to be open.
-- **Interrupted transfers go on** where they were: the network, the server or a part that fails.
+- **Interrupted transfers go on** where they were: the network, the server, a part that fails or a closed page.
+- **Folders arrive classified.** The browser reads what each file says about itself, offers tags for it, and can take out
+  where it was made before uploading.
 - **Accounts and permissions** are the ones of Ory, through [Bia](https://github.com/xutyxd/bia). The bytes live in
   Block IO.
 - **Folders keep nothing.** Changing the tags of a file changes the folders it is in, and what is deleted waits 30 days
@@ -47,6 +49,7 @@ npm run start:transfer                    # in another terminal: without it noth
 | `src/openapi/`  | Contract of the API. The types are generated from it                |
 | `src/package/`  | Client of the API, the only place that knows it (`@package`)        |
 | `src/rules/`    | In which folders a file is. The server and the browser use it       |
+| `src/metadata/` | What a file says about itself, and how to take its location out     |
 | `src/server/`   | Express + Inversify, one folder per module                          |
 | `src/transfer/` | `browser/`, `service/`, and the `protocol/` between them            |
 | `src/block-io/` | Client of Block IO                                                  |

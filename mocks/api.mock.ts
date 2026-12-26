@@ -11,11 +11,12 @@ export function getApi() {
     return {
         healthCheck: no(),
         me: no(),
-        files: { list: no(), update: no(), delete: no(), download: no() },
+        updateMe: no(),
+        files: { list: no(), update: no(), delete: no(), download: no(), removeLocation: no() },
         trash: { add: no(), restore: no(), empty: no() },
         tags: { list: no(), create: no(), update: no(), delete: no() },
         folders: { list: no(), create: no(), update: no(), delete: no() },
-        uploads: { list: no(), create: no(), get: no(), complete: no(), cancel: no() },
+        uploads: { list: no(), known: vi.fn().mockResolvedValue([]), create: no(), get: no(), complete: no(), cancel: no() },
         connections: { settings: no(), connect: no() },
         admin: { people: no(), setQuota: no(), storage: no(), setStorage: no(), access: no() },
     } as unknown as Mocked<Pick<VitralApiClient, keyof VitralApiClient>>;
@@ -28,4 +29,5 @@ export const ADA_ME: Me = {
     permissions: { use: true, configure: true },
     quota: { limit: 20_000_000_000, used: 5_000_000_000 },
     authUrl: 'http://bia',
+    removeLocation: false,
 };

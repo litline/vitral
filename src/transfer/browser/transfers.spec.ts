@@ -6,7 +6,7 @@ import { toFailure } from './errors';
 import { PartQueue } from './part-queue.class';
 import { patient } from './patient.function';
 import { IDownloadStore } from './stores/download-store.interface';
-import { IUploadApi, UploadTransfer } from './upload-transfer.class';
+import { IUploadApi, IUploadSource, UploadTransfer } from './upload-transfer.class';
 
 const content = Uint8Array.from({ length: 95 }, (_, index) => index);
 const PART = 10;
@@ -56,7 +56,7 @@ describe('Transfers', () => {
 
         it('should send every part and finish', async () => {
             const onDone = vi.fn();
-            const transfer = new UploadTransfer(file, api, queue, () => {}, onDone);
+            const transfer = new UploadTransfer({ file, path: '' }, api, queue, () => {}, onDone);
             await transfer.start();
 
             await vi.waitFor(() => expect(transfer.view.status).toBe('done'));
@@ -65,6 +65,8 @@ describe('Transfers', () => {
                 size: 95,
                 type: 'a/b',
                 modifiedAt: '1970-01-01T00:00:00.000Z',
+                path: '',
+                metadata: {},
             });
             const sent = Array.from({ length: 10 }, (_, part) => [...arrived.get(part)!]).flat();
             expect(sent).toStrictEqual([...content]);
@@ -74,7 +76,7 @@ describe('Transfers', () => {
 
         it('should send only what is missing', async () => {
             api.create.mockResolvedValue({ ...upload, parts: [0, 1, 2, 3, 4, 5, 6, 7] });
-            const transfer = new UploadTransfer(file, api, queue, () => {});
+            const transfer = new UploadTransfer({ file, path: '' }, api, queue, () => {});
             await transfer.start();
 
             await vi.waitFor(() => expect(transfer.view.status).toBe('done'));
@@ -82,7 +84,7 @@ describe('Transfers', () => {
         });
 
         it('should finish at once when nothing is missing, as with an empty file', async () => {
-            const transfer = new UploadTransfer(new File([], 'empty'), api, queue, () => {});
+            const transfer = new UploadTransfer({ file: new File([], 'empty'), path: '' }, api, queue, () => {});
             await transfer.start();
 
             expect(transfer.view).toMatchObject({ status: 'done', parts: 0 });
@@ -92,7 +94,7 @@ describe('Transfers', () => {
         it('should pause and go on', async () => {
             let free = () => {};
             gate = new Promise((resolve) => (free = resolve));
-            const transfer = new UploadTransfer(file, api, queue, () => {});
+            const transfer = new UploadTransfer({ file, path: '' }, api, queue, () => {});
             await transfer.start();
             await vi.waitFor(() => expect(transfer.view.active).toHaveLength(4));
 
@@ -109,7 +111,7 @@ describe('Transfers', () => {
 
         it('should say why it can not start, and try again', async () => {
             api.create.mockRejectedValueOnce(Object.assign(new Error(), { status: 409, code: 'QUOTA_EXCEEDED' }));
-            const transfer = new UploadTransfer(file, api, queue, () => {});
+            const transfer = new UploadTransfer({ file, path: '' }, api, queue, () => {});
             await transfer.start();
             expect(transfer.view).toMatchObject({ status: 'failed', failure: 'QUOTA_EXCEEDED' });
 
@@ -117,8 +119,57 @@ describe('Transfers', () => {
             await vi.waitFor(() => expect(transfer.view).toMatchObject({ status: 'done', failure: undefined }));
         });
 
+        describe('with what the file says about itself', () => {
+            const found = {
+                metadata: { camera: 'Canon' },
+                location: [{ offset: 8, bytes: new Uint8Array([200, 201, 202, 203]) }],
+            };
+            const getTransfer = (more: Partial<IUploadSource> = {}) => {
+                const transfer = new UploadTransfer({ file, path: 'Fotos', ...more }, api, queue, () => {});
+                vi.spyOn(transfer, 'read').mockResolvedValue(found);
+
+                return transfer;
+            };
+
+            it('should send the file without the location', async () => {
+                const transfer = getTransfer({ removeLocation: true });
+                await transfer.start();
+                await vi.waitFor(() => expect(transfer.view.status).toBe('done'));
+
+                expect(api.create.mock.lastCall![0]).toMatchObject({ path: 'Fotos', metadata: found.metadata });
+                expect(api.create.mock.lastCall![0].location).toBeUndefined();
+                expect([...arrived.get(0)!]).toStrictEqual([0, 1, 2, 3, 4, 5, 6, 7, 200, 201]);
+                expect([...arrived.get(1)!].slice(0, 3)).toStrictEqual([202, 203, 12]);
+            });
+
+            it('should send it as it is, and how to take it out later', async () => {
+                const transfer = getTransfer({ removeLocation: false });
+                await transfer.start();
+                await vi.waitFor(() => expect(transfer.view.status).toBe('done'));
+
+                expect(api.create.mock.lastCall![0].location).toStrictEqual([{ offset: 8, data: 'yMnKyw==' }]);
+                expect([...arrived.get(0)!]).toStrictEqual([...content.slice(0, 10)]);
+            });
+
+            it('should send the plan once, and know when it was too late', async () => {
+                gate = new Promise(() => {});
+                const plan = { tagIds: [1] };
+                const transfer = getTransfer({ plan });
+                await transfer.start();
+                expect(api.create.mock.lastCall![0].prepared).toStrictEqual(plan);
+                expect(transfer.late).toBe(false);
+
+                await transfer.renew();
+                expect(api.create.mock.lastCall![0].prepared).toBeUndefined();
+                transfer.plan = { tagIds: [2] };
+                expect(transfer.late).toBe(true);
+                transfer.sent();
+                expect(transfer.late).toBe(false);
+            });
+        });
+
         it('should cancel it also in the server', async () => {
-            const transfer = new UploadTransfer(file, api, queue, () => {});
+            const transfer = new UploadTransfer({ file, path: '' }, api, queue, () => {});
             await transfer.cancel();
             expect(api.cancel).not.toHaveBeenCalled();
 
@@ -234,6 +285,67 @@ describe('Transfers', () => {
             await transfer.start();
             await vi.waitFor(() => expect(transfer.view.status).toBe('done'));
             expect(openStore).toHaveBeenCalledTimes(2);
+        });
+
+        describe('of another visit', () => {
+            const store = getStore({ copy: true, id: 'copy' });
+            const saved = { id: 'copy', partSize: PART, done: [0, 1, 2, 3, 4], open: vi.fn(), remove: vi.fn() };
+            const get = vi.spyOn(connection, 'get');
+            const parts = () => get.mock.calls.map(([{ part }]) => part).sort();
+            const recall = () => new DownloadTransfer(file, download, openStore, queue, () => {}, saved);
+
+            beforeEach(() => {
+                saved.open.mockResolvedValue(store);
+                saved.remove.mockResolvedValue(undefined);
+                openStore.mockResolvedValue(getStore());
+                download.mockResolvedValue({ token: 'token', partSize: PART, file });
+            });
+
+            it('should wait for the user, and ask only for what is missing', async () => {
+                const transfer = recall();
+                expect(transfer.view).toMatchObject({ status: 'paused', done: [0, 1, 2, 3, 4], bytes: 50 });
+                expect(transfer.progress).toMatchObject({ id: 'copy', done: [0, 1, 2, 3, 4] });
+
+                await transfer.start();
+                await vi.waitFor(() => expect(transfer.view.status).toBe('done'));
+                expect(parts()).toStrictEqual([5, 6, 7, 8, 9]);
+                expect(openStore).not.toHaveBeenCalled();
+                expect(transfer.progress).toBeUndefined();
+            });
+
+            it.each([
+                ['the browser deleted it', () => saved.open.mockRejectedValue(new Error('NotFoundError'))],
+                [
+                    'the file is not the same anymore',
+                    () => download.mockResolvedValue({ token: 'token', partSize: PART, file: { ...file, hasLocation: true } }),
+                ],
+            ])('should start again when %s', async (_, change) => {
+                change();
+                const transfer = recall();
+                await transfer.start();
+                await vi.waitFor(() => expect(transfer.view.status).toBe('done'));
+
+                expect(parts()).toHaveLength(10);
+                expect(saved.remove).toHaveBeenCalled();
+            });
+
+            it('should delete it when it is cancelled, but not when it is paused while it opens', async () => {
+                await recall().cancel();
+                expect(saved.remove).toHaveBeenCalledTimes(1);
+
+                let opened!: (value: typeof store) => void;
+                saved.open.mockReturnValueOnce(new Promise((resolve) => (opened = resolve)));
+                const transfer = recall();
+                const starting = transfer.start();
+                await vi.waitFor(() => expect(saved.open).toHaveBeenCalled());
+                transfer.pause();
+                const again = transfer.start();
+                opened(store);
+                await Promise.all([starting, again]);
+                await vi.waitFor(() => expect(transfer.view.status).toBe('done'));
+                expect(saved.open).toHaveBeenCalledTimes(1);
+                expect(store.discard).not.toHaveBeenCalled();
+            });
         });
 
         it('should delete what arrived when it is cancelled', async () => {

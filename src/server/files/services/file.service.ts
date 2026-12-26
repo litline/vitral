@@ -12,7 +12,9 @@ import { FoldersTokens, IFolderService } from '../../folders';
 import { lockPerson } from '../../people/functions/lock-person.function';
 import { grantExpiration } from '../../transfers/functions/grant-expiration.function';
 
+import { checkTags } from '../functions/check-tags.function';
 import { FILE_COLUMNS, IFileRow, toFile } from '../functions/to-file.function';
+import { PLAIN_NAME, toWords } from '../functions/to-words.function';
 import { IFileService } from '../interfaces/file.service.interface';
 
 const PAGE = 100;
@@ -27,7 +29,7 @@ export class FileService implements IFileService {
     ) {}
 
     /** The cursor is the date, in microseconds, and the id: new files do not move the pages that are left */
-    public async list(userId: string, { after, limit = PAGE, in: place, folder }: FilesQuery) {
+    public async list(userId: string, { after, limit = PAGE, in: place, folder, search }: FilesQuery) {
         const [, date, id] = /^(\d+)_([0-9a-f-]{36})$/.exec(after ?? '') ?? [];
 
         if (after && !id) {
@@ -39,12 +41,21 @@ export class FileService implements IFileService {
         const column = trash ? 'trashed_at' : 'created_at';
         const conditions = [trash ? 'trashed_at is not null' : 'trashed_at is null'];
 
-        if (!trash) {
+        // Whoever looks for something may have left it to prepare
+        if (!trash && (place || folder || !search)) {
             conditions.push(place === 'drafts' ? 'not ready' : 'ready');
         }
 
         if (folder || place === 'unclassified') {
             conditions.push(await this.folderService.condition(userId, folder, params));
+        }
+
+        for (const word of toWords(search ?? '')) {
+            const like = `$${params.push(`%${word.replace(/[\\%_]/g, '\\$&')}%`)}`;
+
+            conditions.push(`(search_text like ${like} or tag_ids && array(
+                select id from tags where owner_id = $1 and ${PLAIN_NAME} like ${like}
+            ))`);
         }
 
         const rows = await this.database.query<IFileRow & { cursor: string }>(
@@ -69,14 +80,7 @@ export class FileService implements IFileService {
         await this.database.transaction(async (transaction) => {
             // No tag is deleted meanwhile
             await lockPerson(transaction, userId);
-            const known = await transaction.query('select id from tags where owner_id = $1 and id = any($2::int[])', [
-                userId,
-                addTags,
-            ]);
-
-            if (known.length < new Set(addTags).size) {
-                throw notFound('Tag');
-            }
+            await checkTags(transaction, userId, addTags);
 
             let changed = 0;
 

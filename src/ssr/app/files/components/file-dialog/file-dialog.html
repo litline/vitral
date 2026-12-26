@@ -22,6 +22,38 @@
             </lc-form-field>
         }
         <app-item-picker [label]="'tags.title' | transloco" [(items)]="items" />
+        @if (suggestions().length) {
+            <div class="file-dialog__some">
+                <p class="lc-caption vitral-muted">{{ 'editor.suggested' | transloco }}</p>
+                <lc-tag-set>
+                    @for (tag of suggestions(); track tag.key) {
+                        <lc-tag size="sm" removable [hue]="tag.hue" (removed)="dropSuggestion(tag.key)">
+                            {{ tag.name }}
+                            @if (tag.count) {
+                                <span class="vitral-muted">({{ tag.count }})</span>
+                            }
+                        </lc-tag>
+                    }
+                </lc-tag-set>
+                @if (ignored()) {
+                    <p class="lc-caption vitral-muted">{{ 'editor.ignored' | transloco: { count: ignored() } }}</p>
+                }
+            </div>
+        }
+        @if (planned().length) {
+            <div class="file-dialog__option">
+                <lc-checkbox [(checked)]="withFolders">{{ 'editor.folders' | transloco }}</lc-checkbox>
+                <p class="lc-caption vitral-muted">{{ plannedNames() }}</p>
+            </div>
+        }
+        @if (located()) {
+            <div class="file-dialog__option">
+                <lc-slide-toggle [(checked)]="removeLocation">{{ 'editor.location' | transloco }}</lc-slide-toggle>
+                <p class="lc-caption vitral-muted">
+                    {{ (single ? 'editor.locatedOne' : 'editor.located') | transloco: { count: located(), total: count } }}
+                </p>
+            </div>
+        }
         @if (some().length) {
             <div class="file-dialog__some">
                 <p class="lc-caption vitral-muted">{{ 'editor.some' | transloco }}</p>
@@ -39,7 +71,9 @@
             @if (result().leave; as names) {
                 <p>{{ 'editor.leave' | transloco: { names } }}</p>
             }
-            @if (result().unclassified) {
+            @if (unread()) {
+                <p>{{ 'editor.reading' | transloco: { count: unread() } }}</p>
+            } @else if (result().unclassified) {
                 <p>{{ 'editor.unclassified' | transloco }}</p>
             }
         </div>
@@ -48,7 +82,7 @@
         <button lc-button="text" type="button" (click)="ref.close()">
             {{ (uploading ? 'editor.later' : 'cancel') | transloco }}
         </button>
-        <button lc-button="filled" type="submit" [disabled]="form.invalid || saving()">
+        <button lc-button="filled" type="submit" [disabled]="form.invalid || saving() || !!unread()">
             {{ 'save' | transloco }}
         </button>
     </lc-dialog-actions>

@@ -14,6 +14,7 @@ import type { FolderUpdate } from '../types/folder-update.type';
 import type { HealthCheck } from '../types/health-check.type';
 import type { Library } from '../types/library.type';
 import type { Me } from '../types/me.type';
+import type { MeUpdate } from '../types/me-update.type';
 import type { Person } from '../types/person.type';
 import type { Storage } from '../types/storage.type';
 import type { StorageUpdate } from '../types/storage-update.type';
@@ -22,6 +23,7 @@ import type { TagCreate } from '../types/tag-create.type';
 import type { TagUpdate } from '../types/tag-update.type';
 import type { Upload } from '../types/upload.type';
 import type { UploadCreate } from '../types/upload-create.type';
+import type { UploadsKnown } from '../types/uploads-known.type';
 import type { VitralFile } from '../types/vitral-file.type';
 
 import { VitralApiError } from './vitral-api-error.class';
@@ -48,6 +50,10 @@ export class VitralApiClient {
         return this.answer(this.client.GET('/api/me'));
     }
 
+    public updateMe(body: MeUpdate): Promise<void> {
+        return this.answer(this.client.PATCH('/api/me', { body }));
+    }
+
     public readonly files = {
         list: (query: FilesQuery = {}): Promise<FilePage> =>
             this.answer(this.client.GET('/api/files', { params: { query } })),
@@ -59,6 +65,9 @@ export class VitralApiClient {
         /** Permission to ask the transfer service for its parts */
         download: (id: string): Promise<Download> =>
             this.answer(this.client.POST('/api/files/{id}/download', { params: { path: { id } } })),
+        /** For ever: the file no longer says where it was made */
+        removeLocation: (id: string): Promise<void> =>
+            this.answer(this.client.DELETE('/api/files/{id}/location', { params: { path: { id } } })),
     };
 
     public readonly trash = {
@@ -90,6 +99,9 @@ export class VitralApiClient {
 
     public readonly uploads = {
         list: (): Promise<Upload[]> => this.answer(this.client.GET('/api/uploads')),
+        /** Positions of the ones that are already in Vitral. At most 100 each time */
+        known: (files: UploadsKnown['files']): Promise<number[]> =>
+            this.answer(this.client.POST('/api/uploads/known', { body: { files } })).then(({ known }) => known),
         create: (body: UploadCreate): Promise<Upload> => this.answer(this.client.POST('/api/uploads', { body })),
         get: (id: string): Promise<Upload> =>
             this.answer(this.client.GET('/api/uploads/{id}', { params: { path: { id } } })),

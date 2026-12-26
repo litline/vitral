@@ -1,0 +1,57 @@
+{
+    "type": "object",
+    "description": "What the file says about itself. The browser reads it before uploading",
+    "properties": {
+        "takenAt": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "When a photo or a video was made. Without `Z` it is the hour of that place"
+        },
+        "camera": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Maker and model"
+        },
+        "width": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Pixels"
+        },
+        "height": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Pixels"
+        },
+        "duration": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds"
+        },
+        "title": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Of a song, a video or a document. It may not be the name of the file"
+        },
+        "artist": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Of a song"
+        },
+        "album": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Of a song"
+        },
+        "author": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Of a document"
+        },
+        "pages": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Of a document"
+        }
+    },
+    "additionalProperties": false
+}

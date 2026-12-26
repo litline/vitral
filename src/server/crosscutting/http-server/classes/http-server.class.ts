@@ -24,7 +24,8 @@ export class HTTPServer {
         this.Port = port;
 
         app.disable('x-powered-by');
-        app.use(express.json());
+        // The names and folders of a hundred files
+        app.use(express.json({ limit: '1mb' }));
         app.use(router);
     }
 

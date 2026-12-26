@@ -1,0 +1,62 @@
+<lc-dialog-header>
+    <h2 lcDialogTitle class="file-details__name">{{ file().name }}</h2>
+</lc-dialog-header>
+<lc-dialog-content>
+    @if (file().description) {
+        <p class="lc-body-md file-details__text">{{ file().description }}</p>
+    }
+    @if (file().tagIds.length) {
+        <lc-tag-set>
+            @for (tag of library.tagsOf(file().tagIds); track tag.id) {
+                <lc-tag size="sm" [hue]="tag.hue">{{ tag.name }}</lc-tag>
+            }
+        </lc-tag-set>
+    }
+    <dl class="file-details__facts lc-body-md">
+        <dt>{{ 'details.folders' | transloco }}</dt>
+        <dd>
+            @for (folder of folders(); track $index) {
+                <div>{{ folder }}</div>
+            } @empty {
+                {{ 'details.noFolders' | transloco }}
+            }
+        </dd>
+        @if (file().metadata.takenAt; as takenAt) {
+            <dt>{{ 'details.takenAt' | transloco }}</dt>
+            <dd>{{ takenAt | date: 'medium' }}</dd>
+        }
+        @for (fact of facts(); track fact.key) {
+            <dt>{{ 'details.' + fact.key | transloco }}</dt>
+            <dd>{{ fact.value }}</dd>
+        }
+        <dt>{{ 'details.size' | transloco }}</dt>
+        <dd>{{ file().size | bytes }}</dd>
+        @if (file().type) {
+            <dt>{{ 'details.type' | transloco }}</dt>
+            <dd>{{ file().type }}</dd>
+        }
+        @if (file().path) {
+            <dt>{{ 'details.path' | transloco }}</dt>
+            <dd>{{ file().path }}</dd>
+        }
+        @if (file().modifiedAt; as modifiedAt) {
+            <dt>{{ 'details.modified' | transloco }}</dt>
+            <dd>{{ modifiedAt | date: 'medium' }}</dd>
+        }
+        <dt>{{ 'details.created' | transloco }}</dt>
+        <dd>{{ file().createdAt | date: 'medium' }}</dd>
+    </dl>
+    @if (file().hasLocation) {
+        <div class="file-details__location">
+            <p class="lc-body-md"><lc-icon [size]="20">location_on</lc-icon> {{ 'details.located' | transloco }}</p>
+            <button lc-button type="button" size="sm" [disabled]="working()" (click)="removeLocation()">
+                {{ 'details.location.title' | transloco }}
+            </button>
+        </div>
+    }
+</lc-dialog-content>
+<lc-dialog-actions>
+    <button lc-button="text" type="button" (click)="ref.close()">{{ 'details.close' | transloco }}</button>
+    <button lc-button type="button" (click)="download()">{{ 'details.download' | transloco }}</button>
+    <button lc-button="filled" type="button" (click)="ref.close('edit')">{{ 'details.edit' | transloco }}</button>
+</lc-dialog-actions>

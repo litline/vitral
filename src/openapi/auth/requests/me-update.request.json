@@ -1,0 +1,12 @@
+{
+    "type": "object",
+    "properties": {
+        "removeLocation": {
+            "type": "boolean"
+        }
+    },
+    "required": [
+        "removeLocation"
+    ],
+    "additionalProperties": false
+}

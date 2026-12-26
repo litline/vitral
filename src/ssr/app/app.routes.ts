@@ -20,6 +20,11 @@ export const routes: Routes = [
                         { path: 'folders/:id' },
                         { path: 'drafts', data: { place: 'drafts' } },
                         { path: 'trash', data: { place: 'trash' } },
+                        {
+                            path: 'search',
+                            data: { place: 'search' },
+                            runGuardsAndResolvers: 'paramsOrQueryParamsChange' as const,
+                        },
                     ].map((route) => ({
                         ...route,
                         // After the session of the route above

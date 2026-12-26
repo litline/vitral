@@ -43,7 +43,7 @@ export abstract class Transfer implements IPartJob {
     /** Bytes of the parts that are moving */
     private readonly active = new Map<number, number>();
     private pending: number[] = [];
-    private status: TransferStatus = 'waiting';
+    protected status: TransferStatus = 'waiting';
     private failure?: TransferFailure;
 
     constructor(
@@ -62,6 +62,11 @@ export abstract class Transfer implements IPartJob {
 
     public get copy() {
         return false;
+    }
+
+    /** The same as in `view`, which is slow with thousands of them */
+    public get current() {
+        return this.status;
     }
 
     public get view(): ITransferView {

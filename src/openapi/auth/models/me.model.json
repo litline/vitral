@@ -51,12 +51,17 @@
         "authUrl": {
             "type": "string",
             "description": "Where Bia is: account of the user, and changes of permissions"
+        },
+        "removeLocation": {
+            "type": "boolean",
+            "description": "Photos and videos are uploaded without the place where they were made, unless the user says otherwise"
         }
     },
     "required": [
         "id",
         "name",
         "permissions",
-        "quota"
+        "quota",
+        "removeLocation"
     ]
 }

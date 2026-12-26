@@ -49,6 +49,17 @@
                     "format": "uuid"
                 },
                 "description": "Only the ones in this folder"
+            },
+            {
+                "name": "search",
+                "in": "query",
+                "required": false,
+                "schema": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                },
+                "description": "Every word has to be in the name, the description, the path, the metadata or a tag. Alone, it also looks in the drafts"
             }
         ],
         "responses": {

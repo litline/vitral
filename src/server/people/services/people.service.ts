@@ -1,6 +1,6 @@
 import { inject, injectable } from 'inversify';
 
-import { Person } from '../../../package';
+import { MeUpdate, Person } from '../../../package';
 
 import { notFound } from '../../crosscutting/common/errors/http-error';
 import { DatabaseTokens, IDatabase } from '../../crosscutting/database';
@@ -50,5 +50,18 @@ export class PeopleService implements IPeopleService {
         if (!changed.length) {
             throw notFound('Person');
         }
+    }
+
+    public async settings(id: string) {
+        const [settings] = await this.database.query<MeUpdate>(
+            'select remove_location as "removeLocation" from users where id = $1',
+            [id],
+        );
+
+        return settings ?? { removeLocation: false };
+    }
+
+    public async setSettings(id: string, { removeLocation }: MeUpdate) {
+        await this.database.query('update users set remove_location = $2 where id = $1', [id, removeLocation]);
     }
 }

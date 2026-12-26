@@ -97,19 +97,24 @@ describe('AuthController', () => {
 describe('MeController', () => {
     it('should answer who is there and what it can do', async () => {
         const permissions = { use: false, configure: false };
+        const setSettings = vi.fn();
         const { call } = await serve(
             new MeController(
                 getGuard(),
                 { permissions: vi.fn().mockResolvedValue(permissions) },
                 { of: vi.fn().mockResolvedValue({ limit: 2, used: 1 }) },
+                { settings: vi.fn().mockResolvedValue({ removeLocation: true }), setSettings },
                 { authUrl: 'http://bia' },
             ),
         );
 
         await expect(call('GET', '/me')).resolves.toMatchObject({
             status: 200,
-            body: { ...ada, permissions, quota: { limit: 2, used: 1 }, authUrl: 'http://bia' },
+            body: { ...ada, permissions, quota: { limit: 2, used: 1 }, authUrl: 'http://bia', removeLocation: true },
         });
+        await expect(call('PATCH', '/me', { removeLocation: false })).resolves.toMatchObject({ status: 204 });
+        expect(setSettings).toHaveBeenCalledWith(expect.any(String), { removeLocation: false });
+        await expect(call('PATCH', '/me', { quota: 1 })).resolves.toMatchObject({ status: 400 });
     });
 });
 

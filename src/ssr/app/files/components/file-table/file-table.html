@@ -44,7 +44,7 @@
                         @if (trash()) {
                             <span class="file-table__name">{{ file.name }}</span>
                         } @else {
-                            <button type="button" class="file-table__name" (click)="edited.emit([file])">
+                            <button type="button" class="file-table__name" (click)="opened.emit(file)">
                                 {{ file.name }}
                             </button>
                         }
