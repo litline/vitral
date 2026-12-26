@@ -2,7 +2,7 @@ import { computed, inject, Injectable, LOCALE_ID, signal } from '@angular/core';
 
 import { TranslocoService } from '@jsverse/transloco';
 
-import { LcHue, lcHueOf } from '@xutyxd/lucernario/core';
+import { LlHue, llHueOf } from '@litline/design/core';
 
 import { Folder, FolderCreate, FolderRule, FolderUpdate, Library, RuleItem, Tag, TagUpdate } from '@package';
 
@@ -73,17 +73,17 @@ export class LibraryStore {
     }
 
     /** A folder is seen with the first color of its rule */
-    public hue(item: RuleItem): LcHue {
+    public hue(item: RuleItem): LlHue {
         if ('tag' in item) {
-            return this.tagsById().get(item.tag)?.hue ?? 'mist';
+            return this.tagsById().get(item.tag)?.hue ?? 'gray';
         }
 
         const first = this.folder(item.folder)?.rule.all[0]?.any[0];
 
-        return first ? this.hue(first) : 'mist';
+        return first ? this.hue(first) : 'gray';
     }
 
-    /** What `lc-folder` draws */
+    /** What `ll-folder` draws */
     public drawing({ all, none }: FolderRule) {
         return {
             all: all.map(({ any }) => any.map((item) => this.hue(item))),
@@ -116,7 +116,7 @@ export class LibraryStore {
         return this.folders().filter(({ rule }) => ruleTags(rule).includes(id));
     }
 
-    public async createTag(name: string, hue: LcHue = lcHueOf(name)) {
+    public async createTag(name: string, hue: LlHue = llHueOf(name)) {
         const tag = await this.api.tags.create({ name, hue });
 
         this.loadedTags.update((tags) => [...tags, tag].sort((a, b) => a.name.localeCompare(b.name, this.locale)));

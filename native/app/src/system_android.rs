@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use tauri::webview::WebviewWindowBuilder;
-use tauri::{AppHandle, Builder, Manager, Wry};
+use tauri::{AppHandle, Builder, Manager, WebviewWindow, Wry};
 use tauri_plugin_vitral_android::{Android, AndroidExt, Event};
 
 use crate::commands::{Answer, App, Notice, give, not_saved};
@@ -33,6 +33,11 @@ pub fn open(window: WebviewWindowBuilder<'_, Wry, tauri::App>) -> tauri::Result<
 
     Ok(())
 }
+
+/// Phones do not have windows
+pub fn loading(_: &WebviewWindow) {}
+
+pub fn frame(_: &WebviewWindow) {}
 
 pub async fn pick(app: &AppHandle, folder: bool) -> Option<Vec<PathBuf>> {
     app.android().pick(folder).await

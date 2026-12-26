@@ -1,0 +1,32 @@
+:host {
+    position: sticky;
+    z-index: 5;
+    top: 0;
+    display: block;
+    background: var(--ll-body);
+    view-transition-name: app-header;
+}
+
+.app-header__brand {
+    white-space: nowrap;
+}
+
+:host(.app-header--window) {
+    user-select: none;
+    -webkit-user-select: none;
+
+    ::ng-deep .ll-toolbar {
+        padding-inline-end: 6px;
+    }
+}
+
+@media (max-width: 767px) {
+    :host(.app-header--wide) ::ng-deep .ll-toolbar__inner {
+        flex-wrap: wrap;
+    }
+
+    /* There is not room for everything */
+    :host(.app-header--window) .app-header__name {
+        display: none;
+    }
+}

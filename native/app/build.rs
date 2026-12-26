@@ -18,6 +18,7 @@ const COMMANDS: &[&str] = &[
     "reveal",
     "background",
     "theme",
+    "frame",
 ];
 
 fn main() {

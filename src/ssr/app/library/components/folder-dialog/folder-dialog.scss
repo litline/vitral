@@ -13,7 +13,7 @@ p {
 }
 
 .folder-dialog__and {
-    color: var(--lc-on-surface-variant);
+    color: var(--ll-ink-soft);
 }
 
 .folder-dialog__add {
@@ -25,8 +25,7 @@ p {
     align-items: center;
     gap: 16px;
     padding: 14px 18px;
-    border-radius: var(--lc-radius-lg);
-    background: var(--lc-soft);
+    border: 1px solid var(--ll-seam);
 
     p {
         min-width: 0;

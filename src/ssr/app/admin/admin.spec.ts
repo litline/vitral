@@ -1,7 +1,7 @@
 import { DialogRef } from '@angular/cdk/dialog';
 import { TestBed } from '@angular/core/testing';
 
-import { LC_DIALOG_DATA, LcDialog } from '@xutyxd/lucernario/dialog';
+import { LL_DIALOG_DATA, LlDialog } from '@litline/design/dialog';
 import { of } from 'rxjs';
 
 import { ADA_ME, getApi } from '@mocks/api.mock';
@@ -88,7 +88,7 @@ describe('Admin', () => {
         const { element, press } = await render();
         expect(element.textContent).toContain('Bob');
         expect(element.textContent).toContain('20 GB');
-        const open = vi.spyOn(TestBed.inject(LcDialog), 'open');
+        const open = vi.spyOn(TestBed.inject(LlDialog), 'open');
 
         open.mockReturnValue({ closed: of(undefined) } as never);
         await press('Cambiar el espacio de Bob');
@@ -125,7 +125,7 @@ describe('Admin', () => {
         input.dispatchEvent(new Event('input'));
         await vi.waitFor(() => expect(search).toHaveBeenCalledWith('eve'));
         await settle();
-        document.querySelector<HTMLElement>('lc-option')!.click();
+        document.querySelector<HTMLElement>('ll-option')!.click();
         await settle();
 
         expect(patch).toHaveBeenCalledWith([
@@ -147,7 +147,7 @@ describe('Admin', () => {
 
     it('should take a permission away after asking', async () => {
         const { press } = await render();
-        const confirm = vi.spyOn(TestBed.inject(LcDialog), 'confirm').mockReturnValue(of(false));
+        const confirm = vi.spyOn(TestBed.inject(LlDialog), 'confirm').mockReturnValue(of(false));
         await press('Acceso');
         await press('Quitar a Ada');
         expect(patch).not.toHaveBeenCalled();
@@ -193,7 +193,7 @@ describe('QuotaDialog', () => {
             providers: [
                 ...provideAppTesting(),
                 { provide: DialogRef, useValue: { close } },
-                { provide: LC_DIALOG_DATA, useValue: { person, defaultQuota: 20_000_000_000 } },
+                { provide: LL_DIALOG_DATA, useValue: { person, defaultQuota: 20_000_000_000 } },
             ],
         });
         const fixture = TestBed.createComponent(QuotaDialog);

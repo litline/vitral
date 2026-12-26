@@ -20,10 +20,11 @@
         "logout": "Sign out"
     },
     "welcome": {
-        "text": "Your files, with tags. Folders are rules that pick them.",
+        "text": "With tags. Folders are rules that choose them, and they fill themselves.",
         "enter": "Sign in",
         "failed": "Signing in failed. Try again.",
-        "browser": "Go on in your browser: this window will come in by itself."
+        "browser": "Go on in your browser: this window will come in by itself.",
+        "title": "Your files, in their place"
     },
     "forbidden": {
         "title": "You can't come in yet",
@@ -76,14 +77,13 @@
             }
         },
         "unfinished": {
-            "title": "Unfinished upload",
             "text": "Choose the same file again and it will go on where it stopped.",
             "cancel": "Discard",
             "choose": "Choose"
         },
         "unreadable": "There is nothing that can be read.",
         "halfway": {
-            "title": "Upload left halfway",
+            "title": "Halfway",
             "more": "and {{count}} more",
             "text": "The page was closed before it finished. The browser will ask you for permission to read them again.",
             "app": "The app was closed before it finished. It will go on where it stopped.",
@@ -97,7 +97,6 @@
             "force": "Upload anyway"
         },
         "path": "Where you are",
-        "places": "Other places",
         "unclassified": "Unclassified",
         "inside": "Files",
         "selection": "With the selected ones",
@@ -161,8 +160,6 @@
         "edit": "Edit",
         "close": "Close",
         "download": "Download",
-        "description": "Description",
-        "tags": "Tags",
         "folders": "Folders",
         "noFolders": "In none: it is in “Unclassified”.",
         "size": "Size",
@@ -184,13 +181,28 @@
             "title": "Remove the location",
             "text": "“{{name}}” will no longer say where it was made, and this can not be undone.",
             "confirm": "Remove"
-        }
+        },
+        "previous": "Previous file",
+        "next": "Next file"
     },
     "settings": {
         "title": "Settings",
-        "close": "Close",
+        "spaceText": "What is in the trash also counts.",
+        "used": "Used",
+        "uploads": "When uploading",
         "location": "Remove the location when uploading",
-        "locationText": "Photos and videos usually say where they were made. It is removed on this device, before uploading them, and you can change it in each upload."
+        "locationText": "Photos and videos usually say where they were made. It is removed on this device, before uploading them, and you can change it in each upload.",
+        "look": "Look",
+        "lookText": "The theme is only for this device.",
+        "themes": {
+            "system": "Automatic",
+            "light": "Light",
+            "dark": "Dark"
+        },
+        "app": "App",
+        "appText": "It connects in more networks, it is faster, and it goes on with what was left halfway.",
+        "inApp": "You are already using it.",
+        "getApp": "Download"
     },
     "folders": {
         "new": "New folder",
@@ -241,16 +253,13 @@
             "confirm": "Delete"
         },
         "hues": {
-            "sky": "Sky",
-            "water": "Water",
-            "sage": "Sage",
-            "lime": "Lime",
-            "honey": "Honey",
-            "peach": "Peach",
-            "coral": "Coral",
-            "rose": "Rose",
-            "mauve": "Mauve",
-            "mist": "Mist"
+            "green": "Green",
+            "blue": "Blue",
+            "orange": "Orange",
+            "pink": "Pink",
+            "yellow": "Yellow",
+            "red": "Red",
+            "gray": "Gray"
         }
     },
     "trash": {
@@ -345,6 +354,22 @@
             "UNREADABLE": "The file can't be read. It may have been moved or changed.",
             "NOT_SAVED": "It could not be saved on this device.",
             "UNKNOWN": "Something failed. Try again."
+        },
+        "title": "Transfers",
+        "text": "What goes up and what comes down. It goes on while you use other screens.",
+        "count": "{{count}} unfinished",
+        "left": "{{time}} left",
+        "pauseAll": "Pause all",
+        "resumeAll": "Resume all",
+        "needed": "A transfer is waiting for you.",
+        "see": "View",
+        "ended": {
+            "title": "Finished",
+            "clear": "Clear"
+        },
+        "empty": {
+            "title": "Nothing in progress",
+            "text": "What you upload or download will show up here."
         }
     },
     "admin": {
@@ -400,7 +425,7 @@
             }
         }
     },
-    "lc": {
+    "ll": {
         "close": "Close",
         "dismiss": "Dismiss",
         "copy": "Copy",
@@ -436,5 +461,15 @@
         "stepError": "Error",
         "removeTag": "Remove tag",
         "partsLabel": "{{done}} of {{total}} parts"
+    },
+    "nav": {
+        "title": "Vitral",
+        "waiting": "waiting for you"
+    },
+    "window": {
+        "minimize": "Minimize",
+        "maximize": "Maximize",
+        "restore": "Restore size",
+        "close": "Close window"
     }
 }

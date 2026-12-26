@@ -57,6 +57,11 @@ export class DownloadTransfer extends Transfer {
         return id && this.status !== 'done' ? { id, partSize: this.partSize, done: [...this.done] } : undefined;
     }
 
+    /** Where it is saved */
+    public get target() {
+        return this.store?.id;
+    }
+
     public override get copy() {
         return !!this.store?.copy;
     }

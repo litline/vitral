@@ -1,0 +1,88 @@
+<main class="vitral-main">
+    <header class="vitral-header">
+        <div>
+            <h1 class="ll-headline-lg">{{ 'settings.title' | transloco }}</h1>
+        </div>
+    </header>
+
+    <section class="settings__section">
+        <div>
+            <h2 class="ll-title-md">{{ 'files.space' | transloco }}</h2>
+            <p class="ll-body-sm vitral-muted">{{ 'settings.spaceText' | transloco }}</p>
+        </div>
+        @if (session.me(); as me) {
+            <ll-meter
+                [segments]="24"
+                [value]="me.quota.limit ? (me.quota.used / me.quota.limit) * 24 : 24"
+                [label]="'settings.used' | transloco"
+                [valueText]="
+                    'transfers.progress' | transloco: { done: me.quota.used | bytes, total: me.quota.limit | bytes }
+                "
+            />
+        }
+    </section>
+
+    <section class="settings__section">
+        <div>
+            <h2 class="ll-title-md">{{ 'settings.uploads' | transloco }}</h2>
+            <p class="ll-body-sm vitral-muted">{{ 'settings.locationText' | transloco }}</p>
+        </div>
+        <ll-slide-toggle [checked]="removeLocation()" (checkedChange)="change($event)">
+            {{ 'settings.location' | transloco }}
+        </ll-slide-toggle>
+    </section>
+
+    <section class="settings__section">
+        <div>
+            <h2 class="ll-title-md">{{ 'settings.look' | transloco }}</h2>
+            <p class="ll-body-sm vitral-muted">{{ 'settings.lookText' | transloco }}</p>
+        </div>
+        <div class="settings__controls">
+            <ll-button-toggle-group
+                [value]="theme.mode()"
+                [attr.aria-label]="'header.theme' | transloco"
+                (change)="theme.setMode($any($event.value))"
+            >
+                @for (mode of modes; track mode) {
+                    <ll-button-toggle [value]="mode">{{ 'settings.themes.' + mode | transloco }}</ll-button-toggle>
+                }
+            </ll-button-toggle-group>
+            <app-language-switch />
+        </div>
+    </section>
+
+    @if (app || transfers.appUrl()) {
+        <section class="settings__section">
+            <div>
+                <h2 class="ll-title-md">{{ 'settings.app' | transloco }}</h2>
+                <p class="ll-body-sm vitral-muted">{{ (app ? 'settings.inApp' : 'settings.appText') | transloco }}</p>
+            </div>
+            @if (!app) {
+                <a ll-button [href]="transfers.appUrl()" target="_blank" rel="noopener">
+                    <ll-icon>download</ll-icon> {{ 'settings.getApp' | transloco }}
+                </a>
+            }
+        </section>
+    }
+
+    @if (session.me(); as me) {
+        <section class="settings__section">
+            <div>
+                <h2 class="ll-title-md">{{ 'account.menu' | transloco }}</h2>
+                <p class="ll-body-sm vitral-muted vitral-break">{{ me.email ?? me.name }}</p>
+            </div>
+            <div class="settings__controls">
+                @if (me.authUrl) {
+                    <a ll-button [href]="me.authUrl"><ll-icon>person</ll-icon> {{ 'account.profile' | transloco }}</a>
+                }
+                @if (me.permissions.configure) {
+                    <a ll-button routerLink="/admin"><ll-icon>tune</ll-icon> {{ 'account.admin' | transloco }}</a>
+                }
+            </div>
+        </section>
+    }
+
+    @if (version(); as version) {
+        <p class="ll-caption ll-tabular settings__version">Vitral {{ version }}</p>
+    }
+</main>

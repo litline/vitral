@@ -1,7 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 
-import { LcDialog } from '@xutyxd/lucernario/dialog';
-
 import { ADA_ME, getApi } from '@mocks/api.mock';
 import { provideAppTesting } from '@mocks/app-testing.mock';
 
@@ -24,7 +22,7 @@ describe('AccountMenu', () => {
         element.querySelector('button')!.click();
         await fixture.whenStable();
 
-        return { element, menu: document.querySelector<HTMLElement>('lc-menu')! };
+        return { element, menu: document.querySelector<HTMLElement>('ll-menu')! };
     };
 
     it('should lead to the account and to the administration', async () => {
@@ -33,30 +31,13 @@ describe('AccountMenu', () => {
         expect(menu.textContent).toContain(ADA_ME.name);
         expect(menu.querySelector('a[href="https://auth.example.com"]')).not.toBeNull();
         expect(menu.querySelector('a[href="/admin"]')).not.toBeNull();
+        expect(menu.querySelector('a[href="/settings"]')).not.toBeNull();
     });
 
     it('should not offer the administration to whoever can not', async () => {
         const { menu } = await open({ ...ADA_ME, permissions: { use: true, configure: false } });
 
         expect(menu.querySelector('a[href="/admin"]')).toBeNull();
-    });
-
-    it('should save the settings as soon as they change, and go back when they can not', async () => {
-        const { menu } = await open();
-        [...menu.querySelectorAll('button')].find((button) => button.textContent!.includes('Ajustes'))!.click();
-        const toggle = () => document.querySelector<HTMLElement>('app-settings-dialog [role=switch]')!;
-        await vi.waitFor(() => expect(toggle()).not.toBeNull());
-
-        api.updateMe.mockResolvedValueOnce();
-        toggle().click();
-        await vi.waitFor(() => expect(TestBed.inject(SessionStore).me()!.removeLocation).toBe(true));
-        expect(api.updateMe).toHaveBeenCalledWith({ removeLocation: true });
-
-        api.updateMe.mockRejectedValueOnce({ status: 503 });
-        toggle().click();
-        await vi.waitFor(() => expect(document.body.textContent).toContain('No se ha podido hacer'));
-        expect(TestBed.inject(SessionStore).me()!.removeLocation).toBe(true);
-        TestBed.inject(LcDialog).closeAll();
     });
 
     it('should close the session with a form', async () => {

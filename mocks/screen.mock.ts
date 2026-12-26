@@ -10,7 +10,7 @@ export function getScreen(fixture: ComponentFixture<unknown>) {
         TestBed.tick();
     };
     const button = (text: string) => {
-        const named = all('button, a[lc-button]').map((one) => ({
+        const named = all('button, a[ll-button]').map((one) => ({
             one,
             name: (one.ariaLabel ?? one.textContent!).trim(),
         }));
@@ -53,7 +53,7 @@ export function getScreen(fixture: ComponentFixture<unknown>) {
         /** Writes in a field that suggests, and takes the first one */
         pick: async (label: string, text: string) => {
             await write(label, text);
-            all('lc-option')[0].click();
+            all('ll-option')[0].click();
             await settle();
         },
     };

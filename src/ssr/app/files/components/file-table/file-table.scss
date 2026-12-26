@@ -1,22 +1,22 @@
+@use '@litline/design' as ll;
+
 :host {
     display: block;
-    margin-inline: -16px;
 }
 
 .file-table__bar {
+    @include ll.float;
     position: sticky;
     z-index: 2;
-    top: 8px;
+    top: 10px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    margin: 0 16px 8px;
-    padding: 8px 8px 8px 18px;
-    border-radius: 24px;
-    background: color-mix(in oklab, var(--lc-surface-solid), var(--lc-primary) 12%);
+    margin-bottom: 8px;
+    padding: 7px 8px 7px 16px;
 
-    span {
+    > span {
         margin-inline-end: auto;
     }
 }
@@ -29,6 +29,10 @@
     display: flex;
     align-items: center;
     gap: 14px;
+
+    > ll-icon {
+        color: var(--ll-ink-soft);
+    }
 
     > div {
         display: grid;
@@ -44,15 +48,20 @@
     background: none;
     color: inherit;
     font: inherit;
+    font-stretch: inherit;
+    letter-spacing: inherit;
     text-align: start;
     overflow-wrap: anywhere;
 }
 
 button.file-table__name {
     cursor: pointer;
+    @include ll.focus-ring;
 
     &:hover {
         text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
     }
 }
 
@@ -62,15 +71,20 @@ button.file-table__name {
     white-space: nowrap;
 }
 
-@media (max-width: 1199px) {
+/* The room of the table, not the one of the window: there may be a file open next to it */
+.ll-table-container {
+    container-type: inline-size;
+}
+
+@container (max-width: 759px) {
     .file-table__date {
         display: none;
     }
 }
 
-@media (max-width: 699px) {
+@container (max-width: 559px) {
     .file-table__size,
-    .file-table__file > lc-icon {
+    .file-table__file > ll-icon {
         display: none;
     }
 }

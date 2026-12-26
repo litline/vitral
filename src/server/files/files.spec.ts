@@ -40,10 +40,10 @@ describe('Files', () => {
         const service = new TagService(database);
 
         for (const name of ['a', 'b', 'c'] as const) {
-            tags[name] = (await service.create(ADA, { name, hue: 'sky' })).id;
+            tags[name] = (await service.create(ADA, { name, hue: 'blue' })).id;
         }
 
-        tags.bob = (await service.create(BOB, { name: 'a', hue: 'sky' })).id;
+        tags.bob = (await service.create(BOB, { name: 'a', hue: 'blue' })).id;
     });
     afterAll(() => database.close());
     beforeEach(async () => {

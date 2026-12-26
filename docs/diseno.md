@@ -56,6 +56,18 @@ Basta con mirar las carpetas de la raíz, porque una subcarpeta nunca añade nad
 
 Lo que está en "Por preparar" tampoco sale en ninguna carpeta ni en "sin clasificar".
 
+### Las pantallas
+
+A la izquierda, un menú; en el móvil, abajo. La cabecera y el menú no se mueven.
+
+| Pantalla | Qué tiene |
+|---|---|
+| Ficheros | Carpetas y ficheros. Al pulsar uno, su detalle sale al lado, y con las flechas se pasa al siguiente |
+| Por preparar, Etiquetas, Papelera | Lo de siempre, cada una en su sitio |
+| Transferencias | Lo que se mueve, lo que espera, lo que se cortó y lo terminado. En el menú se ve cuántas quedan |
+| Ajustes | Idioma, tema, espacio, privacidad y la aplicación |
+| Administrar | Solo para quien puede |
+
 ### Dónde se decide
 
 La regla está escrita dos veces, y una prueba con reglas al azar compara el resultado de las dos:
@@ -325,6 +337,7 @@ Una ventana (Tauri) que carga la web de siempre. Lo que cambia es quién mueve l
   2. Al terminar, el navegador le entrega en ese puerto, que solo alcanza ese equipo, un código de un solo uso que dura un minuto.
   3. La aplicación cambia el código y su secreto por su propia sesión. El código sin el secreto no sirve.
 - **Cerrar sesión en la aplicación** cierra solo la suya. La de Ory es del navegador.
+- **La ventana no lleva el borde del sistema.** Lo pone Vitral en su cabecera: se arrastra desde ella, y con doble clic se maximiza. Una página que no carga, o de antes de esto, no tiene esos botones: si en cinco segundos no dice que los pinta, vuelve el borde del sistema, para que siempre se pueda cerrar.
 - **En Linux depende del servicio nuevo:** su ventana (WebKitGTK) no tiene WebRTC.
 
 ### La de Android
@@ -420,7 +433,7 @@ Así una etiqueta normal mal puesta no publica nada.
 
 ## 9. Código
 
-Mismo stack y organización que Bia: Angular con SSR y Lucernario, Express, Inversify, contrato OpenAPI con cliente tipado, y Vitest.
+Mismo stack y organización que Bia: Angular con SSR y [Litline](https://github.com/litline/design), Express, Inversify, contrato OpenAPI con cliente tipado, y Vitest.
 
 - **Dos programas:** la web con su API, y el servicio de transferencias. Van en la misma imagen, para que siempre tengan la misma versión.
 - Traducir una regla a SQL es una función pura, y lo que más pruebas llevará.

@@ -143,6 +143,7 @@ Si los publicas en alguna página, ponla en la variable `APP_URL` de `vitral`: s
 | Las transferencias no empiezan | `kubectl -n vitral logs deploy/vitral-transfer`. Tiene que decir `Connected with the API` |
 | La aplicación abre el navegador para entrar, pero no entra | Que Vitral sea de una versión con ese login. La aplicación y la web tienen que ser las dos posteriores a la 1.3.0 |
 | La de Android abre el navegador, entras, y no vuelve | Que Vitral sea de una versión que conozca la de Android: la posterior a la 1.3.1 |
+| La aplicación tiene el borde del sistema, y no el suyo | Que la web y la aplicación sean las dos de una versión con la ventana propia. Una aplicación nueva con una web antigua lo recupera a los cinco segundos |
 | La aplicación no transfiere, y la web sí | El contenedor `quic` del mismo pod, con la orden de arriba |
 | "Esta red no permite conectar" | Es la red del dispositivo. Prueba con otra |
 

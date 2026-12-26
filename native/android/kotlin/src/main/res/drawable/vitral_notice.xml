@@ -1,15 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The three panes of the icon. Android only uses its shape -->
+<!-- The logo. Android only uses its shape -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <group android:rotation="-9" android:pivotX="5" android:pivotY="12">
-        <path android:fillColor="#fff" android:fillAlpha="0.7"
-            android:pathData="M4,7h2.5v10.5h-2.5a2,2 0 0 1 -2,-2v-6.5a2,2 0 0 1 2,-2z" />
-    </group>
-    <path android:fillColor="#fff"
-        android:pathData="M10,6h4a2,2 0 0 1 2,2v8a2,2 0 0 1 -2,2h-4a2,2 0 0 1 -2,-2v-8a2,2 0 0 1 2,-2z" />
-    <group android:rotation="9" android:pivotX="19" android:pivotY="12">
-        <path android:fillColor="#fff" android:fillAlpha="0.7"
-            android:pathData="M17.5,7h2.5a2,2 0 0 1 2,2v6.5a2,2 0 0 1 -2,2h-2.5z" />
-    </group>
+    android:width="24dp" android:height="24dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:strokeColor="#fff" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M6.97,19.23L25.13,8.75M41.03,28.77L22.87,39.25" />
+    <path android:strokeColor="#fff" android:strokeWidth="6" android:strokeLineCap="round"
+        android:pathData="M6.81,33.93L41.19,14.07" />
 </vector>

@@ -60,4 +60,21 @@ describe('Migrations', () => {
             { original_name: 'old.jpg', path: '', metadata: {}, location: null, text: 'old.jpg merida' },
         ]);
     });
+
+    it('should give each tag the closest color of the ones there are now', async () => {
+        const before = ['sky', 'water', 'sage', 'lime', 'honey', 'peach', 'coral', 'rose', 'mauve', 'mist'];
+
+        for (const hue of before) {
+            await database.query('insert into tags (owner_id, name, hue) values ($1, $2, $2)', [OWNER, hue]);
+        }
+
+        for (const statement of MIGRATIONS[3]) {
+            await database.query(statement);
+        }
+
+        const { rows } = await database.query<{ hue: string }>('select hue from tags order by id');
+        expect(rows.map(({ hue }) => hue)).toStrictEqual(
+            ['blue', 'blue', 'green', 'green', 'yellow', 'orange', 'red', 'pink', 'pink', 'gray'],
+        );
+    });
 });

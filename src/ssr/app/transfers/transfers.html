@@ -1,0 +1,173 @@
+<main class="vitral-main transfers">
+    <header class="vitral-header">
+        <div>
+            <h1 class="ll-headline-lg">{{ 'transfers.title' | transloco }}</h1>
+            <p class="ll-body-md vitral-muted ll-tabular">
+                @if (transfers.summary(); as summary) {
+                    {{ 'transfers.count' | transloco: { count: summary.count } }} ·
+                    {{ 'transfers.progress' | transloco: { done: summary.bytes | bytes, total: summary.total | bytes } }}
+                    @if (summary.speed) {
+                        · {{ summary.speed | bytes }}/s
+                    }
+                    @if (summary.left; as left) {
+                        · {{ 'transfers.left' | transloco: { time: duration(left) } }}
+                    }
+                } @else {
+                    {{ 'transfers.text' | transloco }}
+                }
+            </p>
+        </div>
+        @if (transfers.items().length > 1) {
+            <div class="vitral-header__buttons">
+                @if (live()) {
+                    <button ll-button type="button" (click)="transfers.pauseAll()">
+                        <ll-icon>pause</ll-icon> {{ 'transfers.pauseAll' | transloco }}
+                    </button>
+                }
+                @if (stopped()) {
+                    <button ll-button type="button" (click)="transfers.resumeAll()">
+                        <ll-icon>play_arrow</ll-icon> {{ 'transfers.resumeAll' | transloco }}
+                    </button>
+                }
+            </div>
+        }
+    </header>
+
+    @if (transfers.summary(); as summary) {
+        <ll-progress-bar
+            class="transfers__total"
+            [value]="summary.percent"
+            [attr.aria-label]="'transfers.title' | transloco"
+        />
+    }
+
+    @if (problem(); as problem) {
+        <ll-alert class="transfers__problem" color="warning" icon="info">
+            {{ 'transfers.problems.' + problem | transloco }}
+            @if (problem === 'blocked' && transfers.appUrl(); as appUrl) {
+                <a [href]="appUrl" target="_blank" rel="noopener">{{ 'transfers.app' | transloco }}</a>
+            }
+        </ll-alert>
+    }
+
+    @if (cards().length) {
+        <div class="transfers__cards">
+            @for (item of cards(); track item.id) {
+                <app-transfer-card [item]="item" />
+            }
+        </div>
+    }
+    @if (rows().length) {
+        <ul class="transfers__list">
+            @for (item of rows(); track item.id) {
+                <li><app-transfer-row [item]="item" /></li>
+            }
+        </ul>
+    }
+    @if (more(); as more) {
+        <p class="ll-body-sm vitral-muted transfers__more">{{ 'transfers.more' | transloco: { count: more } }}</p>
+    }
+
+    @if (transfers.unfinished().length || files.unfinished().length) {
+        <h2 class="ll-headline-md vitral-subtitle">{{ 'files.halfway.title' | transloco }}</h2>
+        <ul class="transfers__list">
+            @for (record of transfers.unfinished(); track record.id) {
+                <li class="transfers__halfway">
+                    <div>
+                        <p class="ll-body-md vitral-break">
+                            {{ record.entries[0].name }}
+                            @if (record.entries.length > 1) {
+                                {{ 'files.halfway.more' | transloco: { count: record.entries.length - 1 } }}
+                            }
+                        </p>
+                        <p class="ll-body-sm vitral-muted">
+                            {{
+                                (!record.handles.length
+                                    ? 'files.halfway.choose'
+                                    : transfers.app
+                                      ? 'files.halfway.app'
+                                      : 'files.halfway.text'
+                                ) | transloco
+                            }}
+                        </p>
+                    </div>
+                    <div class="vitral-header__buttons">
+                        <button
+                            ll-button="text"
+                            type="button"
+                            [disabled]="uploads.resuming()"
+                            (click)="uploads.discard(record)"
+                        >
+                            {{ 'files.unfinished.cancel' | transloco }}
+                        </button>
+                        <button ll-button type="button" [disabled]="uploads.resuming()" (click)="uploads.goOn(record)">
+                            {{ (record.handles.length ? 'files.halfway.goOn' : 'files.unfinished.choose') | transloco }}
+                        </button>
+                    </div>
+                </li>
+            }
+            @for (upload of files.unfinished(); track upload.id) {
+                <li class="transfers__halfway">
+                    <div>
+                        <p class="ll-body-md vitral-break">{{ upload.name }}</p>
+                        <p class="ll-body-sm vitral-muted">{{ 'files.unfinished.text' | transloco }}</p>
+                    </div>
+                    <div class="vitral-header__buttons">
+                        <button ll-button="text" type="button" (click)="cancelUpload(upload.id)">
+                            {{ 'files.unfinished.cancel' | transloco }}
+                        </button>
+                        <button ll-button type="button" (click)="uploads.pick(!!upload.path)">
+                            {{ 'files.unfinished.choose' | transloco }}
+                        </button>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (transfers.history().length) {
+        <header class="vitral-header vitral-subtitle">
+            <h2 class="ll-headline-md">{{ 'transfers.ended.title' | transloco }}</h2>
+            <button ll-button="text" size="sm" type="button" (click)="transfers.clearHistory()">
+                {{ 'transfers.ended.clear' | transloco }}
+            </button>
+        </header>
+        <ul class="transfers__list">
+            @for (one of transfers.history(); track one.id) {
+                <li class="transfers__ended">
+                    <ll-icon
+                        [size]="20"
+                        role="img"
+                        [attr.aria-label]="'transfers.' + one.kind + '.done' | transloco"
+                        aria-hidden="false"
+                        >{{ one.kind === 'upload' ? 'upload' : 'download' }}</ll-icon
+                    >
+                    <span class="ll-body-md vitral-break">{{ one.name }}</span>
+                    <span class="ll-caption ll-tabular">{{ one.size | bytes }}</span>
+                    <span class="ll-caption ll-tabular">{{ one.at | date: 'shortTime' }}</span>
+                    @if (one.target; as target) {
+                        <button
+                            ll-icon-button="text"
+                            size="sm"
+                            type="button"
+                            [attr.aria-label]="
+                                ((phone ? 'transfers.open' : 'transfers.reveal') | transloco) + ': ' + one.name
+                            "
+                            (click)="reveal(target)"
+                        >
+                            <ll-icon>folder_open</ll-icon>
+                        </button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (empty()) {
+        <div class="vitral-empty">
+            <ll-icon [size]="32">swap_vert</ll-icon>
+            <p class="ll-title-md">{{ 'transfers.empty.title' | transloco }}</p>
+            <p class="ll-body-md vitral-muted">{{ 'transfers.empty.text' | transloco }}</p>
+        </div>
+    }
+</main>

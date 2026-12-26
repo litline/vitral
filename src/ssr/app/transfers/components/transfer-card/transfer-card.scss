@@ -1,5 +1,8 @@
 :host {
-    display: block;
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    min-width: 0;
 }
 
 h3,
@@ -7,15 +10,20 @@ p {
     margin: 0;
 }
 
-.transfer-card__name {
-    overflow-wrap: anywhere;
+.transfer-card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+
+    h3 {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin-inline-end: auto;
+    }
 }
 
 .transfer-card__error {
-    color: var(--lc-error-accent);
-}
-
-.transfer-card__line {
-    display: flex;
-    justify-content: space-between;
+    color: var(--ll-red-text);
 }

@@ -4,15 +4,15 @@ import { FormsModule } from '@angular/forms';
 
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
-import { LcAlert } from '@xutyxd/lucernario/alert';
-import { LcButton } from '@xutyxd/lucernario/button';
-import { LcCheckbox } from '@xutyxd/lucernario/checkbox';
-import { lcHueOf } from '@xutyxd/lucernario/core';
-import { LC_DIALOG, LC_DIALOG_DATA } from '@xutyxd/lucernario/dialog';
-import { LC_FORM_FIELD_DIRECTIVES } from '@xutyxd/lucernario/form-field';
-import { LcInput } from '@xutyxd/lucernario/input';
-import { LcSlideToggle } from '@xutyxd/lucernario/slide-toggle';
-import { LcTag, LcTagSet } from '@xutyxd/lucernario/tag';
+import { LlAlert } from '@litline/design/alert';
+import { LlButton } from '@litline/design/button';
+import { LlCheckbox } from '@litline/design/checkbox';
+import { llHueOf } from '@litline/design/core';
+import { LL_DIALOG, LL_DIALOG_DATA } from '@litline/design/dialog';
+import { LL_FORM_FIELD_DIRECTIVES } from '@litline/design/form-field';
+import { LlInput } from '@litline/design/input';
+import { LlSlideToggle } from '@litline/design/slide-toggle';
+import { LlTag, LlTagSet } from '@litline/design/tag';
 
 import { Folder, RuleItem, VitralFile } from '@package';
 
@@ -55,17 +55,17 @@ interface IGroup {
 @Component({
     selector: 'app-file-dialog',
     imports: [
-        ...LC_DIALOG,
-        ...LC_FORM_FIELD_DIRECTIVES,
+        ...LL_DIALOG,
+        ...LL_FORM_FIELD_DIRECTIVES,
         FormsModule,
         ItemPicker,
-        LcAlert,
-        LcButton,
-        LcCheckbox,
-        LcInput,
-        LcSlideToggle,
-        LcTag,
-        LcTagSet,
+        LlAlert,
+        LlButton,
+        LlCheckbox,
+        LlInput,
+        LlSlideToggle,
+        LlTag,
+        LlTagSet,
         TranslocoPipe,
     ],
     templateUrl: './file-dialog.html',
@@ -86,7 +86,7 @@ export class FileDialog {
     protected readonly failed = signal(false);
     protected readonly saving = signal(false);
 
-    private readonly data = inject<IFileDialogData>(LC_DIALOG_DATA);
+    private readonly data = inject<IFileDialogData>(LL_DIALOG_DATA);
     private readonly store = inject(FilesStore);
     private readonly transfersStore = inject(TransfersStore);
     private readonly session = inject(SessionStore);
@@ -177,7 +177,7 @@ export class FileDialog {
                 return {
                     key,
                     name: tag?.name ?? name,
-                    hue: tag?.hue ?? lcHueOf(name),
+                    hue: tag?.hue ?? llHueOf(name),
                     count: count < this.count ? count : 0,
                 };
             });

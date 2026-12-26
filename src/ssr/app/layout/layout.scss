@@ -1,12 +1,178 @@
-.layout__message {
+@use '@litline/design' as ll;
+
+:host {
+    display: block;
+}
+
+/* The window stays, and only what is inside of the screen moves */
+.layout {
     display: flex;
     flex-direction: column;
+    height: 100dvh;
+}
+
+.layout__body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+.layout__content {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+}
+
+.layout__search {
+    flex: 0 1 460px;
+    margin-inline-start: 24px;
+}
+
+.layout__look {
+    display: none;
+}
+
+.layout__repeated {
+    display: flex;
+    margin: var(--ll-space-md) var(--ll-space-xl) 0;
+}
+
+@media (min-width: 768px) {
+    /* The search starts where the content does */
+    .layout ::ng-deep .ll-toolbar__inner > .ll-toolbar-brand {
+        box-sizing: border-box;
+        width: calc(236px - var(--ll-space-lg));
+    }
+}
+
+@media (max-width: 767px) {
+    .layout__content {
+        margin-bottom: var(--vitral-bottom);
+    }
+
+    .layout__look {
+        display: inline-flex;
+    }
+
+    .layout__search {
+        display: none;
+        order: 1;
+        flex: 1 0 100%;
+        margin: 0;
+    }
+
+    .layout__search--here {
+        display: block;
+    }
+
+    .layout__repeated {
+        margin-inline: var(--ll-space-md);
+    }
+}
+
+/* Whoever is not inside yet: the logo on one side, what it asks on the other */
+.gate {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    min-height: 100dvh;
+}
+
+.gate__brand {
+    position: sticky;
+    top: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 20px;
+    height: 100dvh;
+    border-inline-end: 1px solid var(--ll-seam);
+}
+
+.gate__name {
+    font: 300 30px/36px var(--ll-font-sans);
+    font-stretch: 125%;
+    animation: ll-appear 600ms 120ms backwards;
+}
+
+.gate__side {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.gate__top {
+    display: flex;
     align-items: center;
-    justify-content: center;
-    gap: var(--lc-space-lg);
-    text-align: center;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 12px 12px 12px 48px;
+}
+
+.gate__main {
+    display: grid;
+    flex: 1;
+    align-content: center;
+    justify-items: start;
+    gap: var(--ll-space-md);
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 540px;
+    padding: var(--ll-space-lg) 48px;
+
+    h1,
+    p {
+        margin: 0;
+    }
 
     p {
-        max-width: 46ch;
+        margin-bottom: var(--ll-space-sm);
+    }
+
+    ll-alert {
+        width: 100%;
+    }
+}
+
+.gate__foot {
+    @include ll.caption;
+    padding: var(--ll-space-md) 48px;
+}
+
+@media (max-width: 767px) {
+    .gate {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+    }
+
+    .gate__brand {
+        position: static;
+        height: auto;
+        padding: 96px 0 var(--ll-space-md);
+        border-inline-end: 0;
+    }
+
+    .gate__top {
+        position: absolute;
+        top: 0;
+        inset-inline-end: 0;
+        padding: 10px;
+    }
+
+    .gate__main {
+        align-content: start;
+        justify-items: center;
+        margin-inline: auto;
+        padding: var(--ll-space-md) var(--ll-space-lg) var(--ll-space-xl);
+        text-align: center;
+    }
+
+    .gate__foot {
+        text-align: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gate__name {
+        animation: none;
     }
 }

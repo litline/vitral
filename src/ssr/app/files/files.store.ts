@@ -91,6 +91,11 @@ export class FilesStore {
         this.show(place, page);
     }
 
+    /** For the screens without files */
+    public async loadUnfinished() {
+        this.left.set(await this.api.uploads.list());
+    }
+
     /** What is on the screen, after something changed */
     public async reload() {
         const { place } = this;

@@ -2,28 +2,27 @@ import { Component, inject } from '@angular/core';
 
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { LcIconButton } from '@xutyxd/lucernario/button';
-import { LcTheme } from '@xutyxd/lucernario/core';
-import { LcIcon } from '@xutyxd/lucernario/icon';
-import { LcTooltip } from '@xutyxd/lucernario/tooltip';
+import { LlIconButton } from '@litline/design/button';
+import { LlTheme } from '@litline/design/core';
+import { LlIcon } from '@litline/design/icon';
+import { LlTooltip } from '@litline/design/tooltip';
 
 /** Switches between the light and dark scheme. The choice is kept in the browser */
 @Component({
     selector: 'app-theme-toggle',
-    imports: [LcIcon, LcIconButton, LcTooltip, TranslocoPipe],
+    imports: [LlIcon, LlIconButton, LlTooltip, TranslocoPipe],
     template: `
         <button
-            lc-icon-button="text"
-            size="sm"
+            ll-icon-button="text"
             type="button"
-            [lcTooltip]="'header.theme' | transloco"
+            [llTooltip]="'header.theme' | transloco"
             [attr.aria-label]="'header.theme' | transloco"
             (click)="theme.toggle()"
         >
-            <lc-icon>{{ theme.scheme() === 'dark' ? 'light_mode' : 'dark_mode' }}</lc-icon>
+            <ll-icon>{{ theme.scheme() === 'dark' ? 'light_mode' : 'dark_mode' }}</ll-icon>
         </button>
     `,
 })
 export class ThemeToggle {
-    protected readonly theme = inject(LcTheme);
+    protected readonly theme = inject(LlTheme);
 }

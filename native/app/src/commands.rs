@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, Response};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tokio::sync::oneshot;
 
 use vitral_client::{Client, ClientError, Files, Node, Patch, Picked, Piece, SharedLink};
@@ -13,7 +13,7 @@ use vitral_client::{Client, ClientError, Files, Node, Patch, Picked, Piece, Shar
 use crate::system;
 
 /// They are the ones that build.rs declares
-pub const ALL: [&str; 18] = [
+pub const ALL: [&str; 19] = [
     "device",
     "connect",
     "link",
@@ -32,6 +32,7 @@ pub const ALL: [&str; 18] = [
     "reveal",
     "background",
     "theme",
+    "frame",
 ];
 
 pub struct App {
@@ -415,4 +416,10 @@ pub async fn background(handle: AppHandle, notice: Option<Notice>) {
 #[tauri::command]
 pub async fn theme(handle: AppHandle, dark: bool) {
     system::theme(&handle, dark).await;
+}
+
+/// The page has the buttons of the window, and moves it: the ones of the system are not needed
+#[tauri::command]
+pub fn frame(window: WebviewWindow) {
+    system::frame(&window);
 }

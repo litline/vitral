@@ -1,16 +1,13 @@
 {
     "type": "string",
     "enum": [
-        "sky",
-        "water",
-        "sage",
-        "lime",
-        "honey",
-        "peach",
-        "coral",
-        "rose",
-        "mauve",
-        "mist"
+        "green",
+        "blue",
+        "orange",
+        "pink",
+        "yellow",
+        "red",
+        "gray"
     ],
-    "description": "Color of Lucernario"
+    "description": "Color of Litline"
 }

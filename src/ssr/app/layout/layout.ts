@@ -1,35 +1,53 @@
-import { Component, effect, inject, input, signal } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
+import { afterNextRender, afterRenderEffect, Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { RouterLink, RouterOutlet } from '@angular/router';
 
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { LcAlert } from '@xutyxd/lucernario/alert';
-import { LcButton } from '@xutyxd/lucernario/button';
-import { LcSheets } from '@xutyxd/lucernario/folder';
-import { LcIcon } from '@xutyxd/lucernario/icon';
+import { LlAlert } from '@litline/design/alert';
+import { LlButton, LlIconButton } from '@litline/design/button';
+import { LlDropTarget } from '@litline/design/dropzone';
+import { LlIcon } from '@litline/design/icon';
+import { LlToolbarSpacer } from '@litline/design/toolbar';
 
 import { AccountMenu } from '@common/components/account-menu/account-menu';
-import { AppFooter } from '@common/components/app-footer/app-footer';
 import { AppHeader } from '@common/components/app-header/app-header';
+import { LanguageSwitch } from '@common/components/language-switch/language-switch';
+import { LivingLogo } from '@common/components/living-logo/living-logo';
+import { ThemeToggle } from '@common/components/theme-toggle/theme-toggle';
+import { WindowControls } from '@common/components/window-controls/window-controls';
+import { currentUrl } from '@common/functions/current-url.function';
+import { APP_VERSION } from '@common/providers/app-version.provider';
+import { AppWindow } from '@common/services/app-window.service';
 import { SessionStore } from '@common/stores/session.store';
 
 import { isApp } from '../../../transfer/app/is-app.function';
 
-import { TransfersStore } from '../transfers/transfers.store';
+import { SearchBox } from '../files/components/search-box/search-box';
+import { UploadsService } from '../files/uploads.service';
+
+import { AppNav } from './components/app-nav/app-nav';
 
 /** Around every screen. Whoever can not enter sees why, instead of the screen */
 @Component({
     selector: 'app-layout',
     imports: [
         AccountMenu,
-        AppFooter,
         AppHeader,
-        LcAlert,
-        LcButton,
-        LcIcon,
-        LcSheets,
+        AppNav,
+        LanguageSwitch,
+        LivingLogo,
+        LlAlert,
+        LlButton,
+        LlDropTarget,
+        LlIcon,
+        LlIconButton,
+        LlToolbarSpacer,
+        RouterLink,
         RouterOutlet,
+        SearchBox,
+        ThemeToggle,
         TranslocoPipe,
+        WindowControls,
     ],
     templateUrl: './layout.html',
     styleUrl: './layout.scss',
@@ -38,19 +56,27 @@ export class Layout {
     /** `?login=failed`, when the server could not finish the login */
     public readonly login = input<string>();
 
+    private readonly content = viewChild<ElementRef<HTMLElement>>('content');
+
+    protected readonly frame = inject(AppWindow);
     protected readonly session = inject(SessionStore);
+    protected readonly uploads = inject(UploadsService);
+    protected readonly url = currentUrl();
+    protected readonly version = inject(APP_VERSION);
     /** The app opens the browser of the user, and enters by itself when it ends there */
     protected readonly waiting = signal(false);
+    /** The logo draws itself when the page is ready */
+    protected readonly drawn = signal(false);
+
+    private readonly path = computed(() => this.url().split(/[?#]/)[0]);
+    protected readonly searching = computed(() => this.path() === '/search');
 
     constructor() {
-        const router = inject(Router);
-        const { given } = inject(TransfersStore);
-
-        // What another application shares can arrive in any screen, and only the one of the files knows what to do
-        effect(() => {
-            if (given() && /^\/(tags|admin)/.test(router.url)) {
-                void router.navigate(['/']);
-            }
+        afterNextRender(() => this.drawn.set(true));
+        // Another screen starts from the top
+        afterRenderEffect(() => {
+            this.path();
+            this.content()?.nativeElement.scrollTo?.({ top: 0 });
         });
     }
 

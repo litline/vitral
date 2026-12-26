@@ -1,258 +1,139 @@
-<div class="files" lcDropTarget [disabled]="kind() === 'trash'" (drop)="remember($event)" (filesDropped)="drop($event)">
-    <main class="vitral-main files__main">
-        <section>
-            @if (kind() !== 'trash') {
-                <app-search-box class="files__search" [text]="q() ?? ''" [live]="kind() === 'search'" />
+<main class="vitral-main files__main">
+    @if (kind() === 'folder' || kind() === 'search') {
+        <nav class="files__path ll-body-sm" [attr.aria-label]="'files.path' | transloco">
+            <a routerLink="/">{{ 'files.title' | transloco }}</a>
+            @for (folder of above(); track folder.id) {
+                <span aria-hidden="true">/</span>
+                <a [routerLink]="['/folders', folder.id]">{{ folder.name }}</a>
             }
-            @if (kind() !== 'root') {
-                <nav class="files__path lc-body-md" [attr.aria-label]="'files.path' | transloco">
-                    <a routerLink="/">{{ 'files.title' | transloco }}</a>
-                    @for (folder of above(); track folder.id) {
-                        <span aria-hidden="true">/</span>
-                        <a [routerLink]="['/folders', folder.id]">{{ folder.name }}</a>
+        </nav>
+    }
+    @if (kind() === 'folder' && !folder()) {
+        <h1 class="ll-headline-lg">{{ 'folders.missing.title' | transloco }}</h1>
+        <p class="ll-body-md vitral-muted files__missing">{{ 'folders.missing.text' | transloco }}</p>
+    } @else {
+        <header class="vitral-header">
+            <div>
+                <h1 class="ll-headline-lg">
+                    {{ folder()?.name ?? ('places.' + kind() + '.title' | transloco) }}
+                </h1>
+                <p class="ll-body-md vitral-muted">
+                    @if (folder(); as folder) {
+                        {{ library.describe(folder.rule) }}
+                    } @else {
+                        {{ 'places.' + kind() + '.text' | transloco }}
                     }
-                </nav>
-            }
-            @if (kind() === 'folder' && !folder()) {
-                <h1 class="lc-headline-lg">{{ 'folders.missing.title' | transloco }}</h1>
-                <p class="lc-body-md vitral-muted">{{ 'folders.missing.text' | transloco }}</p>
-            } @else {
-                <header class="files__header">
-                    <div>
-                        <h1 class="lc-display-lg">
-                            {{ folder()?.name ?? ('places.' + kind() + '.title' | transloco) }}
-                        </h1>
-                        <p class="lc-body-md vitral-muted">
-                            @if (folder(); as folder) {
-                                {{ library.describe(folder.rule) }}
-                            } @else {
-                                {{ 'places.' + kind() + '.text' | transloco }}
-                            }
-                        </p>
-                    </div>
-                    <div class="files__buttons">
-                        @if (folder(); as folder) {
-                            <button
-                                lc-icon-button="text"
-                                type="button"
-                                [attr.aria-label]="'folders.edit' | transloco"
-                                (click)="openFolder({ folder })"
-                            >
-                                <lc-icon>edit</lc-icon>
-                            </button>
-                            <button
-                                lc-icon-button="text"
-                                type="button"
-                                [attr.aria-label]="'folders.delete.title' | transloco"
-                                (click)="deleteFolder(folder)"
-                            >
-                                <lc-icon>folder_delete</lc-icon>
-                            </button>
-                        }
-                        @if (kind() === 'trash') {
-                            @if (store.files().length) {
-                                <button lc-button type="button" (click)="empty()">
-                                    <lc-icon>delete_forever</lc-icon> {{ 'trash.empty.title' | transloco }}
-                                </button>
-                            }
-                        } @else if (kind() !== 'search') {
-                            @if (kind() !== 'drafts') {
-                                <button lc-button type="button" (click)="openFolder({ parentId: id() ?? null })">
-                                    <lc-icon>create_new_folder</lc-icon> {{ 'folders.new' | transloco }}
-                                </button>
-                            }
-                            <button lc-button type="button" [disabled]="checking()" (click)="pick(true, folderInput)">
-                                <lc-icon>drive_folder_upload</lc-icon> {{ 'files.uploadFolder' | transloco }}
-                            </button>
-                            <button
-                                lc-button="filled"
-                                type="button"
-                                [disabled]="checking()"
-                                (click)="pick(false, input)"
-                            >
-                                <lc-icon>upload</lc-icon> {{ 'files.upload' | transloco }}
-                            </button>
-                        }
-                    </div>
-                </header>
-
-                @if (repeated(); as repeated) {
-                    <lc-alert
-                        class="files__repeated"
-                        color="tertiary"
-                        icon="info"
-                        dismissible
-                        (closed)="this.repeated.set(undefined)"
+                </p>
+            </div>
+            <div class="vitral-header__buttons">
+                @if (folder(); as folder) {
+                    <button
+                        ll-icon-button="text"
+                        type="button"
+                        [attr.aria-label]="'folders.edit' | transloco"
+                        (click)="openFolder({ folder })"
                     >
-                        <p>{{ 'files.repeated.text' | transloco: { count: repeated.files.length } }}</p>
-                        <button lc-button="text" type="button" size="sm" (click)="uploadAgain()">
-                            {{ 'files.repeated.force' | transloco }}
-                        </button>
-                    </lc-alert>
+                        <ll-icon>edit</ll-icon>
+                    </button>
+                    <button
+                        ll-icon-button="text"
+                        type="button"
+                        [attr.aria-label]="'folders.delete.title' | transloco"
+                        (click)="deleteFolder(folder)"
+                    >
+                        <ll-icon>folder_delete</ll-icon>
+                    </button>
                 }
-
-                @if (kind() === 'root') {
-                    <nav class="files__places" [attr.aria-label]="'files.places' | transloco">
-                        <a lc-button size="sm" routerLink="/drafts">
-                            <lc-icon>edit_note</lc-icon> {{ 'places.drafts.title' | transloco }}
-                            ({{ library.counts().drafts }})
-                        </a>
-                        <a lc-button size="sm" routerLink="/tags">
-                            <lc-icon>sell</lc-icon> {{ 'tags.title' | transloco }} ({{ library.tags().length }})
-                        </a>
-                        <a lc-button size="sm" routerLink="/trash">
-                            <lc-icon>delete</lc-icon> {{ 'places.trash.title' | transloco }}
-                            ({{ library.counts().trash }})
-                        </a>
-                    </nav>
-                }
-
-                @if (children().length) {
-                    <div class="files__folders">
-                        @for (folder of children(); track folder.id) {
-                            <a
-                                lc-folder
-                                [routerLink]="['/folders', folder.id]"
-                                [name]="folder.name"
-                                [count]="folder.files"
-                                [description]="library.describe(folder.rule)"
-                                [all]="library.drawing(folder.rule).all"
-                                [none]="library.drawing(folder.rule).none"
-                            ></a>
-                        }
-                    </div>
-                    @if (kind() !== 'search' || store.files().length) {
-                        <h2 class="lc-headline-md files__subtitle">
-                            {{ (kind() === 'root' ? 'files.unclassified' : 'files.inside') | transloco }}
-                        </h2>
-                    }
-                }
-
-                @if (store.files().length) {
-                    <app-file-table
-                        class="files__table"
-                        [files]="store.files()"
-                        [trash]="kind() === 'trash'"
-                        (opened)="show($event)"
-                        (edited)="edit($event)"
-                        (trashed)="trash($event)"
-                        (restored)="restore($event)"
-                        (deleted)="delete($event)"
-                        (downloaded)="transfers.download($event)"
-                    />
-                    @if (store.more()) {
-                        <button lc-button type="button" class="files__more" [disabled]="loading()" (click)="more()">
-                            {{ 'files.more' | transloco }}
+                @if (kind() === 'trash') {
+                    @if (store.files().length) {
+                        <button ll-button type="button" (click)="empty()">
+                            <ll-icon>delete_forever</ll-icon> {{ 'trash.empty.title' | transloco }}
                         </button>
                     }
-                } @else if (kind() !== 'search' || !children().length) {
-                    @let empty =
-                        kind() === 'root' && children().length
-                            ? 'classified'
-                            : kind() === 'search' && !q()?.trim()
-                              ? 'nothing'
-                              : kind();
-                    <div class="files__empty">
-                        <lc-icon [size]="40">{{ icons[empty] ?? 'check_circle' }}</lc-icon>
-                        <p class="lc-title-md">{{ 'files.empty.' + empty + '.title' | transloco }}</p>
-                        <p class="lc-body-md vitral-muted">{{ 'files.empty.' + empty + '.text' | transloco }}</p>
-                    </div>
+                } @else if (kind() !== 'search') {
+                    @if (kind() !== 'drafts') {
+                        <button ll-button type="button" (click)="openFolder({ parentId: id() ?? null })">
+                            <ll-icon>create_new_folder</ll-icon> {{ 'folders.new' | transloco }}
+                        </button>
+                    }
+                    <button ll-button type="button" [disabled]="uploads.checking()" (click)="uploads.pick(true)">
+                        <ll-icon>drive_folder_upload</ll-icon> {{ 'files.uploadFolder' | transloco }}
+                    </button>
+                    <button
+                        ll-button="filled"
+                        type="button"
+                        [disabled]="uploads.checking()"
+                        (click)="uploads.pick(false)"
+                    >
+                        <ll-icon>upload</ll-icon> {{ 'files.upload' | transloco }}
+                    </button>
                 }
+            </div>
+        </header>
+
+        @if (children().length) {
+            <div class="files__folders">
+                @for (folder of children(); track folder.id) {
+                    <a
+                        ll-folder
+                        [routerLink]="['/folders', folder.id]"
+                        [name]="folder.name"
+                        [count]="folder.files"
+                        [description]="library.describe(folder.rule)"
+                        [all]="library.drawing(folder.rule).all"
+                        [none]="library.drawing(folder.rule).none"
+                    ></a>
+                }
+            </div>
+            @if (kind() !== 'search' || store.files().length) {
+                <h2 class="ll-headline-md vitral-subtitle">
+                    {{ (kind() === 'root' ? 'files.unclassified' : 'files.inside') | transloco }}
+                </h2>
             }
-            <input #input type="file" multiple hidden (change)="choose($event)" (cancel)="continued = undefined" />
-            <input
-                #folderInput
-                type="file"
-                webkitdirectory
-                hidden
-                (change)="choose($event)"
-                (cancel)="continued = undefined"
+        }
+
+        @if (store.files().length) {
+            <app-file-table
+                class="files__table"
+                [files]="store.files()"
+                [trash]="kind() === 'trash'"
+                [current]="shown()?.id"
+                (opened)="show($event)"
+                (edited)="edit($event)"
+                (trashed)="trash($event)"
+                (restored)="restore($event)"
+                (deleted)="delete($event)"
+                (downloaded)="transfers.download($event)"
             />
-        </section>
-
-        <aside class="files__aside">
-            @if (session.me(); as me) {
-                <lc-card>
-                    <lc-card-content>
-                        <lc-meter
-                            [segments]="24"
-                            [value]="me.quota.limit ? (me.quota.used / me.quota.limit) * 24 : 24"
-                            [label]="'files.space' | transloco"
-                            [valueText]="
-                                'transfers.progress'
-                                    | transloco: { done: me.quota.used | bytes, total: me.quota.limit | bytes }
-                            "
-                        />
-                    </lc-card-content>
-                </lc-card>
+            @if (store.more()) {
+                <button ll-button type="button" class="files__more" [disabled]="loading()" (click)="more()">
+                    {{ 'files.more' | transloco }}
+                </button>
             }
-
-            <app-transfer-list />
-
-            @for (record of transfers.unfinished(); track record.id) {
-                <lc-card>
-                    <lc-card-content>
-                        <div>
-                            <h3 class="lc-title-md">{{ 'files.halfway.title' | transloco }}</h3>
-                            <p class="lc-body-sm vitral-muted files__break">
-                                {{ record.entries[0].name }}
-                                @if (record.entries.length > 1) {
-                                    {{ 'files.halfway.more' | transloco: { count: record.entries.length - 1 } }}
-                                }
-                            </p>
-                        </div>
-                        <p class="lc-body-sm">
-                            {{
-                                (!record.handles.length
-                                    ? 'files.halfway.choose'
-                                    : transfers.app
-                                      ? 'files.halfway.app'
-                                      : 'files.halfway.text'
-                                ) | transloco
-                            }}
-                        </p>
-                    </lc-card-content>
-                    <lc-card-actions>
-                        <button lc-button="text" type="button" [disabled]="resuming()" (click)="discard(record)">
-                            {{ 'files.unfinished.cancel' | transloco }}
-                        </button>
-                        <button
-                            lc-button="filled"
-                            type="button"
-                            [disabled]="resuming()"
-                            (click)="goOn(record, input, folderInput)"
-                        >
-                            {{
-                                (record.handles.length ? 'files.halfway.goOn' : 'files.unfinished.choose') | transloco
-                            }}
-                        </button>
-                    </lc-card-actions>
-                </lc-card>
-            }
-
-            @for (upload of store.unfinished(); track upload.id) {
-                <lc-card>
-                    <lc-card-content>
-                        <div>
-                            <h3 class="lc-title-md">{{ 'files.unfinished.title' | transloco }}</h3>
-                            <p class="lc-body-sm vitral-muted files__break">{{ upload.name }}</p>
-                        </div>
-                        <p class="lc-body-sm">{{ 'files.unfinished.text' | transloco }}</p>
-                    </lc-card-content>
-                    <lc-card-actions>
-                        <button lc-button="text" type="button" (click)="cancelUpload(upload.id)">
-                            {{ 'files.unfinished.cancel' | transloco }}
-                        </button>
-                        <button
-                            lc-button
-                            type="button"
-                            (click)="pick(!!upload.path, upload.path ? folderInput : input)"
-                        >
-                            {{ 'files.unfinished.choose' | transloco }}
-                        </button>
-                    </lc-card-actions>
-                </lc-card>
-            }
-        </aside>
-    </main>
-</div>
+        } @else if (kind() !== 'search' || !children().length) {
+            @let empty =
+                kind() === 'root' && children().length
+                    ? 'classified'
+                    : kind() === 'search' && !q()?.trim()
+                      ? 'nothing'
+                      : kind();
+            <div class="vitral-empty">
+                <ll-icon [size]="32">{{ icons[empty] ?? 'check_circle' }}</ll-icon>
+                <p class="ll-title-md">{{ 'files.empty.' + empty + '.title' | transloco }}</p>
+                <p class="ll-body-md vitral-muted">{{ 'files.empty.' + empty + '.text' | transloco }}</p>
+            </div>
+        }
+    }
+</main>
+@if (shown(); as file) {
+    <app-file-details
+        class="files__details"
+        [file]="file"
+        [previous]="!!around().previous"
+        [next]="!!around().next"
+        (closed)="hide()"
+        (moved)="move(around()[$event])"
+        (edited)="edit([file])"
+        (trashed)="trash([file])"
+    />
+}

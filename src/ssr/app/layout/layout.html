@@ -1,42 +1,95 @@
-<div class="vitral-page">
-    <app-header><app-account-menu /></app-header>
-    @switch (session.state()) {
-        @case ('ready') {
-            <router-outlet />
-        }
-        @case ('anonymous') {
-            <main class="vitral-main layout__message">
-                <lc-sheets [all]="[['water'], ['honey'], ['coral']]" />
-                <h1 class="lc-display-lg">Vitral</h1>
-                <p class="lc-body-md vitral-muted">{{ 'welcome.text' | transloco }}</p>
-                @if (login() === 'failed' && !waiting()) {
-                    <lc-alert color="error" icon="error">{{ 'welcome.failed' | transloco }}</lc-alert>
-                }
-                @if (waiting()) {
-                    <lc-alert color="tertiary" icon="info">{{ 'welcome.browser' | transloco }}</lc-alert>
-                }
-                <a lc-button="filled" href="/auth/login" (click)="enter()">
-                    <lc-icon>login</lc-icon> {{ 'welcome.enter' | transloco }}
+@if (session.state() === 'ready') {
+    <div class="layout">
+        <app-header [wide]="searching()">
+            <app-search-box class="layout__search" [class.layout__search--here]="searching()" />
+            <span llToolbarSpacer></span>
+            @if (!searching()) {
+                <a
+                    ll-icon-button="text"
+                    class="layout__look"
+                    routerLink="/search"
+                    [attr.aria-label]="'search.label' | transloco"
+                >
+                    <ll-icon>search</ll-icon>
                 </a>
+            }
+            <app-account-menu />
+        </app-header>
+        <div
+            class="layout__body"
+            llDropTarget
+            [disabled]="url().startsWith('/trash')"
+            (drop)="uploads.remember($event)"
+            (filesDropped)="uploads.drop($event)"
+        >
+            <app-nav />
+            <div #content class="layout__content">
+                @if (uploads.repeated(); as repeated) {
+                    <ll-alert
+                        class="layout__repeated"
+                        color="info"
+                        icon="info"
+                        dismissible
+                        (closed)="uploads.forgetRepeated()"
+                    >
+                        {{ 'files.repeated.text' | transloco: { count: repeated.files.length } }}
+                        <button llAlertAction ll-button="text" type="button" size="sm" (click)="uploads.again()">
+                            {{ 'files.repeated.force' | transloco }}
+                        </button>
+                    </ll-alert>
+                }
+                <router-outlet />
+            </div>
+        </div>
+    </div>
+} @else {
+    <div class="gate">
+        <div class="gate__brand" [attr.data-tauri-drag-region]="frame.ours() ? 'deep' : null">
+            <app-living-logo [size]="132" [busy]="!drawn() || waiting()" />
+            <span class="gate__name">Vitral</span>
+        </div>
+        <div class="gate__side">
+            <header class="gate__top" [attr.data-tauri-drag-region]="frame.ours() ? 'deep' : null">
+                <app-language-switch />
+                <app-theme-toggle />
+                <app-account-menu />
+                @if (frame.ours()) {
+                    <app-window-controls />
+                }
+            </header>
+            <main class="gate__main">
+                @switch (session.state()) {
+                    @case ('anonymous') {
+                        <h1 class="ll-headline-lg">{{ 'welcome.title' | transloco }}</h1>
+                        <p class="ll-body-md vitral-muted">{{ 'welcome.text' | transloco }}</p>
+                        @if (login() === 'failed' && !waiting()) {
+                            <ll-alert color="error" icon="error">{{ 'welcome.failed' | transloco }}</ll-alert>
+                        }
+                        @if (waiting()) {
+                            <ll-alert color="info" icon="info">{{ 'welcome.browser' | transloco }}</ll-alert>
+                        }
+                        <a ll-button="filled" size="lg" href="/auth/login" (click)="enter()">
+                            <ll-icon>login</ll-icon> {{ 'welcome.enter' | transloco }}
+                        </a>
+                    }
+                    @case ('forbidden') {
+                        <h1 class="ll-headline-lg">{{ 'forbidden.title' | transloco }}</h1>
+                        <p class="ll-body-md vitral-muted vitral-break">
+                            {{ 'forbidden.text' | transloco: { name: session.me()?.email ?? session.me()?.name } }}
+                        </p>
+                    }
+                    @case ('error') {
+                        <h1 class="ll-headline-lg">{{ 'broken.title' | transloco }}</h1>
+                        <p class="ll-body-md vitral-muted">{{ 'broken.text' | transloco }}</p>
+                        <button ll-button type="button" (click)="session.refresh()">
+                            <ll-icon>refresh</ll-icon> {{ 'broken.retry' | transloco }}
+                        </button>
+                    }
+                }
             </main>
-        }
-        @case ('forbidden') {
-            <main class="vitral-main layout__message">
-                <h1 class="lc-headline-lg">{{ 'forbidden.title' | transloco }}</h1>
-                <p class="lc-body-md vitral-muted">
-                    {{ 'forbidden.text' | transloco: { name: session.me()?.email ?? session.me()?.name } }}
-                </p>
-            </main>
-        }
-        @case ('error') {
-            <main class="vitral-main layout__message">
-                <h1 class="lc-headline-lg">{{ 'broken.title' | transloco }}</h1>
-                <p class="lc-body-md vitral-muted">{{ 'broken.text' | transloco }}</p>
-                <button lc-button type="button" (click)="session.refresh()">
-                    <lc-icon>refresh</lc-icon> {{ 'broken.retry' | transloco }}
-                </button>
-            </main>
-        }
-    }
-    <app-footer />
-</div>
+            @if (version(); as version) {
+                <footer class="gate__foot ll-tabular">Vitral {{ version }}</footer>
+            }
+        </div>
+    </div>
+}

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
-import { LcDialog } from '@xutyxd/lucernario/dialog';
+import { LlDialog } from '@litline/design/dialog';
 
 import { ADA_ME, getApi } from '@mocks/api.mock';
 import { provideAppTesting } from '@mocks/app-testing.mock';
@@ -35,12 +35,12 @@ describe('Tags', () => {
         api.folders.list.mockResolvedValue(getLibrary());
     });
     afterEach(() => {
-        TestBed.inject(LcDialog).closeAll();
+        TestBed.inject(LlDialog).closeAll();
         document.body.replaceChildren();
     });
 
     it('should show each one with its files and the folders that use it', async () => {
-        const rows = (await open()).all('tr[lc-row]').map(({ textContent }) => textContent);
+        const rows = (await open()).all('tr[ll-row]').map(({ textContent }) => textContent);
 
         expect(rows[0]).toMatch(/foto.*2.*Fotos/s);
         expect(rows[1]).not.toContain('Fotos');
@@ -48,7 +48,7 @@ describe('Tags', () => {
 
     it('should create one, and explain that the name is taken', async () => {
         api.tags.create.mockRejectedValueOnce({ status: 409, code: 'TAG_EXISTS' });
-        api.tags.create.mockResolvedValueOnce({ id: 9, name: 'playa', hue: 'rose', files: 0 });
+        api.tags.create.mockResolvedValueOnce({ id: 9, name: 'playa', hue: 'pink', files: 0 });
         const screen = await open();
         await screen.press('Nueva etiqueta');
         await screen.write('Nombre', 'playa');
@@ -57,8 +57,8 @@ describe('Tags', () => {
         expect(screen.text()).toContain('Ya hay una etiqueta con ese nombre');
 
         await screen.press('Guardar');
-        expect(api.tags.create).toHaveBeenLastCalledWith({ name: 'playa', hue: 'rose' });
-        expect(screen.all('tr[lc-row]')).toHaveLength(4);
+        expect(api.tags.create).toHaveBeenLastCalledWith({ name: 'playa', hue: 'pink' });
+        expect(screen.all('tr[ll-row]')).toHaveLength(4);
     });
 
     it('should change the name and keep the color', async () => {
@@ -68,14 +68,14 @@ describe('Tags', () => {
         await screen.write('Nombre', 'viajes');
         await screen.press('Guardar');
 
-        expect(api.tags.update).toHaveBeenCalledWith(2, { name: 'viajes', hue: 'coral' });
+        expect(api.tags.update).toHaveBeenCalledWith(2, { name: 'viajes', hue: 'red' });
         expect(screen.all('app-tag-dialog')).toHaveLength(0);
     });
 
     it('should delete only the ones that no folder uses', async () => {
         api.tags.delete.mockResolvedValue();
         const screen = await open();
-        const confirm = vi.spyOn(TestBed.inject(LcDialog), 'confirm').mockReturnValue(of(true));
+        const confirm = vi.spyOn(TestBed.inject(LlDialog), 'confirm').mockReturnValue(of(true));
         await screen.press('Borrar foto');
         expect(screen.text()).toContain('la usan las reglas de Fotos');
         expect(confirm).not.toHaveBeenCalled();

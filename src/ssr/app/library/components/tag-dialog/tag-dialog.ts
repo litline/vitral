@@ -4,13 +4,13 @@ import { FormsModule } from '@angular/forms';
 
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { LcAlert } from '@xutyxd/lucernario/alert';
-import { LcButton } from '@xutyxd/lucernario/button';
-import { LC_HUES, LcHue, lcHueOf } from '@xutyxd/lucernario/core';
-import { LC_DIALOG, LC_DIALOG_DATA } from '@xutyxd/lucernario/dialog';
-import { LC_FORM_FIELD_DIRECTIVES } from '@xutyxd/lucernario/form-field';
-import { LcInput } from '@xutyxd/lucernario/input';
-import { LcTag, LcTagSet } from '@xutyxd/lucernario/tag';
+import { LlAlert } from '@litline/design/alert';
+import { LlButton } from '@litline/design/button';
+import { LL_HUES, LlHue, llHueOf } from '@litline/design/core';
+import { LL_DIALOG, LL_DIALOG_DATA } from '@litline/design/dialog';
+import { LL_FORM_FIELD_DIRECTIVES } from '@litline/design/form-field';
+import { LlInput } from '@litline/design/input';
+import { LlTag, LlTagSet } from '@litline/design/tag';
 
 import { Tag } from '@package';
 
@@ -21,56 +21,56 @@ import { LibraryStore } from '../../library.store';
 @Component({
     selector: 'app-tag-dialog',
     imports: [
-        ...LC_DIALOG,
-        ...LC_FORM_FIELD_DIRECTIVES,
+        ...LL_DIALOG,
+        ...LL_FORM_FIELD_DIRECTIVES,
         FormsModule,
-        LcAlert,
-        LcButton,
-        LcInput,
-        LcTag,
-        LcTagSet,
+        LlAlert,
+        LlButton,
+        LlInput,
+        LlTag,
+        LlTagSet,
         TranslocoPipe,
     ],
     template: `
         <form #form="ngForm" (ngSubmit)="save()">
-            <lc-dialog-header>
-                <h2 lcDialogTitle>{{ (tag ? 'tags.edit' : 'tags.new') | transloco }}</h2>
-            </lc-dialog-header>
-            <lc-dialog-content>
+            <ll-dialog-header>
+                <h2 llDialogTitle>{{ (tag ? 'tags.edit' : 'tags.new') | transloco }}</h2>
+            </ll-dialog-header>
+            <ll-dialog-content>
                 @if (failure()) {
-                    <lc-alert color="error" icon="error">{{ failure() | transloco }}</lc-alert>
+                    <ll-alert color="error" icon="error">{{ failure() | transloco }}</ll-alert>
                 }
-                <lc-form-field>
-                    <lc-label>{{ 'files.name' | transloco }}</lc-label>
-                    <input lcInput name="name" required maxlength="100" pattern=".*\\S.*" [(ngModel)]="name" />
-                </lc-form-field>
-                <lc-tag-set role="group" [attr.aria-label]="'tags.color' | transloco">
+                <ll-form-field>
+                    <ll-label>{{ 'files.name' | transloco }}</ll-label>
+                    <input llInput name="name" required maxlength="100" pattern=".*\\S.*" [(ngModel)]="name" />
+                </ll-form-field>
+                <ll-tag-set role="group" [attr.aria-label]="'tags.color' | transloco">
                     @for (one of hues; track one) {
-                        <button lc-tag type="button" [hue]="one" [selected]="one === hue()" (click)="chosen.set(one)">
+                        <button ll-tag type="button" [hue]="one" [selected]="one === hue()" (click)="chosen.set(one)">
                             {{ 'tags.hues.' + one | transloco }}
                         </button>
                     }
-                </lc-tag-set>
-            </lc-dialog-content>
-            <lc-dialog-actions>
-                <button lc-button="text" type="button" (click)="ref.close()">{{ 'cancel' | transloco }}</button>
-                <button lc-button="filled" type="submit" [disabled]="form.invalid || saving()">
+                </ll-tag-set>
+            </ll-dialog-content>
+            <ll-dialog-actions>
+                <button ll-button="text" type="button" (click)="ref.close()">{{ 'cancel' | transloco }}</button>
+                <button ll-button="filled" type="submit" [disabled]="form.invalid || saving()">
                     {{ 'save' | transloco }}
                 </button>
-            </lc-dialog-actions>
+            </ll-dialog-actions>
         </form>
     `,
 })
 export class TagDialog {
     protected readonly ref = inject<DialogRef<void>>(DialogRef);
-    protected readonly tag = inject<{ tag?: Tag }>(LC_DIALOG_DATA).tag;
-    protected readonly hues = LC_HUES;
+    protected readonly tag = inject<{ tag?: Tag }>(LL_DIALOG_DATA).tag;
+    protected readonly hues = LL_HUES;
     protected readonly name = signal(this.tag?.name ?? '');
     protected readonly failure = signal('');
     protected readonly saving = signal(false);
 
-    protected readonly chosen = signal<LcHue | undefined>(this.tag?.hue);
-    protected readonly hue = computed(() => this.chosen() ?? lcHueOf(this.name()));
+    protected readonly chosen = signal<LlHue | undefined>(this.tag?.hue);
+    protected readonly hue = computed(() => this.chosen() ?? llHueOf(this.name()));
 
     private readonly library = inject(LibraryStore);
 

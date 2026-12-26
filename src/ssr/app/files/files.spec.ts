@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of } from 'rxjs';
 
-import { LcDialog } from '@xutyxd/lucernario/dialog';
+import { LlDialog } from '@litline/design/dialog';
 
 import { ADA_ME, getApi } from '@mocks/api.mock';
 import { provideAppTesting } from '@mocks/app-testing.mock';
@@ -13,8 +13,6 @@ import { Upload, UploadCreate } from '@package';
 import { SessionStore } from '@common/stores/session.store';
 
 import { NativeApp } from '../../../transfer/app/native-app.class';
-import { IUploadRecord } from '../../../transfer/browser/memory/memory-record.type';
-import { TransferMemory } from '../../../transfer/browser/memory/transfer-memory.class';
 import { Patch } from '../../../metadata/patch.type';
 import { UploadTransfer } from '../../../transfer/browser/upload-transfer.class';
 import { TransfersStore } from '../transfers/transfers.store';
@@ -22,9 +20,7 @@ import { TransfersStore } from '../transfers/transfers.store';
 import { Files } from './files';
 import { filesResolver } from './files.resolver';
 import { FilesStore, Place } from './files.store';
-
-const getUpload = (id: string, name: string, path = '') =>
-    ({ id, name, originalName: name, path, size: 1, modifiedAt: '2026-01-01T00:00:00.000Z' }) as Upload;
+import { UploadsService } from './uploads.service';
 
 /** Reads what it is told, and the API gives it an id when it starts */
 function getTransfer(name: string, { path = '', metadata = {}, location = [] as Patch[] } = {}) {
@@ -42,7 +38,12 @@ function getTransfer(name: string, { path = '', metadata = {}, location = [] as 
 describe('Files', () => {
     let api: ReturnType<typeof getApi>;
 
-    const open = async ({ id, place = 'unclassified', q }: { id?: string; place?: Place['in'] | 'search'; q?: string } = {}) => {
+    const open = async ({
+        id,
+        place = 'unclassified',
+        q,
+        file,
+    }: { id?: string; place?: Place['in'] | 'search'; q?: string; file?: string } = {}) => {
         TestBed.configureTestingModule({ providers: provideAppTesting(api) });
         await TestBed.inject(SessionStore).load();
         await TestBed.runInInjectionContext(() =>
@@ -52,10 +53,21 @@ describe('Files', () => {
         fixture.componentRef.setInput('id', id);
         fixture.componentRef.setInput('place', id ? undefined : place);
         fixture.componentRef.setInput('q', q);
+        fixture.componentRef.setInput('file', file);
         document.body.append(fixture.nativeElement);
         await fixture.whenStable();
 
         return getScreen(fixture);
+    };
+    /** What a person chooses in the window of the browser */
+    const give = async (screen: Awaited<ReturnType<typeof open>>, button: 'Subir' | 'Subir carpeta', files: File[]) => {
+        await screen.press(button);
+        const input = screen.all<HTMLInputElement>('input[type=file]')[0];
+        expect(input.webkitdirectory).toBe(button === 'Subir carpeta');
+        Object.defineProperty(input, 'files', { value: files });
+        input.dispatchEvent(new Event('change'));
+        await screen.settle();
+        expect(screen.all('input[type=file]')).toHaveLength(0);
     };
     /** As if they had just been chosen. The API gives the id later */
     const choose = async (screen: Awaited<ReturnType<typeof open>>, ...names: string[]) => {
@@ -63,11 +75,17 @@ describe('Files', () => {
         const upload = vi
             .spyOn(TestBed.inject(TransfersStore), 'upload')
             .mockReturnValue(transfers);
-        const input = screen.all<HTMLInputElement>('input[type=file]')[0];
-        Object.defineProperty(input, 'files', { value: names.map((name) => new File(['a'], name)) });
-        input.dispatchEvent(new Event('change'));
+        await give(
+            screen,
+            'Subir',
+            names.map((name) => new File(['a'], name)),
+        );
+        // Its dialog is loaded the first time
+        await vi.waitFor(
+            () => expect(upload.mock.lastCall?.[0].map(({ file }) => file.name)).toStrictEqual(names),
+            { timeout: 5000 },
+        );
         await screen.settle();
-        expect(upload.mock.lastCall![0].map(({ file }) => file.name)).toStrictEqual(names);
 
         return transfers;
     };
@@ -84,7 +102,7 @@ describe('Files', () => {
         );
     });
     afterEach(() => {
-        TestBed.inject(LcDialog).closeAll();
+        TestBed.inject(LlDialog).closeAll();
         document.body.replaceChildren();
     });
 
@@ -92,18 +110,15 @@ describe('Files', () => {
         it('should show the main folders and what is in none, and more files when asked', async () => {
             const screen = await open();
             expect(api.files.list).toHaveBeenCalledWith({ in: 'unclassified' });
-            expect(screen.all('a[lc-folder]').map(({ textContent }) => textContent)).toStrictEqual([
+            expect(screen.all('a[ll-folder]').map(({ textContent }) => textContent)).toStrictEqual([
                 expect.stringMatching(/Fotos.*1.*foto/),
             ]);
-            expect(screen.text()).toContain('Por preparar (3)');
-            expect(screen.text()).toContain('Papelera (4)');
-            expect(screen.all('tr[lc-row]')[0].textContent).toMatch(/a\.pdf.*viaje.*48,2 MB/s);
-            expect(screen.all('lc-meter')[0].textContent).toContain('5 GB de 20 GB');
+            expect(screen.all('tr[ll-row]')[0].textContent).toMatch(/a\.pdf.*viaje.*48,2 MB/s);
 
             api.files.list.mockResolvedValue({ data: [getFile('a'), getFile('b')] });
             await screen.press('Ver más');
             expect(api.files.list).toHaveBeenLastCalledWith({ in: 'unclassified', after: 'a' });
-            expect(screen.all('tr[lc-row]')).toHaveLength(2);
+            expect(screen.all('tr[ll-row]')).toHaveLength(2);
             expect(screen.text()).not.toContain('Ver más');
         });
 
@@ -113,7 +128,7 @@ describe('Files', () => {
             expect(screen.all('nav')[0].textContent).toMatch(/Ficheros.*Fotos/s);
             expect(screen.all('h1')[0].textContent).toContain('Viajes');
             expect(screen.all('header')[0].textContent).toContain('viaje');
-            expect(screen.all('a[lc-folder]')).toHaveLength(0);
+            expect(screen.all('a[ll-folder]')).toHaveLength(0);
         });
 
         it('should say when the folder no longer exists', async () => {
@@ -121,7 +136,7 @@ describe('Files', () => {
             const screen = await open({ id: 'gone' });
 
             expect(screen.text()).toContain('Esta carpeta ya no existe');
-            expect(screen.all('tr[lc-row]')).toHaveLength(0);
+            expect(screen.all('tr[ll-row]')).toHaveLength(0);
         });
 
         it.each([
@@ -167,13 +182,13 @@ describe('Files', () => {
             await screen.press('Mover a la papelera a.pdf');
 
             expect(api.trash.add).toHaveBeenCalledWith(['a']);
-            expect(screen.all('tr[lc-row]')).toHaveLength(0);
+            expect(screen.all('tr[ll-row]')).toHaveLength(0);
             expect(screen.text()).toContain('«a.pdf» está en la papelera');
 
             api.files.list.mockResolvedValue({ data: [getFile('a')] });
             await screen.press('Deshacer');
             expect(api.trash.restore).toHaveBeenCalledWith(['a']);
-            expect(screen.all('tr[lc-row]')).toHaveLength(1);
+            expect(screen.all('tr[ll-row]')).toHaveLength(1);
         });
 
         it('should keep the file when it can not be moved', async () => {
@@ -181,13 +196,13 @@ describe('Files', () => {
             const screen = await open();
             await screen.press('Mover a la papelera a.pdf');
 
-            expect(screen.all('tr[lc-row]')).toHaveLength(1);
+            expect(screen.all('tr[ll-row]')).toHaveLength(1);
             expect(screen.text()).toContain('No se ha podido hacer');
         });
 
         it('should delete for ever only after asking', async () => {
             const screen = await open({ place: 'trash' });
-            const confirm = vi.spyOn(TestBed.inject(LcDialog), 'confirm').mockReturnValue(of(false));
+            const confirm = vi.spyOn(TestBed.inject(LlDialog), 'confirm').mockReturnValue(of(false));
             await screen.press('Borrar para siempre a.pdf');
             await screen.press('Vaciar la papelera');
             expect(confirm.mock.calls[0][0].message).toContain('«a.pdf»');
@@ -264,7 +279,7 @@ describe('Files', () => {
             const screen = await open({ id: 'trips' });
             await choose(screen, 'a', 'b');
             expect(screen.text()).toContain('Preparar 2 ficheros');
-            expect(screen.all('app-item-picker lc-tag').map(({ textContent }) => textContent!.trim())).toStrictEqual([
+            expect(screen.all('app-item-picker ll-tag').map(({ textContent }) => textContent!.trim())).toStrictEqual([
                 expect.stringContaining('foto'),
                 expect.stringContaining('viaje'),
             ]);
@@ -306,24 +321,13 @@ describe('Files', () => {
             await vi.waitFor(() => expect(api.files.list).toHaveBeenCalledTimes(1));
             await screen.settle();
 
-            expect(screen.all('tr[lc-row]')).toHaveLength(2);
-        });
-
-        it('should offer to go on with what another visit left, or to forget it', async () => {
-            api.uploads.list.mockResolvedValue([getUpload('half', 'half.mkv')]);
-            api.uploads.cancel.mockResolvedValue();
-            const screen = await open();
-            expect(screen.text()).toContain('half.mkv');
-
-            await screen.press('Descartar');
-            expect(api.uploads.cancel).toHaveBeenCalledWith('half');
-            expect(screen.text()).not.toContain('half.mkv');
+            expect(screen.all('tr[ll-row]')).toHaveLength(2);
         });
 
         describe('suggestions', () => {
             const suggested = (screen: Awaited<ReturnType<typeof open>>) =>
                 screen
-                    .all('.file-dialog__some lc-tag')
+                    .all('.file-dialog__some ll-tag')
                     .map(({ firstElementChild }) => firstElementChild!.parentElement!.textContent!)
                     .map((text) => text.replace(/\s+/g, ' ').trim());
             /** A folder with photos, one of them with its place, and a song */
@@ -336,13 +340,11 @@ describe('Files', () => {
                     getTransfer('c.mp3', { path: 'Fotos/Roma' }),
                 ];
                 vi.spyOn(TestBed.inject(TransfersStore), 'upload').mockReturnValue(transfers);
-                const input = screen.all<HTMLInputElement>('input[type=file]')[1];
-                Object.defineProperty(input, 'files', {
-                    value: transfers.map(({ file }) => file),
-                    configurable: true,
-                });
-                input.dispatchEvent(new Event('change'));
-                await screen.settle();
+                await give(
+                    screen,
+                    'Subir carpeta',
+                    transfers.map(({ file }) => file as File),
+                );
 
                 return transfers;
             };
@@ -366,7 +368,7 @@ describe('Files', () => {
                 expect(screen.text()).toContain('Aparecerá en Fotos.');
                 expect(api.tags.create).not.toHaveBeenCalled();
 
-                screen.all('.file-dialog__some .lc-tag__remove')[1].click();
+                screen.all('.file-dialog__some .ll-tag__remove')[1].click();
                 await screen.settle();
                 await screen.press('Guardar');
 
@@ -396,7 +398,7 @@ describe('Files', () => {
                 const decide = vi.spyOn(TestBed.inject(TransfersStore), 'decide');
                 let transfers = await chooseFolder(screen);
                 expect(screen.text()).toContain('Dicen dónde se hicieron: 1 de 3.');
-                screen.all('.file-dialog__option lc-slide-toggle [role=switch]')[0].click();
+                screen.all('.file-dialog__option ll-slide-toggle [role=switch]')[0].click();
                 await screen.settle();
                 await screen.press('Guardar');
                 expect(transfers[0].removeLocation).toBe(false);
@@ -453,21 +455,19 @@ describe('Files', () => {
             await screen.press('Más tarde');
             const store = TestBed.inject(TransfersStore);
             const upload = vi.mocked(store.upload);
-            const input = screen.all<HTMLInputElement>('input[type=file]')[1];
             const names = ['new.jpg', 'old.jpg', 'Thumbs.db'];
             const files = names.map((name) =>
                 Object.defineProperty(new File(['a'], name), 'webkitRelativePath', { value: `Fotos/${name}` }),
             );
-            Object.defineProperty(input, 'files', { value: files });
-            input.dispatchEvent(new Event('change'));
-            await screen.settle();
+            await give(screen, 'Subir carpeta', files);
             expect(upload.mock.lastCall![0]).toStrictEqual([{ file: files[0], path: 'Fotos' }]);
             await screen.press('Más tarde');
-            expect(screen.text()).toContain('no se han subido otra vez: 1');
+            const uploads = TestBed.inject(UploadsService);
+            expect(uploads.repeated()!.files).toHaveLength(1);
 
-            await screen.press('Subir de nuevo');
+            uploads.again();
             expect(upload.mock.lastCall![0]).toStrictEqual([{ file: files[1], path: 'Fotos' }]);
-            expect(screen.text()).not.toContain('no se han subido otra vez');
+            expect(uploads.repeated()).toBeUndefined();
         });
 
         it('should take from the app what is chosen and what is dropped', async () => {
@@ -495,60 +495,6 @@ describe('Files', () => {
             vi.unstubAllGlobals();
         });
 
-        it.each([
-            // Chrome: without choosing anything
-            ['reading them again', [{} as FileSystemHandle]],
-            ['with the same folder', []],
-        ])('should go on with what this browser remembers, %s', async (_, handles) => {
-            const entry = { path: 'Fotos', name: 'a.jpg', size: 1, modifiedAt: 5 };
-            const record: IUploadRecord = { id: 'r', kind: 'upload', user: 'ada', at: 0, handles, entries: [entry, entry] };
-            vi.spyOn(TransferMemory.prototype, 'take').mockResolvedValue([record]);
-            const screen = await open();
-            const store = TestBed.inject(TransfersStore);
-            const goOn = vi.spyOn(store, 'goOn').mockResolvedValue(1);
-            const discard = vi.spyOn(store, 'discard').mockResolvedValue();
-
-            store.init();
-            await screen.settle();
-            expect(screen.text()).toMatch(/Subida a medias a\.jpg y 1 más/);
-
-            if (handles.length) {
-                await screen.press('Seguir');
-                expect(goOn).toHaveBeenLastCalledWith(record, undefined, new Set([1, 2, 3]));
-            } else {
-                const input = screen.all<HTMLInputElement>('input[type=file]')[1];
-                const click = vi.spyOn(input, 'click').mockReturnValue();
-                await screen.press('Elegir');
-                expect(click).toHaveBeenCalled();
-                const file = new File(['a'], 'a.jpg');
-                Object.defineProperty(file, 'webkitRelativePath', { value: 'Fotos/a.jpg' });
-                Object.defineProperty(input, 'files', { value: [file] });
-                input.dispatchEvent(new Event('change'));
-                await screen.settle();
-                // What is chosen is only for that
-                expect(goOn).toHaveBeenLastCalledWith(record, [{ file, path: 'Fotos' }], new Set([1, 2, 3]));
-                expect(api.uploads.known).not.toHaveBeenCalled();
-            }
-
-            expect(screen.text()).toContain('No se han encontrado, o han cambiado: 1');
-            await screen.press('Descartar');
-            expect(discard).toHaveBeenCalledWith(record, []);
-        });
-
-        it('should not ask for a file until it is known that it is not remembered', async () => {
-            api.uploads.list.mockResolvedValue([getUpload('half', 'half.mkv')]);
-            let remember: (records: IUploadRecord[]) => void = () => {};
-            vi.spyOn(TransferMemory.prototype, 'take').mockReturnValue(new Promise((resolve) => (remember = resolve)));
-            const screen = await open();
-            TestBed.inject(TransfersStore).init();
-            await screen.settle();
-            expect(screen.text()).not.toContain('Subida sin terminar');
-
-            remember([]);
-            await screen.settle();
-            expect(screen.text()).toContain('Subida sin terminar');
-        });
-
         it('should download', async () => {
             const screen = await open();
             const download = vi.spyOn(TestBed.inject(TransfersStore), 'download').mockReturnValue();
@@ -566,7 +512,7 @@ describe('Files', () => {
             await screen.press('Editar');
             expect(screen.field('Descripción').value).toBe('Una tarde');
 
-            screen.all('app-item-picker .lc-tag__remove')[1].click();
+            screen.all('app-item-picker .ll-tag__remove')[1].click();
             await screen.settle();
             expect(screen.text()).toContain('Dejará de estar en Viajes.');
             expect(screen.text()).not.toContain('No estará en ninguna');
@@ -592,9 +538,9 @@ describe('Files', () => {
             expect(screen.text()).toContain('Solo en algunos');
 
             // The common one, and the work of only one
-            screen.all('app-item-picker .lc-tag__remove')[0].click();
+            screen.all('app-item-picker .ll-tag__remove')[0].click();
             await screen.settle();
-            screen.all('.file-dialog__some .lc-tag__remove')[0].click();
+            screen.all('.file-dialog__some .ll-tag__remove')[0].click();
             await screen.settle();
             await screen.press('Guardar');
 
@@ -602,7 +548,7 @@ describe('Files', () => {
         });
 
         it('should create the tag that is not there, and keep what is written when it fails', async () => {
-            api.tags.create.mockResolvedValue({ id: 9, name: 'playa', hue: 'water', files: 0 });
+            api.tags.create.mockResolvedValue({ id: 9, name: 'playa', hue: 'blue', files: 0 });
             api.files.update.mockRejectedValue(new Error('down'));
             const screen = await open();
             await screen.press('a.pdf');
@@ -612,8 +558,8 @@ describe('Files', () => {
 
             await screen.press('Guardar');
             expect(api.files.update.mock.lastCall![0]).toMatchObject({ addTags: [9] });
-            expect(screen.all('app-file-dialog lc-alert')).toHaveLength(1);
-            expect(screen.all('app-item-picker lc-tag')).toHaveLength(2);
+            expect(screen.all('app-file-dialog ll-alert')).toHaveLength(1);
+            expect(screen.all('app-item-picker ll-tag')).toHaveLength(2);
         });
     });
 
@@ -648,7 +594,7 @@ describe('Files', () => {
             await screen.press('Editar la carpeta');
             await screen.write('No tiene ninguna', 'viajes');
             // Only to create a tag
-            expect(screen.all('lc-option').map(({ textContent }) => textContent!.trim())).toStrictEqual([
+            expect(screen.all('ll-option').map(({ textContent }) => textContent!.trim())).toStrictEqual([
                 'Crear «viajes»',
             ]);
             await screen.write('No tiene ninguna', '');
@@ -668,7 +614,7 @@ describe('Files', () => {
             api.folders.delete.mockResolvedValue();
             const screen = await open({ id: 'photos' });
             const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-            const confirm = vi.spyOn(TestBed.inject(LcDialog), 'confirm').mockReturnValue(of(true));
+            const confirm = vi.spyOn(TestBed.inject(LlDialog), 'confirm').mockReturnValue(of(true));
             await screen.press('Borrar la carpeta');
 
             expect(confirm.mock.calls[0][0].message).toContain('las que tiene dentro (1)');
@@ -693,9 +639,8 @@ describe('Files', () => {
             const screen = await open({ place: 'search', q: 'fótos' });
 
             expect(api.files.list).toHaveBeenCalledWith({ search: 'fótos' });
-            expect(screen.all('a[lc-folder]')).toHaveLength(1);
-            expect(screen.all('tr[lc-row]')).toHaveLength(1);
-            expect(screen.field('Buscar ficheros y carpetas')).toBe(document.activeElement);
+            expect(screen.all('a[ll-folder]')).toHaveLength(1);
+            expect(screen.all('tr[ll-row]')).toHaveLength(1);
         });
 
         it('should not ask when there is nothing written, and say when there is nothing', async () => {
@@ -707,28 +652,6 @@ describe('Files', () => {
             document.body.replaceChildren();
             TestBed.resetTestingModule();
             expect((await open({ place: 'search', q: 'nada' })).text()).toContain('No hay nada con eso');
-        });
-
-        it('should look for it while the user writes, only in its screen', async () => {
-            const screen = await open({ place: 'search', q: 'a' });
-            const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-            await screen.write('Buscar', 'playa ');
-            expect(navigate).not.toHaveBeenCalled();
-            await vi.waitFor(() =>
-                expect(navigate).toHaveBeenCalledWith(['/search'], { queryParams: { q: 'playa' }, replaceUrl: true }),
-            );
-        });
-
-        it('should go to its screen from another one', async () => {
-            const screen = await open();
-            const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-            await screen.write('Buscar', 'playa');
-            screen.all('form[role=search]')[0].dispatchEvent(new Event('submit', { cancelable: true }));
-
-            expect(navigate).toHaveBeenCalledExactlyOnceWith(['/search'], {
-                queryParams: { q: 'playa' },
-                replaceUrl: false,
-            });
         });
     });
 
@@ -750,15 +673,55 @@ describe('Files', () => {
             expect(screen.field('Nombre').value).toBe('a.pdf');
         });
 
+        it('should go through the list without closing, and give the focus back', async () => {
+            api.files.list.mockResolvedValue({ data: [file, getFile('b'), getFile('c', { ready: false })] });
+            const screen = await open();
+            const name = () => screen.all('app-file-details h2')[0]?.textContent;
+            const key = async (one: string) => {
+                document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: one, bubbles: true }));
+                await screen.settle();
+            };
+            HTMLElement.prototype.scrollIntoView = vi.fn();
+            await key('ArrowDown');
+            expect(name()).toBeUndefined();
+
+            await screen.press('a.pdf');
+            expect(document.activeElement).toBe(screen.all('app-file-details')[0]);
+            expect(screen.all('.ll-row--selected')).toHaveLength(1);
+            await key('ArrowDown');
+            expect(name()).toBe('b.pdf');
+            expect(TestBed.inject(Router).url).toBe('/?file=b');
+            // What is left to prepare has nothing to see
+            await key('ArrowDown');
+            expect(name()).toBe('b.pdf');
+            await screen.press('Fichero anterior');
+            expect(name()).toBe('a.pdf');
+
+            await key('Escape');
+            expect(name()).toBeUndefined();
+            expect(document.activeElement!.textContent).toContain('a.pdf');
+        });
+
+        it('should open the one of the address, and close it when it goes to the trash', async () => {
+            const screen = await open({ file: 'a' });
+            expect(screen.all('app-file-details')).toHaveLength(1);
+
+            api.files.list.mockResolvedValue({ data: [] });
+            await screen.press('A la papelera');
+            expect(api.trash.add).toHaveBeenCalledWith(['a']);
+            expect(screen.all('app-file-details')).toHaveLength(0);
+        });
+
         it('should take the location out only after asking', async () => {
             api.files.removeLocation.mockResolvedValue();
             const screen = await open();
-            const confirm = vi.spyOn(TestBed.inject(LcDialog), 'confirm').mockReturnValue(of(false));
+            const confirm = vi.spyOn(TestBed.inject(LlDialog), 'confirm').mockReturnValue(of(false));
             await screen.press('a.pdf');
             await screen.press('Quitar la ubicación');
             expect(api.files.removeLocation).not.toHaveBeenCalled();
 
             confirm.mockReturnValue(of(true));
+            api.files.list.mockResolvedValue({ data: [{ ...file, hasLocation: false }] });
             await screen.press('Quitar la ubicación');
             expect(api.files.removeLocation).toHaveBeenCalledWith('a');
             expect(screen.text()).not.toContain('Guarda la ubicación');

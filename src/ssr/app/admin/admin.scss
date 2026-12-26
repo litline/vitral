@@ -9,14 +9,14 @@
 }
 
 .admin__table {
-    margin: 12px -16px 0;
+    margin-top: 12px;
 }
 
 .admin__cards {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
     align-items: start;
-    gap: 20px;
+    gap: var(--ll-space-lg);
     margin-top: 22px;
 }
 

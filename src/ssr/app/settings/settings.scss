@@ -1,0 +1,33 @@
+.settings__section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 14px 48px;
+    max-width: 860px;
+    padding-block: 26px;
+    border-bottom: 1px solid var(--ll-seam);
+
+    > :first-child {
+        display: grid;
+        gap: 6px;
+    }
+
+    > a {
+        justify-self: start;
+    }
+
+    @media (max-width: 899px) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.settings__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+}
+
+.settings__version {
+    margin-top: 26px !important;
+}

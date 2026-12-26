@@ -1,70 +1,70 @@
 <form #form="ngForm" (ngSubmit)="save()">
-    <lc-dialog-header>
-        <h2 lcDialogTitle>
+    <ll-dialog-header>
+        <h2 llDialogTitle>
             {{ (single ? 'editor.one' : 'editor.many') | transloco: { count } }}
         </h2>
-    </lc-dialog-header>
-    <lc-dialog-content>
+    </ll-dialog-header>
+    <ll-dialog-content>
         @if (uploading) {
-            <p class="lc-body-sm vitral-muted">{{ 'editor.uploading' | transloco }}</p>
+            <p class="ll-body-sm vitral-muted">{{ 'editor.uploading' | transloco }}</p>
         }
         @if (failed()) {
-            <lc-alert color="error" icon="error">{{ 'error' | transloco }}</lc-alert>
+            <ll-alert color="error" icon="error">{{ 'error' | transloco }}</ll-alert>
         }
         @if (single) {
-            <lc-form-field>
-                <lc-label>{{ 'files.name' | transloco }}</lc-label>
-                <input lcInput name="name" required maxlength="1024" pattern=".*\S.*" [(ngModel)]="name" />
-            </lc-form-field>
-            <lc-form-field>
-                <lc-label>{{ 'editor.description' | transloco }}</lc-label>
-                <textarea lcInput name="description" rows="2" maxlength="4000" [(ngModel)]="description"></textarea>
-            </lc-form-field>
+            <ll-form-field>
+                <ll-label>{{ 'files.name' | transloco }}</ll-label>
+                <input llInput name="name" required maxlength="1024" pattern=".*\S.*" [(ngModel)]="name" />
+            </ll-form-field>
+            <ll-form-field>
+                <ll-label>{{ 'editor.description' | transloco }}</ll-label>
+                <textarea llInput name="description" rows="2" maxlength="4000" [(ngModel)]="description"></textarea>
+            </ll-form-field>
         }
         <app-item-picker [label]="'tags.title' | transloco" [(items)]="items" />
         @if (suggestions().length) {
             <div class="file-dialog__some">
-                <p class="lc-caption vitral-muted">{{ 'editor.suggested' | transloco }}</p>
-                <lc-tag-set>
+                <p class="ll-caption vitral-muted">{{ 'editor.suggested' | transloco }}</p>
+                <ll-tag-set>
                     @for (tag of suggestions(); track tag.key) {
-                        <lc-tag size="sm" removable [hue]="tag.hue" (removed)="dropSuggestion(tag.key)">
+                        <ll-tag size="sm" removable [hue]="tag.hue" (removed)="dropSuggestion(tag.key)">
                             {{ tag.name }}
                             @if (tag.count) {
                                 <span class="vitral-muted">({{ tag.count }})</span>
                             }
-                        </lc-tag>
+                        </ll-tag>
                     }
-                </lc-tag-set>
+                </ll-tag-set>
                 @if (ignored()) {
-                    <p class="lc-caption vitral-muted">{{ 'editor.ignored' | transloco: { count: ignored() } }}</p>
+                    <p class="ll-caption vitral-muted">{{ 'editor.ignored' | transloco: { count: ignored() } }}</p>
                 }
             </div>
         }
         @if (planned().length) {
             <div class="file-dialog__option">
-                <lc-checkbox [(checked)]="withFolders">{{ 'editor.folders' | transloco }}</lc-checkbox>
-                <p class="lc-caption vitral-muted">{{ plannedNames() }}</p>
+                <ll-checkbox [(checked)]="withFolders">{{ 'editor.folders' | transloco }}</ll-checkbox>
+                <p class="ll-caption vitral-muted">{{ plannedNames() }}</p>
             </div>
         }
         @if (located()) {
             <div class="file-dialog__option">
-                <lc-slide-toggle [(checked)]="removeLocation">{{ 'editor.location' | transloco }}</lc-slide-toggle>
-                <p class="lc-caption vitral-muted">
+                <ll-slide-toggle [(checked)]="removeLocation">{{ 'editor.location' | transloco }}</ll-slide-toggle>
+                <p class="ll-caption vitral-muted">
                     {{ (single ? 'editor.locatedOne' : 'editor.located') | transloco: { count: located(), total: count } }}
                 </p>
             </div>
         }
         @if (some().length) {
             <div class="file-dialog__some">
-                <p class="lc-caption vitral-muted">{{ 'editor.some' | transloco }}</p>
-                <lc-tag-set>
+                <p class="ll-caption vitral-muted">{{ 'editor.some' | transloco }}</p>
+                <ll-tag-set>
                     @for (tag of library.tagsOf(some()); track tag.id) {
-                        <lc-tag size="sm" removable [hue]="tag.hue" (removed)="dropSome(tag.id)">{{ tag.name }}</lc-tag>
+                        <ll-tag size="sm" removable [hue]="tag.hue" (removed)="dropSome(tag.id)">{{ tag.name }}</ll-tag>
                     }
-                </lc-tag-set>
+                </ll-tag-set>
             </div>
         }
-        <div class="lc-body-sm vitral-muted" aria-live="polite">
+        <div class="ll-body-sm vitral-muted" aria-live="polite">
             @if (result().enter; as names) {
                 <p>{{ 'editor.enter' | transloco: { names } }}</p>
             }
@@ -77,13 +77,13 @@
                 <p>{{ 'editor.unclassified' | transloco }}</p>
             }
         </div>
-    </lc-dialog-content>
-    <lc-dialog-actions>
-        <button lc-button="text" type="button" (click)="ref.close()">
+    </ll-dialog-content>
+    <ll-dialog-actions>
+        <button ll-button="text" type="button" (click)="ref.close()">
             {{ (uploading ? 'editor.later' : 'cancel') | transloco }}
         </button>
-        <button lc-button="filled" type="submit" [disabled]="form.invalid || saving() || !!unread()">
+        <button ll-button="filled" type="submit" [disabled]="form.invalid || saving() || !!unread()">
             {{ 'save' | transloco }}
         </button>
-    </lc-dialog-actions>
+    </ll-dialog-actions>
 </form>

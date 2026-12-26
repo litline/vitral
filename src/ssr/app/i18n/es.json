@@ -20,10 +20,11 @@
         "logout": "Cerrar sesión"
     },
     "welcome": {
-        "text": "Tus ficheros, con etiquetas. Las carpetas son reglas que los eligen.",
+        "text": "Con etiquetas. Las carpetas son reglas que los eligen, y se llenan solas.",
         "enter": "Entrar",
         "failed": "No se ha podido entrar. Vuelve a intentarlo.",
-        "browser": "Sigue en tu navegador: esta ventana entrará sola."
+        "browser": "Sigue en tu navegador: esta ventana entrará sola.",
+        "title": "Tus ficheros, en su sitio"
     },
     "forbidden": {
         "title": "Todavía no puedes entrar",
@@ -76,14 +77,13 @@
             }
         },
         "unfinished": {
-            "title": "Subida sin terminar",
             "text": "Elige otra vez el mismo fichero y seguirá donde se quedó.",
             "cancel": "Descartar",
             "choose": "Elegir"
         },
         "unreadable": "No hay nada que se pueda leer.",
         "halfway": {
-            "title": "Subida a medias",
+            "title": "A medias",
             "more": "y {{count}} más",
             "text": "Se cerró la página antes de terminar. El navegador te pedirá permiso para volver a leerlos.",
             "app": "Se cerró la aplicación antes de terminar. Seguirá donde se quedó.",
@@ -97,7 +97,6 @@
             "force": "Subir de nuevo"
         },
         "path": "Dónde estás",
-        "places": "Otros sitios",
         "unclassified": "Sin clasificar",
         "inside": "Ficheros",
         "selection": "Con los seleccionados",
@@ -161,8 +160,6 @@
         "edit": "Editar",
         "close": "Cerrar",
         "download": "Descargar",
-        "description": "Descripción",
-        "tags": "Etiquetas",
         "folders": "Carpetas",
         "noFolders": "En ninguna: está en «Sin clasificar».",
         "size": "Tamaño",
@@ -184,13 +181,28 @@
             "title": "Quitar la ubicación",
             "text": "«{{name}}» dejará de decir dónde se hizo, y no se puede deshacer.",
             "confirm": "Quitar"
-        }
+        },
+        "previous": "Fichero anterior",
+        "next": "Fichero siguiente"
     },
     "settings": {
         "title": "Ajustes",
-        "close": "Cerrar",
+        "spaceText": "Lo que hay en la papelera también cuenta.",
+        "used": "Usado",
+        "uploads": "Al subir",
         "location": "Quitar la ubicación al subir",
-        "locationText": "Las fotos y los vídeos suelen decir dónde se hicieron. Se quita en este dispositivo, antes de subirlos, y puedes cambiarlo en cada subida."
+        "locationText": "Las fotos y los vídeos suelen decir dónde se hicieron. Se quita en este dispositivo, antes de subirlos, y puedes cambiarlo en cada subida.",
+        "look": "Aspecto",
+        "lookText": "El tema es de este dispositivo.",
+        "themes": {
+            "system": "Automático",
+            "light": "Claro",
+            "dark": "Oscuro"
+        },
+        "app": "Aplicación",
+        "appText": "Conecta en más redes, va más rápido y sigue con lo que quedó a medias.",
+        "inApp": "Ya la estás usando.",
+        "getApp": "Descargar"
     },
     "folders": {
         "new": "Nueva carpeta",
@@ -241,16 +253,13 @@
             "confirm": "Borrar"
         },
         "hues": {
-            "sky": "Cielo",
-            "water": "Agua",
-            "sage": "Salvia",
-            "lime": "Lima",
-            "honey": "Miel",
-            "peach": "Melocotón",
-            "coral": "Coral",
-            "rose": "Rosa",
-            "mauve": "Malva",
-            "mist": "Niebla"
+            "green": "Verde",
+            "blue": "Azul",
+            "orange": "Naranja",
+            "pink": "Rosa",
+            "yellow": "Amarillo",
+            "red": "Rojo",
+            "gray": "Gris"
         }
     },
     "trash": {
@@ -345,6 +354,22 @@
             "UNREADABLE": "No se puede leer el fichero. Puede que se haya movido o cambiado.",
             "NOT_SAVED": "No se ha podido guardar en este dispositivo.",
             "UNKNOWN": "Ha fallado algo. Vuelve a intentarlo."
+        },
+        "title": "Transferencias",
+        "text": "Lo que sube y lo que baja. Sigue mientras usas otras pantallas.",
+        "count": "{{count}} sin terminar",
+        "left": "quedan {{time}}",
+        "pauseAll": "Pausar todo",
+        "resumeAll": "Continuar todo",
+        "needed": "Hay una transferencia que te espera.",
+        "see": "Ver",
+        "ended": {
+            "title": "Terminadas",
+            "clear": "Limpiar"
+        },
+        "empty": {
+            "title": "Nada en marcha",
+            "text": "Lo que subas o descargues aparecerá aquí."
         }
     },
     "admin": {
@@ -400,7 +425,7 @@
             }
         }
     },
-    "lc": {
+    "ll": {
         "close": "Cerrar",
         "dismiss": "Descartar",
         "copy": "Copiar",
@@ -436,5 +461,15 @@
         "stepError": "Error",
         "removeTag": "Quitar etiqueta",
         "partsLabel": "{{done}} de {{total}} partes"
+    },
+    "nav": {
+        "title": "Vitral",
+        "waiting": "te esperan"
+    },
+    "window": {
+        "minimize": "Minimizar",
+        "maximize": "Maximizar",
+        "restore": "Restaurar el tamaño",
+        "close": "Cerrar la ventana"
     }
 }

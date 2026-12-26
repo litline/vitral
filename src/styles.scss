@@ -1,26 +1,89 @@
-/* Tokens, fonts and base styles come from @xutyxd/lucernario (angular.json > styles) */
+/* Tokens, fonts and base styles come from @litline/design (angular.json > styles) */
+@use '@litline/design' as ll;
+
+:root {
+    /* The bar at the top: its controls, its air and its seam */
+    --vitral-header: calc(var(--ll-control-height) + 25px);
+    /* The menu, when it is at the bottom of a phone */
+    --vitral-bottom: 0px;
+}
+
+@media (max-width: 767px) {
+    :root {
+        --vitral-bottom: calc(58px + env(safe-area-inset-bottom));
+    }
+}
+
+/* The page moves from one state to the next: only what changes fades, and the lit line slides to where you are */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+    animation-duration: 220ms;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+::view-transition-group(app-here) {
+    animation-duration: 320ms;
+}
+
+/* A line has nothing to fade: it only travels */
+::view-transition-old(app-here) {
+    display: none;
+}
+
+::view-transition-new(app-here) {
+    height: 100%;
+    animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none;
+    }
+}
+
+/* Without the frame of the system, a fine line says where the window ends */
+.vitral-window:not(.vitral-window--full)::after {
+    content: '';
+    position: fixed;
+    z-index: 2000;
+    inset: 0;
+    border: 1px solid var(--ll-rule);
+    pointer-events: none;
+}
 
 a:not([class]) {
-    color: var(--lc-primary);
+    color: var(--ll-ink);
+    text-decoration-thickness: 1px;
+    text-decoration-color: var(--ll-rule);
+    text-underline-offset: 4px;
+
+    &:hover {
+        text-decoration-color: currentColor;
+    }
+
+    &:focus-visible {
+        @include ll.focused;
+    }
 }
 
-/* Every screen: top bar, content, footer */
-.vitral-page {
-    display: flex;
-    flex-direction: column;
-    min-height: 100dvh;
-}
-
+/* What goes inside of the layout */
 .vitral-main {
-    flex: 1;
+    display: block;
     box-sizing: border-box;
     width: 100%;
-    max-width: 1440px;
+    max-width: 1320px;
     margin-inline: auto;
-    padding: 28px var(--lc-space-xl) 72px;
+    padding: 32px var(--ll-space-xl) 72px;
 
-    @media (max-width: 699px) {
-        padding-inline: 16px;
+    @media (max-width: 1023px) {
+        padding-inline: var(--ll-space-lg);
+    }
+
+    @media (max-width: 767px) {
+        padding: var(--ll-space-lg) var(--ll-space-md) var(--ll-space-xl);
     }
 }
 
@@ -28,8 +91,71 @@ a:not([class]) {
     margin: 0;
 }
 
+/* Title of a screen, and what can be done in it */
+.vitral-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--ll-space-md) var(--ll-space-lg);
+
+    > :first-child {
+        display: grid;
+        gap: 6px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    &__buttons {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+
+        /* In a phone the main one goes first, in its own line */
+        @media (max-width: 767px) {
+            > [ll-button] {
+                flex: 1 1 auto;
+            }
+
+            > .ll-button--filled:not(:only-child) {
+                order: -1;
+                flex-basis: 100%;
+            }
+        }
+    }
+}
+
+.vitral-subtitle {
+    margin-top: 44px !important;
+}
+
 .vitral-muted {
-    color: var(--lc-on-surface-variant);
+    color: var(--ll-ink-soft);
+}
+
+.vitral-break {
+    overflow-wrap: anywhere;
+}
+
+/* A place with nothing in it */
+.vitral-empty {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    margin-top: var(--ll-space-xl);
+    padding: 64px var(--ll-space-lg);
+    border: 1px dashed var(--ll-seam);
+    text-align: center;
+
+    ll-icon {
+        margin-bottom: 6px;
+        color: var(--ll-ink-soft);
+    }
+
+    p {
+        max-width: 52ch;
+    }
 }
 
 /* Only for screen readers */
@@ -43,9 +169,16 @@ a:not([class]) {
 }
 
 /* A form between a dialog and its parts: with a lot in it, only the content scrolls */
-.lc-dialog-panel form {
+.ll-dialog-panel form {
     display: flex;
     flex: 1;
     flex-direction: column;
     min-height: 0;
+}
+
+/* A message does not cover the menu of a phone */
+@media (max-width: 767px) {
+    .ll-snack-bar {
+        translate: 0 calc(-1 * var(--vitral-bottom));
+    }
 }

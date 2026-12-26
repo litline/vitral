@@ -1,14 +1,14 @@
 import { ApplicationConfig, inject, isDevMode, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { ActivatedRouteSnapshot, provideRouter, withComponentInputBinding, withViewTransitions } from '@angular/router';
 
 import { provideTransloco } from '@jsverse/transloco';
 
-import { provideLcTheme } from '@xutyxd/lucernario/core';
+import { provideLlTheme } from '@litline/design/core';
 
 import { DEFAULT_LANGUAGE, LANGUAGES } from '@common/i18n/language.const';
 import { provideLanguage } from '@common/i18n/language.provider';
-import { provideLcIntlTranslations } from '@common/i18n/lc-intl.provider';
+import { provideLlIntlTranslations } from '@common/i18n/ll-intl.provider';
 import { LEAVING } from '@common/leaving.token';
 import { provideApi } from '@common/providers/api.provider';
 
@@ -16,14 +16,29 @@ import { routes } from './app.routes';
 import { TransfersStore } from './transfers/transfers.store';
 import { AppTranslocoLoader } from './transloco-loader';
 
+const pathOf = (route: ActivatedRouteSnapshot): string =>
+    [...route.url.map(String), ...route.children.map(pathOf)].join('/');
+
 export const appConfig: ApplicationConfig = {
     providers: [
         provideBrowserGlobalErrorListeners(),
-        provideRouter(routes, withComponentInputBinding()),
+        provideRouter(
+            routes,
+            withComponentInputBinding(),
+            withViewTransitions({
+                skipInitialTransition: true,
+                // Opening a file, or looking for something, does not change the screen
+                onViewTransitionCreated: ({ transition, from, to }) => {
+                    if (pathOf(from) === pathOf(to)) {
+                        transition.skipTransition();
+                    }
+                },
+            }),
+        ),
         provideApi(),
         provideClientHydration(withEventReplay()),
         // Follows the operating system until the user picks a scheme in the toolbar
-        provideLcTheme({ defaultMode: 'system', storageKey: 'vitral-theme' }),
+        provideLlTheme({ app: 'vitral', defaultMode: 'system', storageKey: 'vitral-theme' }),
         provideTransloco({
             config: {
                 availableLangs: [...LANGUAGES],
@@ -33,7 +48,7 @@ export const appConfig: ApplicationConfig = {
             loader: AppTranslocoLoader,
         }),
         provideLanguage(),
-        provideLcIntlTranslations(),
+        provideLlIntlTranslations(),
         { provide: LEAVING, useFactory: (transfers = inject(TransfersStore)) => () => transfers.leave() },
     ],
 };

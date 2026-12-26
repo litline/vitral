@@ -4,15 +4,15 @@ import { FormsModule } from '@angular/forms';
 
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { LcAlert } from '@xutyxd/lucernario/alert';
-import { LcButton } from '@xutyxd/lucernario/button';
-import { LcOption } from '@xutyxd/lucernario/core';
-import { LC_DIALOG, LC_DIALOG_DATA } from '@xutyxd/lucernario/dialog';
-import { LcSheets } from '@xutyxd/lucernario/folder';
-import { LC_FORM_FIELD_DIRECTIVES } from '@xutyxd/lucernario/form-field';
-import { LcIcon } from '@xutyxd/lucernario/icon';
-import { LcInput } from '@xutyxd/lucernario/input';
-import { LcSelect } from '@xutyxd/lucernario/select';
+import { LlAlert } from '@litline/design/alert';
+import { LlButton } from '@litline/design/button';
+import { LlOption } from '@litline/design/core';
+import { LL_DIALOG, LL_DIALOG_DATA } from '@litline/design/dialog';
+import { LlRule } from '@litline/design/folder';
+import { LL_FORM_FIELD_DIRECTIVES } from '@litline/design/form-field';
+import { LlIcon } from '@litline/design/icon';
+import { LlInput } from '@litline/design/input';
+import { LlSelect } from '@litline/design/select';
 
 import { Folder, FolderRule, RuleItem } from '@package';
 
@@ -34,17 +34,17 @@ const ROOT = '';
 @Component({
     selector: 'app-folder-dialog',
     imports: [
-        ...LC_DIALOG,
-        ...LC_FORM_FIELD_DIRECTIVES,
+        ...LL_DIALOG,
+        ...LL_FORM_FIELD_DIRECTIVES,
         FormsModule,
         ItemPicker,
-        LcAlert,
-        LcButton,
-        LcIcon,
-        LcInput,
-        LcOption,
-        LcSelect,
-        LcSheets,
+        LlAlert,
+        LlButton,
+        LlIcon,
+        LlInput,
+        LlOption,
+        LlRule,
+        LlSelect,
         TranslocoPipe,
     ],
     templateUrl: './folder-dialog.html',
@@ -53,7 +53,7 @@ const ROOT = '';
 export class FolderDialog {
     protected readonly ref = inject<DialogRef<string>>(DialogRef);
     protected readonly library = inject(LibraryStore);
-    protected readonly data = inject<IFolderDialogData>(LC_DIALOG_DATA);
+    protected readonly data = inject<IFolderDialogData>(LL_DIALOG_DATA);
 
     protected readonly name = signal(this.data.folder?.name ?? '');
     protected readonly parentId = signal<string>(this.data.folder?.parentId ?? this.data.parentId ?? ROOT);

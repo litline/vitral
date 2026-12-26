@@ -26,7 +26,7 @@ import { PART_SIZE, partCount } from '../../../transfer/protocol/parts.function'
 
 import { TranslocoService } from '@jsverse/transloco';
 
-import { LcTheme } from '@xutyxd/lucernario/core';
+import { LlTheme } from '@litline/design/core';
 
 import { CommonTokens } from '@common/common.tokens';
 import { SessionStore } from '@common/stores/session.store';
@@ -37,6 +37,13 @@ import { createPrivateWorker } from './create-private-worker.function';
 export interface ITransferItem extends ITransferView {
     /** Bytes per second */
     speed: number;
+}
+
+/** What has already ended in this visit */
+export interface IFinished extends Pick<ITransferView, 'id' | 'kind' | 'name' | 'size'> {
+    at: number;
+    /** Only in the app: which one it is there, to open it */
+    target?: string;
 }
 
 /** Up to here a download fits in the memory of any phone */
@@ -52,6 +59,9 @@ const READERS = 4;
 const REMEMBER = 1500;
 /** The API takes a hundred */
 const ASK = 100;
+
+/** Of what has ended */
+const HISTORY = 200;
 
 const RUNNING: ITransferView['status'][] = ['waiting', 'working', 'finishing'];
 
@@ -75,7 +85,7 @@ export class TransfersStore {
     private readonly session = inject(SessionStore);
     private readonly injector = inject(Injector);
     private readonly transloco = inject(TranslocoService);
-    private readonly theme = inject(LcTheme);
+    private readonly theme = inject(LlTheme);
     private readonly memory = new TransferMemory();
     private readonly batches: IBatch[] = [];
     private readonly left = signal<IUploadRecord[]>([]);
@@ -90,6 +100,9 @@ export class TransfersStore {
     private readonly queueState = signal<QueueState>('idle');
 
     private readonly relay = signal(false);
+    private readonly ended = signal<IFinished[]>([]);
+    /** Bytes of what has ended since there was nothing to do: without them the total would go backwards */
+    private readonly behind = signal(0);
 
     /** Only in the app */
     private native?: Promise<NativeApp>;
@@ -106,6 +119,35 @@ export class TransfersStore {
     public readonly items = this.views.asReadonly();
     public readonly state = this.queueState.asReadonly();
     public readonly running = computed(() => this.items().some(({ status }) => RUNNING.includes(status)));
+    /** All of them together. Nothing when none is left */
+    public readonly summary = computed(() => {
+        const items = this.items().filter(({ status }) => status !== 'done');
+
+        if (!items.length) {
+            return undefined;
+        }
+
+        const sum = (value: (item: ITransferItem) => number) => items.reduce((total, item) => total + value(item), 0);
+        const total = sum(({ size }) => size) + this.behind();
+        const bytes = sum((item) => item.bytes) + this.behind();
+        const speed = sum((item) => item.speed);
+
+        return {
+            count: items.length,
+            total,
+            bytes,
+            speed,
+            percent: total ? Math.min(99, Math.floor((bytes / total) * 100)) : 0,
+            /** Seconds */
+            left: speed ? (total - bytes) / speed : undefined,
+        };
+    });
+    /** They do not go on until the user does something */
+    public readonly needed = computed(
+        () => this.items().filter(({ status }) => ['choosing', 'done', 'failed'].includes(status)).length,
+    );
+    /** The last ones first */
+    public readonly history = this.ended.asReadonly();
     public readonly uploaded = new Subject<VitralFile>();
     /** Uploads that another visit left halfway, and this browser remembers */
     public readonly unfinished = this.left.asReadonly();
@@ -113,7 +155,7 @@ export class TransfersStore {
     public readonly recalling = signal(false);
     /** A download of the app is in its folder */
     public readonly saved = new Subject<{ id: string; name: string }>();
-    /** Dropped in the window of the app, or shared by another application. The screen of the files takes it */
+    /** Dropped in the window of the app, or shared by another application */
     public readonly given = signal<IPicked | undefined>(undefined);
     /** There is no direct way, and it goes slowly through someone else */
     public readonly relayed = this.relay.asReadonly();
@@ -354,8 +396,33 @@ export class TransfersStore {
     }
 
     public resume(id: string) {
-        this.fresh.push(this.find(id));
-        this.next();
+        this.goOnWith([this.find(id)]);
+    }
+
+    public pauseAll() {
+        this.entries
+            .filter(({ transfer }) => transfer.current === 'waiting' || transfer.current === 'working')
+            .forEach(({ transfer }) => {
+                this.unqueue(transfer);
+                transfer.pause();
+            });
+    }
+
+    public resumeAll() {
+        this.goOnWith(
+            this.entries
+                .map(({ transfer }) => transfer)
+                .filter(({ current }) => current === 'paused' || current === 'failed'),
+        );
+    }
+
+    public clearHistory() {
+        this.ended.set([]);
+    }
+
+    /** Finds out where the app is, without waiting for the first transfer */
+    public async askSettings() {
+        await this.settings().catch(() => {});
     }
 
     /** Also what had already arrived */
@@ -383,6 +450,7 @@ export class TransfersStore {
         this.gone(transfer);
 
         if (transfer instanceof DownloadTransfer && transfer.copy && transfer.view.status === 'done') {
+            this.end(transfer);
             void transfer.release();
         }
 
@@ -453,6 +521,20 @@ export class TransfersStore {
         } else {
             tell();
         }
+    }
+
+    private goOnWith(transfers: Transfer[]) {
+        transfers.forEach((transfer) => transfer.wait());
+        this.fresh.push(...transfers);
+        this.next();
+    }
+
+    private end(transfer: Transfer) {
+        const { id, kind, name, size } = transfer;
+        const target = isApp() && transfer instanceof DownloadTransfer ? transfer.target : undefined;
+
+        this.behind.update((bytes) => bytes + size);
+        this.ended.update((ended) => [{ id, kind, name, size, at: Date.now(), target }, ...ended].slice(0, HISTORY));
     }
 
     private touch(transfers: UploadTransfer[]) {
@@ -612,6 +694,7 @@ export class TransfersStore {
                 .filter(({ transfer: { current, copy } }) => current === 'done' && !copy)
                 .forEach((entry) => {
                     this.phone?.arrived(entry.transfer.view);
+                    this.end(entry.transfer);
                     this.entries.splice(this.entries.indexOf(entry), 1);
                     this.gone(entry.transfer);
                 });
@@ -654,6 +737,10 @@ export class TransfersStore {
                 return { ...view, speed: entry.speed };
             }),
         );
+
+        if (!this.items().length) {
+            this.behind.set(0);
+        }
 
         this.phone?.follow(this.items());
 
@@ -704,21 +791,29 @@ export class TransfersStore {
             return app.open();
         }
 
-        this.stunUrls ??= this.api.connections.settings().then(({ stunUrls, appUrl }) => {
-            this.appUrl.set(appUrl);
-
-            return stunUrls;
-        });
-
         try {
             return await RtcConnection.open(
-                await this.stunUrls,
+                await this.settings(),
                 async (sdp) => (await this.api.connections.connect(sdp)).sdp,
             );
         } catch (error) {
             this.stunUrls = undefined;
             throw error;
         }
+    }
+
+    private settings() {
+        return (this.stunUrls ??= this.api.connections
+            .settings()
+            .then(({ stunUrls, appUrl }) => {
+                this.appUrl.set(appUrl);
+
+                return stunUrls;
+            })
+            .catch((error) => {
+                this.stunUrls = undefined;
+                throw error;
+            }));
     }
 
     private async openStore({ name, size, type }: VitralFile): Promise<IDownloadStore | undefined> {

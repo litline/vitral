@@ -1,26 +1,35 @@
+@use '@litline/design' as ll;
+
 .language-switch {
     display: flex;
-    gap: var(--lc-space-xs);
+    gap: 2px;
 
     a {
-        padding: 4px 10px;
-        border-radius: var(--lc-radius-full);
-        color: var(--lc-on-surface-variant);
-        font-size: 13px;
+        @include ll.focus-ring(0);
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        min-height: 30px;
+        padding-inline: 7px;
+        color: var(--ll-ink-soft);
+        @include ll.type(label-sm);
         text-decoration: none;
         text-transform: uppercase;
+        transition: color var(--ll-motion-fast);
 
-        &:hover {
-            color: var(--lc-on-surface);
+        &::after {
+            @include ll.line(var(--ll-app));
+            inset-inline: 7px;
+            bottom: 2px;
         }
 
-        &:focus-visible {
-            outline: 2px solid var(--lc-focus);
+        &:hover {
+            color: var(--ll-ink);
         }
 
         &[aria-current] {
-            background: var(--lc-soft);
-            color: var(--lc-on-surface);
+            --ll-line: 1;
+            color: var(--ll-ink);
         }
     }
 }

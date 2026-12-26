@@ -5,18 +5,18 @@ import { firstValueFrom } from 'rxjs';
 
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
-import { LcAlert } from '@xutyxd/lucernario/alert';
-import { LcButton, LcIconButton } from '@xutyxd/lucernario/button';
-import { LC_CARD } from '@xutyxd/lucernario/card';
-import { LcDialog } from '@xutyxd/lucernario/dialog';
-import { LC_FORM_FIELD_DIRECTIVES } from '@xutyxd/lucernario/form-field';
-import { LcIcon } from '@xutyxd/lucernario/icon';
-import { LcInput } from '@xutyxd/lucernario/input';
-import { LcMeter } from '@xutyxd/lucernario/meter';
-import { LcProgressBar } from '@xutyxd/lucernario/progress-bar';
-import { LcSnackBar } from '@xutyxd/lucernario/snackbar';
-import { LC_TABLE } from '@xutyxd/lucernario/table';
-import { LC_TABS } from '@xutyxd/lucernario/tabs';
+import { LlAlert } from '@litline/design/alert';
+import { LlButton, LlIconButton } from '@litline/design/button';
+import { LL_CARD } from '@litline/design/card';
+import { LlDialog } from '@litline/design/dialog';
+import { LL_FORM_FIELD_DIRECTIVES } from '@litline/design/form-field';
+import { LlIcon } from '@litline/design/icon';
+import { LlInput } from '@litline/design/input';
+import { LlMeter } from '@litline/design/meter';
+import { LlProgressBar } from '@litline/design/progress-bar';
+import { LlSnackBar } from '@litline/design/snackbar';
+import { LL_TABLE } from '@litline/design/table';
+import { LL_TABS } from '@litline/design/tabs';
 
 import { Access, AccessMember, AccessRole, Person } from '@package';
 
@@ -32,20 +32,20 @@ const GB = 1e9;
 @Component({
     selector: 'app-admin',
     imports: [
-        ...LC_CARD,
-        ...LC_FORM_FIELD_DIRECTIVES,
-        ...LC_TABLE,
-        ...LC_TABS,
+        ...LL_CARD,
+        ...LL_FORM_FIELD_DIRECTIVES,
+        ...LL_TABLE,
+        ...LL_TABS,
         BytesPipe,
         DatePipe,
         FormsModule,
-        LcAlert,
-        LcButton,
-        LcIcon,
-        LcIconButton,
-        LcInput,
-        LcMeter,
-        LcProgressBar,
+        LlAlert,
+        LlButton,
+        LlIcon,
+        LlIconButton,
+        LlInput,
+        LlMeter,
+        LlProgressBar,
         PersonPicker,
         TranslocoPipe,
     ],
@@ -54,8 +54,8 @@ const GB = 1e9;
     styleUrl: './admin.scss',
 })
 export class Admin {
-    private readonly dialog = inject(LcDialog);
-    private readonly snackBar = inject(LcSnackBar);
+    private readonly dialog = inject(LlDialog);
+    private readonly snackBar = inject(LlSnackBar);
     private readonly transloco = inject(TranslocoService);
 
     protected readonly store = inject(AdminStore);

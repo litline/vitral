@@ -1,12 +1,15 @@
-import { TransferState } from '@angular/core';
+import { Component, inject, TransferState } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-
-import { AppFooter } from '@common/components/app-footer/app-footer';
 
 import { provideAppTesting } from '@mocks/app-testing.mock';
 import { getApi } from '@mocks/api.mock';
 
 import { APP_VERSION, VERSION_STATE } from './app-version.provider';
+
+@Component({ template: 'Vitral {{ version() }}' })
+class Screen {
+    protected readonly version = inject(APP_VERSION);
+}
 
 describe('APP_VERSION', () => {
     let api: ReturnType<typeof getApi>;
@@ -26,7 +29,7 @@ describe('APP_VERSION', () => {
     it('should ask the API when the screen is only rendered in the browser', async () => {
         api.healthCheck.mockResolvedValue({ code: 200, timestamp: '', uptime: 1, version: '1.2.0' });
 
-        const fixture = TestBed.createComponent(AppFooter);
+        const fixture = TestBed.createComponent(Screen);
 
         await vi.waitFor(async () => {
             await fixture.whenStable();
@@ -37,9 +40,9 @@ describe('APP_VERSION', () => {
     it('should show nothing when the API fails', async () => {
         api.healthCheck.mockRejectedValue(new Error('Any'));
 
-        const fixture = TestBed.createComponent(AppFooter);
+        const fixture = TestBed.createComponent(Screen);
         await fixture.whenStable();
 
-        expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('VITRAL v');
+        expect((fixture.nativeElement as HTMLElement).textContent!.trim()).toBe('Vitral');
     });
 });

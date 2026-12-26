@@ -1,28 +1,146 @@
+/* The colors and the font of @litline/design, which is not here yet */
+@font-face {
+    font-family: Saira;
+    font-weight: 300 600;
+    font-stretch: 100% 125%;
+    src: url('saira.woff2') format('woff2');
+}
+
 :root {
+    --ink: light-dark(#191a19, #e8e6df);
+    --soft: light-dark(#5c5e58, #9c9e97);
+    --rule: light-dark(#85847c, #6a6e6c);
+    --light: light-dark(#1787c4, #46bdf5);
+
     color-scheme: light dark;
-    background: light-dark(#e9f1f4, #1d2630);
-    color: light-dark(#1d2630, #e6eef2);
-    font: 1.125rem/1.5 system-ui, sans-serif;
+    background: light-dark(#eceae5, #161717);
+    color: var(--ink);
+    font: 400 15px/23px Saira, system-ui, sans-serif;
+}
+
+[hidden] {
+    display: none !important;
 }
 
 body {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     min-height: 100vh;
     margin: 0;
-    place-items: center;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+header {
+    position: fixed;
+    inset: 0 0 auto;
+    display: flex;
+    justify-content: flex-end;
+    padding: 12px 6px;
+}
+
+/* Without the frame of the system, a fine line says where the window ends */
+header::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    border: 1px solid var(--rule);
+    pointer-events: none;
 }
 
 main {
-    padding: 2rem;
+    display: grid;
+    flex: 1;
+    align-content: center;
+    justify-items: center;
+    gap: 20px;
+    padding: 32px;
     text-align: center;
 }
 
+p {
+    margin: 0;
+    color: var(--soft);
+}
+
+svg {
+    fill: none;
+    stroke: currentColor;
+}
+
+.logo {
+    width: 96px;
+    stroke-linecap: round;
+    stroke-width: 3.4;
+}
+
+.light {
+    stroke: var(--light);
+    stroke-dasharray: 1;
+    stroke-width: 5.1;
+}
+
+.opening .light {
+    animation: draw 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes draw {
+    0% {
+        stroke-dashoffset: 1;
+        opacity: 0;
+    }
+
+    15% {
+        opacity: 1;
+    }
+
+    60% {
+        stroke-dashoffset: 0;
+    }
+
+    100% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .opening .light {
+        animation: none;
+    }
+}
+
 button {
-    padding: 0.75rem 1.5rem;
-    border: 0;
-    border-radius: 2rem;
-    background: light-dark(#23566b, #cfe8f3);
-    color: light-dark(#fff, #12303c);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    background: none;
+    color: inherit;
     font: inherit;
     cursor: pointer;
+}
+
+button:hover {
+    background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+button:focus-visible {
+    outline: 1.5px solid var(--ink);
+    outline-offset: 3px;
+}
+
+#again {
+    padding: 7px 16px;
+    font-weight: 500;
+}
+
+header button {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    place-items: center;
+}
+
+header svg {
+    width: 18px;
 }

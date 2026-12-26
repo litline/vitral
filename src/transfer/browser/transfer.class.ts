@@ -128,6 +128,13 @@ export abstract class Transfer implements IPartJob {
         }
     }
 
+    /** It will go on when its turn arrives */
+    public wait() {
+        if (this.status === 'paused' || this.status === 'failed') {
+            this.show('waiting');
+        }
+    }
+
     /** Forgets it: what had arrived is deleted */
     public async cancel() {
         this.stop();

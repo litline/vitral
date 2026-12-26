@@ -3,11 +3,11 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { LcButton, LcIconButton } from '@xutyxd/lucernario/button';
-import { LcCheckbox } from '@xutyxd/lucernario/checkbox';
-import { LcIcon } from '@xutyxd/lucernario/icon';
-import { LC_TABLE } from '@xutyxd/lucernario/table';
-import { LcTag, LcTagSet } from '@xutyxd/lucernario/tag';
+import { LlButton, LlIconButton } from '@litline/design/button';
+import { LlCheckbox } from '@litline/design/checkbox';
+import { LlIcon } from '@litline/design/icon';
+import { LL_TABLE } from '@litline/design/table';
+import { LlTag, LlTagSet } from '@litline/design/tag';
 
 import { VitralFile } from '@package';
 
@@ -20,15 +20,15 @@ import { LibraryStore } from '../../../library/library.store';
 @Component({
     selector: 'app-file-table',
     imports: [
-        ...LC_TABLE,
+        ...LL_TABLE,
         BytesPipe,
         DatePipe,
-        LcButton,
-        LcCheckbox,
-        LcIcon,
-        LcIconButton,
-        LcTag,
-        LcTagSet,
+        LlButton,
+        LlCheckbox,
+        LlIcon,
+        LlIconButton,
+        LlTag,
+        LlTagSet,
         TranslocoPipe,
     ],
     templateUrl: './file-table.html',
@@ -38,6 +38,8 @@ export class FileTable {
     public readonly files = input.required<VitralFile[]>();
     /** There they can only go back, or be deleted for ever */
     public readonly trash = input(false);
+    /** The one that is open */
+    public readonly current = input<string>();
 
     /** Only one, to see what it is */
     public readonly opened = output<VitralFile>();

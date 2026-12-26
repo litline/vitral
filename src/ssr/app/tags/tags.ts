@@ -3,11 +3,11 @@ import { RouterLink } from '@angular/router';
 
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { LcButton, LcIconButton } from '@xutyxd/lucernario/button';
-import { LcDialog } from '@xutyxd/lucernario/dialog';
-import { LcIcon } from '@xutyxd/lucernario/icon';
-import { LC_TABLE } from '@xutyxd/lucernario/table';
-import { LcTag } from '@xutyxd/lucernario/tag';
+import { LlButton, LlIconButton } from '@litline/design/button';
+import { LlDialog } from '@litline/design/dialog';
+import { LlIcon } from '@litline/design/icon';
+import { LL_TABLE } from '@litline/design/table';
+import { LlTag } from '@litline/design/tag';
 
 import { Tag } from '@package';
 
@@ -19,12 +19,12 @@ import { LibraryStore } from '../library/library.store';
 
 @Component({
     selector: 'app-tags',
-    imports: [...LC_TABLE, LcButton, LcIcon, LcIconButton, LcTag, RouterLink, TranslocoPipe],
+    imports: [...LL_TABLE, LlButton, LlIcon, LlIconButton, LlTag, RouterLink, TranslocoPipe],
     templateUrl: './tags.html',
     styleUrl: './tags.scss',
 })
 export class Tags {
-    private readonly dialog = inject(LcDialog);
+    private readonly dialog = inject(LlDialog);
     private readonly feedback = inject(FeedbackService);
 
     protected readonly library = inject(LibraryStore);

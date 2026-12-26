@@ -1,9 +1,11 @@
 //! What is done in one way in computers, and in another one in phones (`system_android.rs`)
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use tauri::webview::WebviewWindowBuilder;
-use tauri::{AppHandle, Builder, DragDropEvent, Manager, WindowEvent, Wry};
+use tauri::{AppHandle, Builder, DragDropEvent, Manager, WebviewWindow, WindowEvent, Wry};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::oneshot;
@@ -12,6 +14,13 @@ use vitral_client::Disk;
 
 use crate::WINDOW;
 use crate::commands::{Answer, Failure, Notice, give};
+
+/// What a page has to say that it draws the bar of the window
+const PATIENCE: Duration = Duration::from_secs(5);
+
+/// The pages that have been in the window, and the last one that draws its bar
+static PAGES: AtomicU64 = AtomicU64::new(0);
+static DRAWN: AtomicU64 = AtomicU64::new(0);
 
 pub fn plugins(builder: Builder<Wry>) -> Builder<Wry> {
     builder
@@ -39,6 +48,7 @@ pub fn open(window: WebviewWindowBuilder<'_, Wry, tauri::App>) -> tauri::Result<
         .title("Vitral")
         .inner_size(1200.0, 800.0)
         .min_inner_size(360.0, 480.0)
+        .decorations(false)
         .build()?;
     let handle = window.app_handle().clone();
 
@@ -49,6 +59,26 @@ pub fn open(window: WebviewWindowBuilder<'_, Wry, tauri::App>) -> tauri::Result<
     });
 
     Ok(())
+}
+
+/// A page that does not load, or one of before, has no buttons: the ones of the system come back, or the window could
+/// not be closed
+pub fn loading(window: &WebviewWindow) {
+    let page = PAGES.fetch_add(1, Ordering::SeqCst) + 1;
+    let window = window.clone();
+
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(PATIENCE).await;
+
+        if PAGES.load(Ordering::SeqCst) == page && DRAWN.load(Ordering::SeqCst) != page {
+            let _ = window.set_decorations(true);
+        }
+    });
+}
+
+pub fn frame(window: &WebviewWindow) {
+    DRAWN.store(PAGES.load(Ordering::SeqCst), Ordering::SeqCst);
+    let _ = window.set_decorations(false);
 }
 
 /// Nothing when the user changes its mind

@@ -1,0 +1,154 @@
+@use '@litline/design' as ll;
+
+:host {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--ll-space-lg);
+    box-sizing: border-box;
+    width: 236px;
+    padding-block: var(--ll-space-lg);
+    border-inline-end: 1px solid var(--ll-seam);
+    overflow-y: auto;
+}
+
+.app-nav {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+.app-nav__item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 40px;
+    padding-inline: 24px 18px;
+    color: var(--ll-ink);
+    text-decoration: none;
+    transition: background-color var(--ll-motion-fast);
+    @include ll.type(body-md);
+
+    > ll-icon {
+        color: var(--ll-ink-soft);
+    }
+
+    &:hover {
+        background: var(--ll-hover);
+    }
+
+    &:focus-visible {
+        @include ll.focused(-1.5px);
+    }
+}
+
+.app-nav__item--here {
+    font-weight: 500;
+
+    > ll-icon {
+        color: inherit;
+    }
+
+    /* The line of where you are goes to the next screen instead of jumping */
+    &::before {
+        content: '';
+        position: absolute;
+        inset-block: 9px;
+        inset-inline-start: 0;
+        width: 2px;
+        background: var(--ll-app);
+        view-transition-name: app-here;
+    }
+}
+
+/* What moves: its line grows with it */
+.app-nav__item--apart {
+    margin-top: var(--ll-space-md);
+
+    &::after {
+        @include ll.line(var(--ll-app));
+        inset-inline: 24px 18px;
+    }
+}
+
+.app-nav__meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-inline-start: auto;
+    font-weight: 400;
+    @include ll.caption;
+    @include ll.tabular;
+}
+
+.app-nav__meta--warning {
+    color: var(--ll-ink);
+}
+
+.app-nav__space {
+    padding-inline: 24px 18px;
+}
+
+/* In a phone it is where the thumb is */
+@media (max-width: 767px) {
+    :host {
+        position: fixed;
+        z-index: 4;
+        inset: auto 0 0;
+        width: auto;
+        height: var(--vitral-bottom);
+        padding: 0 0 env(safe-area-inset-bottom);
+        border-inline-end: 0;
+        border-top: 1px solid var(--ll-seam);
+        background: var(--ll-body);
+        overflow: visible;
+        view-transition-name: app-nav;
+    }
+
+    .app-nav {
+        flex-direction: row;
+    }
+
+    .app-nav__item {
+        flex: 1 1 auto;
+        min-width: 0;
+        flex-direction: column;
+        justify-content: center;
+        gap: 3px;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        font: 400 11px/14px var(--ll-font-sans);
+    }
+
+    .app-nav__item--here::before {
+        inset: -1px 25% auto;
+        width: auto;
+        height: 2px;
+    }
+
+    .app-nav__item--apart::after {
+        inset-inline: 12px;
+        bottom: 2px;
+    }
+
+    .app-nav__label {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .app-nav__meta {
+        position: absolute;
+        top: 5px;
+        inset-inline-start: calc(50% + 14px);
+        gap: 5px;
+        font: 400 11px/14px var(--ll-font-sans);
+    }
+
+    .app-nav__space {
+        display: none;
+    }
+}

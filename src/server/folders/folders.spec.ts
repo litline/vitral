@@ -15,7 +15,7 @@ describe('Tags and folders', () => {
     let database: Awaited<ReturnType<typeof getDatabase>>;
     let call: Awaited<ReturnType<typeof serve>>['call'];
 
-    const newTag = async (name: string) => (await call('POST', '/tags', { name, hue: 'sky' })).body as Tag;
+    const newTag = async (name: string) => (await call('POST', '/tags', { name, hue: 'blue' })).body as Tag;
     const newFolder = async (name: string, rule: FolderRule, parentId: string | null = null) =>
         (await call('POST', '/folders', { name, parentId, rule })).body as Folder;
     const library = async () => (await call('GET', '/folders')).body as Library;
@@ -48,11 +48,11 @@ describe('Tags and folders', () => {
             await addFile([travel.id], 'true, now()');
 
             await expect(
-                call('PATCH', `/tags/${travel.id}`, { name: 'viaje', hue: 'coral' }),
+                call('PATCH', `/tags/${travel.id}`, { name: 'viaje', hue: 'red' }),
             ).resolves.toMatchObject({ status: 204 });
             expect((await call('GET', '/tags')).body).toStrictEqual([
-                { id: photo.id, name: 'Foto', hue: 'sky', files: 0 },
-                { id: travel.id, name: 'viaje', hue: 'coral', files: 1 },
+                { id: photo.id, name: 'Foto', hue: 'blue', files: 0 },
+                { id: travel.id, name: 'viaje', hue: 'red', files: 1 },
             ]);
         });
 
@@ -60,7 +60,7 @@ describe('Tags and folders', () => {
             const photo = await newTag('Foto');
             const other = await newTag('otra');
 
-            await expect(call('POST', '/tags', { name: 'FOTO ', hue: 'sky' })).resolves.toMatchObject({
+            await expect(call('POST', '/tags', { name: 'FOTO ', hue: 'blue' })).resolves.toMatchObject({
                 status: 409,
                 body: { code: 'TAG_EXISTS' },
             });
@@ -101,8 +101,8 @@ describe('Tags and folders', () => {
             ['DELETE', '/tags/0', undefined, 400],
             ['DELETE', '/tags/9999999999', undefined, 400],
             ['PATCH', '/tags/1', {}, 400],
-            ['POST', '/tags', { name: '   ', hue: 'sky' }, 400],
-            ['POST', '/tags', { name: 'x', hue: 'red' }, 400],
+            ['POST', '/tags', { name: '   ', hue: 'blue' }, 400],
+            ['POST', '/tags', { name: 'x', hue: 'sky' }, 400],
         ])('should refuse %s %s %j', async (method, path, body, status) => {
             await expect(call(method, path, body)).resolves.toMatchObject({ status });
         });
@@ -212,7 +212,7 @@ describe('Tags and folders', () => {
         it('should know nothing of someone else', async () => {
             const service = new FolderService(database);
             const [theirs] = await database.query<{ id: number }>(
-                `insert into tags (owner_id, name, hue) values ($1, 'foto', 'sky') returning id`,
+                `insert into tags (owner_id, name, hue) values ($1, 'foto', 'blue') returning id`,
                 [BOB],
             );
             const folder = await service.create(BOB, { name: 'De Bob', parentId: null, rule: ruleOf(theirs.id) });

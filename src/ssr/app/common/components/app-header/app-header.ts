@@ -1,28 +1,40 @@
-import { Component } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { LcSheets } from '@xutyxd/lucernario/folder';
-import { LC_TOOLBAR } from '@xutyxd/lucernario/toolbar';
+import { LL_TOOLBAR } from '@litline/design/toolbar';
 
-/** Top bar of every screen: brand, and on the right whatever the screen puts in it */
+import { AppWindow } from '../../services/app-window.service';
+import { LivingLogo } from '../living-logo/living-logo';
+import { WindowControls } from '../window-controls/window-controls';
+
+/**
+ * Top bar of every screen: brand, and on the right whatever the screen puts in it. In the app it is also the bar of the
+ * window: it moves from any place of it that is not something to press
+ */
 @Component({
     selector: 'app-header',
-    imports: [...LC_TOOLBAR, LcSheets, RouterLink],
+    imports: [...LL_TOOLBAR, LivingLogo, RouterLink, WindowControls],
     template: `
-        <lc-toolbar maxWidth="1440px">
-            <a lcToolbarBrand class="app-header__brand" routerLink="/"
-                ><lc-sheets size="sm" [all]="[['water'], ['honey']]" /> Vitral</a
+        <ll-toolbar maxWidth="none">
+            <a llToolbarBrand class="app-header__brand" routerLink="/"
+                ><app-living-logo [size]="30" /> <span class="app-header__name">Vitral</span></a
             >
-            <span lcToolbarSpacer></span>
             <ng-content />
-        </lc-toolbar>
+            @if (frame.ours()) {
+                <app-window-controls />
+            }
+        </ll-toolbar>
     `,
-    styles: `
-        .app-header__brand {
-            color: inherit;
-            text-decoration: none;
-            white-space: nowrap;
-        }
-    `,
+    styleUrl: './app-header.scss',
+    host: {
+        '[attr.data-tauri-drag-region]': 'frame.ours() ? "deep" : null',
+        '[class.app-header--window]': 'frame.ours()',
+        '[class.app-header--wide]': 'wide()',
+    },
 })
-export class AppHeader {}
+export class AppHeader {
+    /** What is inside takes a second line in phones */
+    public readonly wide = input(false);
+
+    protected readonly frame = inject(AppWindow);
+}

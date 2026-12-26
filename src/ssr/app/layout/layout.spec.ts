@@ -1,11 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+
+import { LlDialog } from '@litline/design/dialog';
 
 import { ADA_ME, getApi } from '@mocks/api.mock';
 import { provideAppTesting } from '@mocks/app-testing.mock';
+import { getLibrary } from '@mocks/library.mock';
 
 import { SessionStore } from '@common/stores/session.store';
 
+import { LibraryStore } from '../library/library.store';
 import { TransfersStore } from '../transfers/transfers.store';
 
 import { Layout } from './layout';
@@ -44,19 +47,39 @@ describe('Layout', () => {
         vi.unstubAllGlobals();
     });
 
-    it.each([
-        ['/tags', true],
-        ['/folders/a', false],
-    ])('should take what is shared from %s to the files: %s', async (url, moves) => {
+    it('should take what arrives in any screen, and offer again what was already there', async () => {
         api.me.mockResolvedValue(ADA_ME);
-        await render();
-        const router = TestBed.inject(Router);
-        const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-        vi.spyOn(router, 'url', 'get').mockReturnValue(url);
-        TestBed.inject(TransfersStore).given.set({ files: [], handles: [] });
-        TestBed.tick();
+        const element = await render();
+        const transfers = TestBed.inject(TransfersStore);
+        const upload = vi.spyOn(transfers, 'upload').mockReturnValue([]);
+        api.uploads.known.mockResolvedValueOnce([0]);
+        transfers.given.set({ files: [{ file: new File(['a'], 'a.jpg'), path: '' }], handles: [] });
+        await vi.waitFor(() => expect(element.textContent).toContain('no se han subido otra vez: 1'));
+        expect(upload).not.toHaveBeenCalled();
 
-        expect(navigate.mock.calls).toStrictEqual(moves ? [[['/']]] : []);
+        [...element.querySelectorAll('button')].find(({ textContent }) => textContent!.includes('Subir de nuevo'))!.click();
+        await vi.waitFor(() => expect(upload).toHaveBeenCalled(), { timeout: 5000 });
+        TestBed.inject(LlDialog).closeAll();
+    });
+
+    it('should show how much there is in each screen, and what moves', async () => {
+        api.me.mockResolvedValue(ADA_ME);
+        api.tags.list.mockResolvedValue([]);
+        api.folders.list.mockResolvedValue(getLibrary());
+        const element = await render();
+        await TestBed.inject(LibraryStore).load();
+        const transfers = TestBed.inject(TransfersStore);
+        const summary = vi.spyOn(transfers, 'summary').mockReturnValue({ percent: 42 } as never);
+        TestBed.tick();
+        const menu = element.querySelector('app-nav')!;
+        const link = (path: string) => menu.querySelector<HTMLElement>(`a[href="${path}"]`)!;
+
+        expect(link('/').getAttribute('aria-current')).toBe('page');
+        expect(link('/drafts').textContent).toContain('3');
+        expect(link('/trash').textContent).toContain('4');
+        expect(link('/transfers').textContent).toContain('42 %');
+        expect(menu.querySelector('ll-meter')!.textContent).toContain('5 GB de 20 GB');
+        summary.mockRestore();
     });
 
     it('should explain that it has no permission, and let it log out', async () => {

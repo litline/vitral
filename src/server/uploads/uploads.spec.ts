@@ -160,7 +160,7 @@ describe('Uploads', () => {
 
     it('should save what the file says and what the user has decided before starting', async () => {
         const [{ id: tag }] = await database.query<{ id: number }>(
-            `insert into tags (owner_id, name, hue) values ($1, 'foto', 'sky') returning id`,
+            `insert into tags (owner_id, name, hue) values ($1, 'foto', 'blue') returning id`,
             [ADA],
         );
         const metadata = { camera: 'Canon', takenAt: '2026-08-03T18:20:01' };

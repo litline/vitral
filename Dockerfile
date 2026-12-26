@@ -42,7 +42,7 @@ ARG VERSION=0.0.0
 ARG REVISION=
 LABEL org.opencontainers.image.title="vitral" \
       org.opencontainers.image.description="Files with tags, and folders that are rules over them" \
-      org.opencontainers.image.source="https://github.com/xutyxd/vitral" \
+      org.opencontainers.image.source="https://github.com/litline/vitral" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
 

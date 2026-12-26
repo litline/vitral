@@ -1,57 +1,71 @@
-import { afterNextRender, Component, DestroyRef, ElementRef, inject, input, viewChild } from '@angular/core';
+import { afterRenderEffect, Component, computed, DestroyRef, ElementRef, inject, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { LC_FORM_FIELD_DIRECTIVES } from '@xutyxd/lucernario/form-field';
-import { LcIcon } from '@xutyxd/lucernario/icon';
-import { LcInput } from '@xutyxd/lucernario/input';
+import { LL_FORM_FIELD_DIRECTIVES } from '@litline/design/form-field';
+import { LlIcon } from '@litline/design/icon';
+import { LlInput } from '@litline/design/input';
+
+import { currentUrl } from '@common/functions/current-url.function';
 
 /** Milliseconds without writing */
 const PAUSE = 300;
 
-/** Looks for files and folders. In its own screen it does it while the user writes */
+/** Looks for files and folders from any screen. In its own one it does it while the user writes */
 @Component({
     selector: 'app-search-box',
-    imports: [...LC_FORM_FIELD_DIRECTIVES, LcIcon, LcInput, TranslocoPipe],
+    imports: [...LL_FORM_FIELD_DIRECTIVES, LlIcon, LlInput, TranslocoPipe],
     template: `
         <form role="search" (submit)="$event.preventDefault(); search()">
-            <lc-form-field>
-                <lc-label>{{ 'search.label' | transloco }}</lc-label>
-                <lc-icon lcPrefix>search</lc-icon>
+            <ll-form-field>
+                <ll-icon llPrefix>search</ll-icon>
                 <input
                     #box
-                    lcInput
+                    llInput
                     type="search"
                     name="q"
                     maxlength="200"
                     autocomplete="off"
                     enterkeyhint="search"
-                    [value]="text()"
+                    [attr.aria-label]="'search.label' | transloco"
+                    [placeholder]="'search.label' | transloco"
+                    [attr.value]="text()"
                     (input)="write()"
                 />
-            </lc-form-field>
+            </ll-form-field>
         </form>
     `,
     styles: `
         :host {
             display: block;
-            max-width: 560px;
         }
     `,
 })
 export class SearchBox {
-    public readonly text = input('');
-    public readonly live = input(false);
-
     private readonly router = inject(Router);
+    private readonly url = currentUrl();
     private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
+    /** Its screen is the one that is seen */
+    protected readonly live = computed(() => /^\/search(\?|$)/.test(this.url()));
+    protected readonly text = computed(() => String(this.router.parseUrl(this.url()).queryParams['q'] ?? ''));
+
+    private asked?: string;
     private waiting?: ReturnType<typeof setTimeout>;
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.stop());
-        afterNextRender(() => {
+        afterRenderEffect(() => {
+            const text = this.text();
+
+            // The answer to what it asked for: meanwhile the user may have written more
+            if (text !== this.asked) {
+                this.asked = undefined;
+                this.box().nativeElement.value = text;
+            }
+        });
+        afterRenderEffect(() => {
             // Whoever has just started to look for something goes on writing
             if (this.live()) {
                 const { nativeElement } = this.box();
@@ -74,6 +88,7 @@ export class SearchBox {
         const q = this.box().nativeElement.value.trim();
 
         this.stop();
+        this.asked = q;
         void this.router.navigate(['/search'], {
             queryParams: q ? { q } : {},
             // Going back does not go letter by letter

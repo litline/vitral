@@ -8,7 +8,22 @@
         <script src="open.js" defer></script>
     </head>
     <body>
+        <header id="bar" data-tauri-drag-region="deep" hidden>
+            <button type="button" data-does="minimize">
+                <svg viewBox="0 0 18 18"><path d="M4 13h10" /></svg>
+            </button>
+            <button type="button" data-does="toggle_maximize">
+                <svg viewBox="0 0 18 18"><path d="M4.5 4.5h9v9h-9z" /></svg>
+            </button>
+            <button type="button" data-does="close">
+                <svg viewBox="0 0 18 18"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9" /></svg>
+            </button>
+        </header>
         <main>
+            <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M6.97 19.23L25.13 8.75M41.03 28.77L22.87 39.25" />
+                <path class="light" d="M6.81 33.93L41.19 14.07" pathLength="1" />
+            </svg>
             <p id="text" role="status">Vitral</p>
             <button id="again" type="button" hidden></button>
         </main>

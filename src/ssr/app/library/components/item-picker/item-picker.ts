@@ -2,13 +2,13 @@ import { Component, computed, inject, input, model, signal } from '@angular/core
 
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
-import { LC_AUTOCOMPLETE } from '@xutyxd/lucernario/autocomplete';
-import { LcOption } from '@xutyxd/lucernario/core';
-import { LC_FORM_FIELD_DIRECTIVES } from '@xutyxd/lucernario/form-field';
-import { LcIcon } from '@xutyxd/lucernario/icon';
-import { LcInput } from '@xutyxd/lucernario/input';
-import { LcSnackBar } from '@xutyxd/lucernario/snackbar';
-import { LcTag, LcTagSet } from '@xutyxd/lucernario/tag';
+import { LL_AUTOCOMPLETE } from '@litline/design/autocomplete';
+import { LlOption } from '@litline/design/core';
+import { LL_FORM_FIELD_DIRECTIVES } from '@litline/design/form-field';
+import { LlIcon } from '@litline/design/icon';
+import { LlInput } from '@litline/design/input';
+import { LlSnackBar } from '@litline/design/snackbar';
+import { LlTag, LlTagSet } from '@litline/design/tag';
 
 import { Folder, RuleItem } from '@package';
 
@@ -22,13 +22,13 @@ const MOST = 50;
 @Component({
     selector: 'app-item-picker',
     imports: [
-        ...LC_AUTOCOMPLETE,
-        ...LC_FORM_FIELD_DIRECTIVES,
-        LcIcon,
-        LcInput,
-        LcOption,
-        LcTag,
-        LcTagSet,
+        ...LL_AUTOCOMPLETE,
+        ...LL_FORM_FIELD_DIRECTIVES,
+        LlIcon,
+        LlInput,
+        LlOption,
+        LlTag,
+        LlTagSet,
         TranslocoPipe,
     ],
     templateUrl: './item-picker.html',
@@ -73,7 +73,7 @@ export class ItemPicker {
         return known ? '' : name;
     });
 
-    private readonly snackBar = inject(LcSnackBar);
+    private readonly snackBar = inject(LlSnackBar);
     private readonly transloco = inject(TranslocoService);
 
     protected async pick(option: RuleItem | string) {

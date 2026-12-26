@@ -24,6 +24,16 @@ const URL: &str = match option_env!("VITRAL_URL") {
     None => "https://vitral.xuty.dev",
 };
 
+/// What the bar of the window does, when the page draws it
+const BAR: [&str; 6] = [
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-minimize",
+    "core:window:allow-close",
+];
+
 fn url() -> Url {
     let chosen = if cfg!(debug_assertions) {
         std::env::var("VITRAL_URL").ok()
@@ -110,6 +120,7 @@ pub fn run() {
             commands::reveal,
             commands::background,
             commands::theme,
+            commands::frame,
         ])
         .setup(|app| {
             let url = url();
@@ -130,13 +141,25 @@ pub fn run() {
                 capability = capability.permission(format!("allow-{}", command.replace('_', "-")));
             }
 
+            // The first screen also has the bar of the window, and nothing else
+            let mut opening = CapabilityBuilder::new("opening")
+                .window(WINDOW)
+                .permission("allow-frame");
+
+            for permission in BAR {
+                capability = capability.permission(permission);
+                opening = opening.permission(permission);
+            }
+
             app.add_capability(capability)?;
+            app.add_capability(opening)?;
 
             let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App(format!("index.html?to={url}").into()))
                 .on_navigation(move |to| stays(&handle, &url, to))
                 .on_page_load(|window, page| {
                     if page.event() == PageLoadEvent::Started {
                         window.state::<App>().forget_page();
+                        system::loading(&window);
                     }
                 });
 

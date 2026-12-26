@@ -1,0 +1,71 @@
+:host {
+    display: block;
+}
+
+.transfers__total {
+    margin-top: var(--ll-space-lg);
+}
+
+.transfers__problem {
+    display: flex;
+    margin-top: var(--ll-space-lg);
+
+    a {
+        color: inherit;
+    }
+}
+
+.transfers__cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+    gap: var(--ll-space-lg);
+    margin-top: var(--ll-space-lg);
+}
+
+.transfers__list {
+    margin: var(--ll-space-md) 0 0;
+    padding: 0;
+    border-top: 1px solid var(--ll-seam);
+    list-style: none;
+
+    > li {
+        border-bottom: 1px solid var(--ll-seam);
+    }
+}
+
+.transfers__more {
+    margin-top: var(--ll-space-md) !important;
+}
+
+.transfers__halfway {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px var(--ll-space-lg);
+    padding-block: 14px;
+
+    > :first-child {
+        flex: 1 1 280px;
+        display: grid;
+        gap: 4px;
+    }
+}
+
+.transfers__ended {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 44px;
+    padding-block: 4px;
+    box-sizing: border-box;
+
+    > ll-icon {
+        color: var(--ll-ink-soft);
+    }
+
+    > :nth-child(2) {
+        flex: 1;
+        min-width: 0;
+    }
+}

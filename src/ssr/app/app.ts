@@ -1,8 +1,9 @@
-import { afterNextRender, Component, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { afterNextRender, Component, effect, inject } from '@angular/core';
+import { Router, RouterOutlet } from '@angular/router';
 
 import { isPhoneApp } from '../../transfer/app/is-app.function';
 
+import { AppWindow } from '@common/services/app-window.service';
 import { FeedbackService } from '@common/services/feedback.service';
 
 import { TransfersStore } from './transfers/transfers.store';
@@ -13,8 +14,13 @@ import { TransfersStore } from './transfers/transfers.store';
     templateUrl: './app.html',
 })
 export class App {
+    /** Transfers that were waiting for the user */
+    private needed = 0;
+
     constructor() {
         const feedback = inject(FeedbackService);
+        const frame = inject(AppWindow);
+        const router = inject(Router);
         const transfers = inject(TransfersStore);
 
         // A browser says it itself
@@ -26,6 +32,19 @@ export class App {
                 isPhoneApp() ? 'transfers.open' : 'transfers.reveal',
             ),
         );
-        afterNextRender(() => transfers.init());
+        // In its screen it is already seen
+        effect(() => {
+            const needed = transfers.needed();
+
+            if (needed > this.needed && !router.url.startsWith('/transfers')) {
+                feedback.done('transfers.needed', {}, () => void router.navigate(['/transfers']), 'transfers.see');
+            }
+
+            this.needed = needed;
+        });
+        afterNextRender(() => {
+            transfers.init();
+            void frame.init();
+        });
     }
 }

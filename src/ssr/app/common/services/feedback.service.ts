@@ -3,16 +3,16 @@ import { firstValueFrom } from 'rxjs';
 
 import { TranslocoService } from '@jsverse/transloco';
 
-import { LcDialog } from '@xutyxd/lucernario/dialog';
-import { LcSnackBar } from '@xutyxd/lucernario/snackbar';
+import { LlDialog } from '@litline/design/dialog';
+import { LlSnackBar } from '@litline/design/snackbar';
 
 type Params = Record<string, string | number>;
 
 /** What the screens tell and ask, always with the texts of the translations */
 @Injectable({ providedIn: 'root' })
 export class FeedbackService {
-    private readonly dialog = inject(LcDialog);
-    private readonly snackBar = inject(LcSnackBar);
+    private readonly dialog = inject(LlDialog);
+    private readonly snackBar = inject(LlSnackBar);
     private readonly transloco = inject(TranslocoService);
 
     /** Tells when it could not be done */

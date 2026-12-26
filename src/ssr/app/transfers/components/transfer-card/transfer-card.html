@@ -1,71 +1,63 @@
 @let transfer = item();
-<lc-card>
-    <lc-card-content>
-        <div>
-            <h3 class="lc-title-md">{{ title() | transloco }}</h3>
-            <p class="lc-body-sm vitral-muted transfer-card__name">{{ transfer.name }}</p>
-        </div>
-
-        @switch (transfer.status) {
-            @case ('failed') {
-                <p class="lc-body-sm transfer-card__error" role="alert">
-                    {{ 'transfers.failures.' + transfer.failure | transloco }}
-                </p>
-            }
-            @case ('choosing') {
-                <p class="lc-body-sm">
-                    {{ (transfers.toDisk ? 'transfers.choose.disk' : 'transfers.choose.browser') | transloco }}
-                </p>
-            }
-            @case ('done') {
-                <p class="lc-body-sm">{{ 'transfers.copy.text' | transloco }}</p>
-            }
-            @default {
-                <lc-parts
-                    [total]="transfer.parts"
-                    [done]="transfer.done"
-                    [active]="transfer.active"
-                    [attr.aria-label]="transfer.name"
-                />
-                <div class="transfer-card__line lc-caption lc-tabular">
-                    <span>{{
-                        'transfers.progress'
-                            | transloco: { done: transfer.bytes | bytes, total: transfer.size | bytes }
-                    }}</span>
-                    @if (transfer.speed) {
-                        <span>{{ transfer.speed | bytes }}/s</span>
-                    }
-                </div>
-            }
-        }
-    </lc-card-content>
-    <lc-card-actions>
-        @if (transfer.status === 'done') {
-            <button lc-button type="button" (click)="transfers.forget(transfer.id)">
-                {{ 'transfers.copy.release' | transloco }}
+<ll-viewer>
+    <ll-viewer-row [label]="transfer.name" [color]="transfer.status === 'failed' ? 'error' : 'app'"
+        >{{ percent() }} %</ll-viewer-row
+    >
+    <ll-parts
+        [total]="transfer.parts"
+        [done]="transfer.done"
+        [active]="transfer.active"
+        [maxCells]="240"
+        [attr.aria-label]="transfer.name"
+    />
+    <ll-viewer-row
+        [label]="'transfers.progress' | transloco: { done: transfer.bytes | bytes, total: transfer.size | bytes }"
+        >{{ transfer.speed ? (transfer.speed | bytes) + '/s' : '' }}</ll-viewer-row
+    >
+</ll-viewer>
+<div class="transfer-card__foot">
+    <h3 class="ll-label-md"><ll-spark [color]="color()" /> {{ title() | transloco }}</h3>
+    @if (transfer.status === 'done') {
+        <button ll-button type="button" size="sm" (click)="transfers.forget(transfer.id)">
+            {{ 'transfers.copy.release' | transloco }}
+        </button>
+    } @else {
+        <button
+            ll-button="text"
+            type="button"
+            size="sm"
+            [disabled]="transfer.status === 'finishing'"
+            (click)="transfers.cancel(transfer.id)"
+        >
+            {{ 'transfers.cancel' | transloco }}
+        </button>
+        @if (transfer.status === 'choosing') {
+            <button ll-button="filled" type="button" size="sm" (click)="transfers.saveDirectly(transfer.id)">
+                {{ (transfers.toDisk ? 'transfers.choose.pick' : 'transfers.choose.start') | transloco }}
             </button>
-        } @else {
-            <button
-                lc-button="text"
-                type="button"
-                [disabled]="transfer.status === 'finishing'"
-                (click)="transfers.cancel(transfer.id)"
-            >
-                {{ 'transfers.cancel' | transloco }}
+        } @else if (live()) {
+            <button ll-button type="button" size="sm" (click)="transfers.pause(transfer.id)">
+                {{ 'transfers.pause' | transloco }}
             </button>
-            @if (transfer.status === 'choosing') {
-                <button lc-button="filled" type="button" (click)="transfers.saveDirectly(transfer.id)">
-                    {{ (transfers.toDisk ? 'transfers.choose.pick' : 'transfers.choose.start') | transloco }}
-                </button>
-            } @else if (live()) {
-                <button lc-button type="button" (click)="transfers.pause(transfer.id)">
-                    {{ 'transfers.pause' | transloco }}
-                </button>
-            } @else if (transfer.status !== 'finishing') {
-                <button lc-button="filled" type="button" (click)="transfers.resume(transfer.id)">
-                    {{ (transfer.status === 'paused' ? 'transfers.resume' : 'transfers.retry') | transloco }}
-                </button>
-            }
+        } @else if (transfer.status !== 'finishing') {
+            <button ll-button="filled" type="button" size="sm" (click)="transfers.resume(transfer.id)">
+                {{ (transfer.status === 'paused' ? 'transfers.resume' : 'transfers.retry') | transloco }}
+            </button>
         }
-    </lc-card-actions>
-</lc-card>
+    }
+</div>
+@switch (transfer.status) {
+    @case ('failed') {
+        <p class="ll-body-sm transfer-card__error" role="alert">
+            {{ 'transfers.failures.' + transfer.failure | transloco }}
+        </p>
+    }
+    @case ('choosing') {
+        <p class="ll-body-sm vitral-muted">
+            {{ (transfers.toDisk ? 'transfers.choose.disk' : 'transfers.choose.browser') | transloco }}
+        </p>
+    }
+    @case ('done') {
+        <p class="ll-body-sm vitral-muted">{{ 'transfers.copy.text' | transloco }}</p>
+    }
+}

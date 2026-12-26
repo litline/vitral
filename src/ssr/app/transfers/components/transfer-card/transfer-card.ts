@@ -2,9 +2,11 @@ import { Component, computed, inject, input } from '@angular/core';
 
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { LcButton } from '@xutyxd/lucernario/button';
-import { LC_CARD } from '@xutyxd/lucernario/card';
-import { LcParts } from '@xutyxd/lucernario/parts';
+import { LlSpark } from '@litline/design/badge';
+import { LlButton } from '@litline/design/button';
+import { LlColor } from '@litline/design/core';
+import { LlParts } from '@litline/design/parts';
+import { LL_VIEWER } from '@litline/design/viewer';
 
 import { BytesPipe } from '@common/pipes/bytes.pipe';
 
@@ -13,7 +15,7 @@ import { ITransferItem, TransfersStore } from '../../transfers.store';
 /** One upload or download: how it goes, and what can be done with it */
 @Component({
     selector: 'app-transfer-card',
-    imports: [...LC_CARD, BytesPipe, LcButton, LcParts, TranslocoPipe],
+    imports: [...LL_VIEWER, BytesPipe, LlButton, LlParts, LlSpark, TranslocoPipe],
     templateUrl: './transfer-card.html',
     styleUrl: './transfer-card.scss',
 })
@@ -27,6 +29,20 @@ export class TransferCard {
         const { kind, status } = this.item();
 
         return `transfers.${kind}.${status}`;
+    });
+    protected readonly percent = computed(() => {
+        const { bytes, size } = this.item();
+
+        return size ? Math.floor((bytes / size) * 100) : 100;
+    });
+    protected readonly color = computed<LlColor>(() => {
+        const { status } = this.item();
+
+        if (status === 'failed') {
+            return 'error';
+        }
+
+        return status === 'choosing' || status === 'done' ? 'warning' : 'app';
     });
     protected readonly live = computed(() => ['waiting', 'working'].includes(this.item().status));
 }

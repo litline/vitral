@@ -1,10 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
-import { filter, map } from 'rxjs';
 
 import { TranslocoPipe } from '@jsverse/transloco';
 
+import { currentUrl } from '../../functions/current-url.function';
 import { LANGUAGE_PARAM, LANGUAGES } from '../../i18n/language.const';
 import { APP_LANGUAGE } from '../../i18n/language.provider';
 
@@ -19,17 +17,9 @@ import { APP_LANGUAGE } from '../../i18n/language.provider';
     styleUrl: './language-switch.scss',
 })
 export class LanguageSwitch {
-    private readonly router = inject(Router);
-
     protected readonly current = inject(APP_LANGUAGE);
 
-    private readonly url = toSignal(
-        this.router.events.pipe(
-            filter((event) => event instanceof NavigationEnd),
-            map(() => this.router.url),
-        ),
-        { initialValue: this.router.url },
-    );
+    private readonly url = currentUrl();
 
     protected readonly links = computed(() => {
         const url = new URL(this.url(), 'http://localhost');

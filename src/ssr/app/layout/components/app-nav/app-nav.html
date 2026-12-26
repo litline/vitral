@@ -1,0 +1,43 @@
+<nav class="app-nav" [attr.aria-label]="'nav.title' | transloco">
+    @for (item of items(); track item.path) {
+        <a
+            class="app-nav__item"
+            [routerLink]="item.path"
+            [class.app-nav__item--here]="here() === item.path"
+            [attr.aria-current]="here() === item.path ? 'page' : null"
+        >
+            <ll-icon [size]="21">{{ item.icon }}</ll-icon>
+            <span class="app-nav__label">{{ item.label | transloco }}</span>
+            @if (item.count) {
+                <span class="app-nav__meta">{{ item.count }}</span>
+            }
+        </a>
+    }
+    <a
+        class="app-nav__item app-nav__item--apart"
+        routerLink="/transfers"
+        [class.app-nav__item--here]="here() === '/transfers'"
+        [attr.aria-current]="here() === '/transfers' ? 'page' : null"
+        [style.--ll-line]="(transfers.summary()?.percent ?? 0) / 100"
+    >
+        <ll-icon [size]="21">swap_vert</ll-icon>
+        <span class="app-nav__label">{{ 'transfers.title' | transloco }}</span>
+        @if (waiting(); as count) {
+            <span class="app-nav__meta app-nav__meta--warning">
+                <ll-spark color="warning" /> {{ count }}
+                <span class="vitral-hidden">{{ 'nav.waiting' | transloco }}</span>
+            </span>
+        } @else if (transfers.summary(); as summary) {
+            <span class="app-nav__meta">{{ summary.percent }} %</span>
+        }
+    </a>
+</nav>
+@if (session.me(); as me) {
+    <ll-meter
+        class="app-nav__space"
+        [segments]="24"
+        [value]="me.quota.limit ? (me.quota.used / me.quota.limit) * 24 : 24"
+        [label]="'files.space' | transloco"
+        [valueText]="'transfers.progress' | transloco: { done: me.quota.used | bytes, total: me.quota.limit | bytes }"
+    />
+}

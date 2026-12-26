@@ -1,4 +1,4 @@
-import { Routes } from '@angular/router';
+import { Routes, RunGuardsAndResolvers } from '@angular/router';
 
 import { sessionResolver } from '@common/resolvers/session.resolver';
 import { translationResolver } from '@common/resolvers/translation-resolver';
@@ -23,7 +23,9 @@ export const routes: Routes = [
                         {
                             path: 'search',
                             data: { place: 'search' },
-                            runGuardsAndResolvers: 'paramsOrQueryParamsChange' as const,
+                            // Opening one of its files does not look for them again
+                            runGuardsAndResolvers: ((from, to) =>
+                                from.queryParams['q'] !== to.queryParams['q']) satisfies RunGuardsAndResolvers,
                         },
                     ].map((route) => ({
                         ...route,
@@ -37,7 +39,18 @@ export const routes: Routes = [
                         loadComponent: () => import('./tags/tags').then((c) => c.Tags),
                     },
                     {
+                        path: 'transfers',
+                        resolve: { library: libraryResolver },
+                        loadComponent: () => import('./transfers/transfers').then((c) => c.Transfers),
+                    },
+                    {
+                        path: 'settings',
+                        resolve: { library: libraryResolver },
+                        loadComponent: () => import('./settings/settings').then((c) => c.Settings),
+                    },
+                    {
                         path: 'admin',
+                        resolve: { library: libraryResolver },
                         loadComponent: () => import('./admin/admin').then((c) => c.Admin),
                     },
                     { path: '**', redirectTo: '' },

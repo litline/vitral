@@ -1,17 +1,5 @@
-.tags__path {
-    margin-bottom: 10px;
-}
-
-.tags__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-}
-
 .tags__table {
-    margin: 22px -16px 0;
+    margin-top: var(--ll-space-lg);
 }
 
 .tags__folders {
@@ -26,8 +14,4 @@
 
 .tags__actions {
     white-space: nowrap;
-}
-
-.tags__none {
-    margin-top: 28px;
 }

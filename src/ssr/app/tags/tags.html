@@ -1,65 +1,67 @@
 <main class="vitral-main">
-    <nav class="tags__path lc-body-md" [attr.aria-label]="'files.path' | transloco">
-        <a routerLink="/">{{ 'files.title' | transloco }}</a>
-    </nav>
-    <header class="tags__header">
+    <header class="vitral-header">
         <div>
-            <h1 class="lc-display-lg">{{ 'tags.title' | transloco }}</h1>
-            <p class="lc-body-md vitral-muted">{{ 'tags.text' | transloco }}</p>
+            <h1 class="ll-headline-lg">{{ 'tags.title' | transloco }}</h1>
+            <p class="ll-body-md vitral-muted">{{ 'tags.text' | transloco }}</p>
         </div>
-        <button lc-button="filled" type="button" (click)="open()">
-            <lc-icon>add</lc-icon> {{ 'tags.new' | transloco }}
-        </button>
+        <div class="vitral-header__buttons">
+            <button ll-button="filled" type="button" (click)="open()">
+                <ll-icon>add</ll-icon> {{ 'tags.new' | transloco }}
+            </button>
+        </div>
     </header>
     @if (library.tags().length) {
-        <div class="lc-table-container tags__table">
-            <table lc-table [dataSource]="library.tags()">
-                <ng-container lcColumnDef="name">
-                    <th lc-header-cell *lcHeaderCellDef>{{ 'files.name' | transloco }}</th>
-                    <td lc-cell *lcCellDef="let tag">
-                        <lc-tag [hue]="tag.hue">{{ tag.name }}</lc-tag>
+        <div class="ll-table-container tags__table">
+            <table ll-table [dataSource]="library.tags()">
+                <ng-container llColumnDef="name">
+                    <th ll-header-cell *llHeaderCellDef>{{ 'files.name' | transloco }}</th>
+                    <td ll-cell *llCellDef="let tag">
+                        <ll-tag [hue]="tag.hue">{{ tag.name }}</ll-tag>
                     </td>
                 </ng-container>
-                <ng-container lcColumnDef="files">
-                    <th lc-header-cell *lcHeaderCellDef class="lc-cell--end">{{ 'tags.files' | transloco }}</th>
-                    <td lc-cell *lcCellDef="let tag" class="lc-cell--muted lc-cell--end">{{ tag.files }}</td>
+                <ng-container llColumnDef="files">
+                    <th ll-header-cell *llHeaderCellDef class="ll-cell--end">{{ 'tags.files' | transloco }}</th>
+                    <td ll-cell *llCellDef="let tag" class="ll-cell--muted ll-cell--end">{{ tag.files }}</td>
                 </ng-container>
-                <ng-container lcColumnDef="folders">
-                    <th lc-header-cell *lcHeaderCellDef class="tags__folders">{{ 'tags.folders' | transloco }}</th>
-                    <td lc-cell *lcCellDef="let tag" class="tags__folders">
+                <ng-container llColumnDef="folders">
+                    <th ll-header-cell *llHeaderCellDef class="tags__folders">{{ 'tags.folders' | transloco }}</th>
+                    <td ll-cell *llCellDef="let tag" class="tags__folders">
                         @for (folder of library.foldersWithTag(tag.id); track folder.id) {
                             <a [routerLink]="['/folders', folder.id]">{{ folder.name }}</a>
                         }
                     </td>
                 </ng-container>
-                <ng-container lcColumnDef="actions">
-                    <th lc-header-cell *lcHeaderCellDef class="lc-cell--end">
+                <ng-container llColumnDef="actions">
+                    <th ll-header-cell *llHeaderCellDef class="ll-cell--end">
                         <span class="vitral-hidden">{{ 'files.actions' | transloco }}</span>
                     </th>
-                    <td lc-cell *lcCellDef="let tag" class="lc-cell--end tags__actions">
+                    <td ll-cell *llCellDef="let tag" class="ll-cell--end tags__actions">
                         <button
-                            lc-icon-button="text"
+                            ll-icon-button="text"
                             type="button"
                             [attr.aria-label]="'tags.editOne' | transloco: { name: tag.name }"
                             (click)="open(tag)"
                         >
-                            <lc-icon>edit</lc-icon>
+                            <ll-icon>edit</ll-icon>
                         </button>
                         <button
-                            lc-icon-button="text"
+                            ll-icon-button="text"
                             type="button"
                             [attr.aria-label]="'tags.delete.label' | transloco: { name: tag.name }"
                             (click)="delete(tag)"
                         >
-                            <lc-icon>delete</lc-icon>
+                            <ll-icon>delete</ll-icon>
                         </button>
                     </td>
                 </ng-container>
-                <tr lc-header-row *lcHeaderRowDef="columns"></tr>
-                <tr lc-row *lcRowDef="let row; columns: columns"></tr>
+                <tr ll-header-row *llHeaderRowDef="columns"></tr>
+                <tr ll-row *llRowDef="let row; columns: columns"></tr>
             </table>
         </div>
     } @else {
-        <p class="lc-body-md tags__none">{{ 'tags.none' | transloco }}</p>
+        <div class="vitral-empty">
+            <ll-icon [size]="32">sell</ll-icon>
+            <p class="ll-body-md vitral-muted">{{ 'tags.none' | transloco }}</p>
+        </div>
     }
 </main>

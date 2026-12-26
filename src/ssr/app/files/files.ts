@@ -1,62 +1,48 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Location } from '@angular/common';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { LcAlert } from '@xutyxd/lucernario/alert';
-import { LcButton, LcIconButton } from '@xutyxd/lucernario/button';
-import { LC_CARD } from '@xutyxd/lucernario/card';
-import { LcDialog } from '@xutyxd/lucernario/dialog';
-import { LcDroppedFile, LcDropTarget } from '@xutyxd/lucernario/dropzone';
-import { LcFolder } from '@xutyxd/lucernario/folder';
-import { LcIcon } from '@xutyxd/lucernario/icon';
-import { LcMeter } from '@xutyxd/lucernario/meter';
+import { LlButton, LlIconButton } from '@litline/design/button';
+import { LlDialog } from '@litline/design/dialog';
+import { LlFolder } from '@litline/design/folder';
+import { LlIcon } from '@litline/design/icon';
 
 import { Folder, VitralFile } from '@package';
 
 import { usersOfFolder, withSubfolders } from '../../../rules/named-folders.function';
-import { IUploadRecord } from '../../../transfer/browser/memory/memory-record.type';
-import { canRemember, droppedHandles, folderOf, pick, withoutRubbish } from '../../../transfer/browser/picker/pick.function';
-import { IPicked, IPickedFile, Remembered } from '../../../transfer/browser/picker/picked-file.interface';
 
-import { BytesPipe } from '@common/pipes/bytes.pipe';
 import { FeedbackService } from '@common/services/feedback.service';
-import { SessionStore } from '@common/stores/session.store';
 
 import { FolderDialog, IFolderDialogData } from '../library/components/folder-dialog/folder-dialog';
 import { errorKey } from '../library/functions/error-key.function';
 import { plain } from '../library/functions/plain.function';
 import { LibraryStore } from '../library/library.store';
-import { TransferList } from '../transfers/components/transfer-list/transfer-list';
 import { TransfersStore } from '../transfers/transfers.store';
 
 import { FileDetails } from './components/file-details/file-details';
 import { FileDialog, IFileDialogData } from './components/file-dialog/file-dialog';
 import { FileTable } from './components/file-table/file-table';
-import { SearchBox } from './components/search-box/search-box';
 import { FilesStore, Place } from './files.store';
+import { UploadsService } from './uploads.service';
 
 /** The root, a folder, what is not prepared yet and the trash: the same screen with other files */
 @Component({
     selector: 'app-files',
     imports: [
-        ...LC_CARD,
-        BytesPipe,
+        FileDetails,
         FileTable,
-        LcAlert,
-        LcButton,
-        LcDropTarget,
-        LcFolder,
-        LcIcon,
-        LcIconButton,
-        LcMeter,
+        LlButton,
+        LlFolder,
+        LlIcon,
+        LlIconButton,
         RouterLink,
-        SearchBox,
-        TransferList,
         TranslocoPipe,
     ],
     templateUrl: './files.html',
     styleUrl: './files.scss',
+    host: { '(keydown)': 'press($event)' },
 })
 export class Files {
     /** Of the folder, in the address */
@@ -64,15 +50,19 @@ export class Files {
     public readonly place = input<Place['in'] | 'search'>();
     /** What is looked for */
     public readonly q = input<string>();
+    /** The one that is open */
+    public readonly file = input<string>();
 
-    private readonly dialog = inject(LcDialog);
+    private readonly dialog = inject(LlDialog);
     private readonly feedback = inject(FeedbackService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    private readonly location = inject(Location);
     private readonly router = inject(Router);
 
     protected readonly library = inject(LibraryStore);
-    protected readonly session = inject(SessionStore);
     protected readonly store = inject(FilesStore);
     protected readonly transfers = inject(TransfersStore);
+    protected readonly uploads = inject(UploadsService);
     protected readonly loading = signal(false);
     protected readonly icons: Record<string, string> = {
         root: 'cloud_upload',
@@ -107,117 +97,71 @@ export class Files {
 
         return this.kind() === 'root' || this.folder() ? this.library.children(this.id() ?? null) : [];
     });
-    /** Files that were chosen, and are already in Vitral */
-    protected readonly repeated = signal<IPicked | undefined>(undefined);
-    /** Looking at what was chosen: a folder can have thousands of files */
-    protected readonly checking = signal(false);
-    /** The browser is asking for permission: doing it twice would upload it twice */
-    protected readonly resuming = signal(false);
+    /** Going back closes the one that is open */
+    private entered = false;
 
-    /** What was dropped, for the browser to remember it. It arrives before its files */
-    private dropped: Promise<FileSystemHandle[]> = Promise.resolve([]);
-    /** What another visit left, while the user chooses its files */
-    protected continued?: IUploadRecord;
+    /** Chosen to see what it is. The address has it, so going back closes it */
+    protected readonly opened = linkedSignal(() => this.file());
+    protected readonly shown = computed(() =>
+        this.kind() === 'trash' ? undefined : this.store.files().find(({ id, ready }) => ready && id === this.opened()),
+    );
+    /** Its neighbours in the list */
+    protected readonly around = computed(() => {
+        const files = this.store.files().filter(({ ready }) => ready);
+        const index = files.findIndex(({ id }) => id === this.shown()?.id);
+
+        return { previous: files[index - 1], next: index < 0 ? undefined : files[index + 1] };
+    });
 
     constructor() {
-        // The window of the app does not tell the page what is dropped: it does it itself
-        effect(() => {
-            const { given } = this.transfers;
-            const picked = given();
-
-            if (picked) {
-                given.set(undefined);
-                untracked(() => {
-                    // Whoever shared it may not let read it, and without this nothing would happen
-                    if (picked.files.length) {
-                        void this.offer(picked);
-                    } else {
-                        this.feedback.refuse('files.unreadable');
-                    }
-                });
-            }
-        });
-    }
-
-    /** Only now the browser gives them */
-    protected remember({ dataTransfer }: DragEvent) {
-        this.dropped = dataTransfer ? droppedHandles(dataTransfer) : Promise.resolve([]);
-        this.dropped.catch(() => {});
-    }
-
-    protected async drop(files: LcDroppedFile[]) {
-        await this.offer({
-            files: files.map(({ file, path }) => ({ file, path: folderOf(path) })),
-            handles: await this.dropped.catch(() => []),
-        });
-    }
-
-    /** With the window of the browser that can be remembered or, where there is none, with the usual one */
-    protected async pick(folder: boolean, input: HTMLInputElement) {
-        const app = this.transfers.app;
-
-        if (!app && !canRemember(folder)) {
-            input.click();
-            return;
-        }
-
-        this.checking.set(true);
-        await this.feedback.attempt(async () => {
-            const picked = await (app ? (await app).pick(folder) : pick(folder));
-
-            if (picked) {
-                await this.offer(picked);
-            } else {
-                this.continued = undefined;
-            }
-        });
-        this.checking.set(false);
-    }
-
-    protected async choose({ target }: Event) {
-        const input = target as HTMLInputElement;
-        const files = [...(input.files ?? [])].map((file) => ({ file, path: folderOf(file.webkitRelativePath ?? '') }));
-
-        // Choosing the same one again is also a change
-        input.value = '';
-        await this.offer({ files, handles: [] });
-    }
-
-    /** Goes on with what another visit left */
-    protected async goOn(record: IUploadRecord, files: HTMLInputElement, folder: HTMLInputElement) {
-        if (record.handles.length) {
-            await this.resume(record);
-        } else {
-            const inFolder = record.entries.some(({ path }) => path);
-
-            this.continued = record;
-            await this.pick(inFolder, inFolder ? folder : files);
-        }
-    }
-
-    protected discard(record: IUploadRecord) {
-        return this.feedback.attempt(() => this.store.discard(record));
-    }
-
-    protected uploadAgain() {
-        const { files, handles } = this.repeated()!;
-
-        this.repeated.set(undefined);
-        this.upload(files, handles);
+        effect(() => this.uploads.folder.set(this.folder()));
+        inject(DestroyRef).onDestroy(() => this.uploads.folder.set(undefined));
     }
 
     protected show(file: VitralFile) {
         // What is left to prepare has nothing else to see
-        if (!file.ready) {
+        if (file.ready) {
+            this.open(file);
+        } else {
             this.edit([file]);
+        }
+    }
+
+    protected hide() {
+        const id = this.opened();
+
+        this.opened.set(undefined);
+
+        if (this.entered) {
+            this.location.back();
+        } else {
+            this.go(undefined, true);
+        }
+
+        this.entered = false;
+        // Whoever uses the keyboard goes on from where it was
+        this.host.querySelector<HTMLElement>(`[data-file="${id}"]`)?.focus({ preventScroll: true });
+    }
+
+    protected move(file: VitralFile | undefined) {
+        if (file) {
+            this.open(file);
+            this.host.querySelector(`[data-file="${file.id}"]`)?.closest('tr')?.scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    /** With one open, the arrows go through the list */
+    protected press(event: KeyboardEvent) {
+        if (!this.shown() || (event.target as HTMLElement).matches('input, textarea, select')) {
             return;
         }
 
-        this.dialog.open<'edit'>(FileDetails, { data: file }).closed.subscribe((next) => {
-            if (next) {
-                this.edit([this.store.files().find(({ id }) => id === file.id) ?? file]);
-            }
-        });
+        if (event.key === 'Escape') {
+            this.hide();
+        } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            event.preventDefault();
+            this.move(this.around()[event.key === 'ArrowUp' ? 'previous' : 'next']);
+        }
     }
 
     protected edit(files: VitralFile[]) {
@@ -282,71 +226,21 @@ export class Files {
         }
     }
 
-    protected cancelUpload(id: string) {
-        return this.feedback.attempt(() => this.store.cancelUpload(id));
-    }
-
     protected async more() {
         this.loading.set(true);
         await this.feedback.attempt(() => this.store.loadMore());
         this.loading.set(false);
     }
 
-    private async offer({ files, handles }: IPicked) {
-        const { continued } = this;
-        const wanted = withoutRubbish(files);
+    private open({ id }: VitralFile) {
+        const another = !!this.shown();
 
-        this.continued = undefined;
-
-        if (continued) {
-            await this.resume(continued, wanted);
-            return;
-        }
-
-        this.repeated.set(undefined);
-        this.checking.set(true);
-        const { fresh, known } = await this.transfers.divide(this.transfers.withoutRunning(wanted));
-        this.checking.set(false);
-
-        if (known.length) {
-            this.repeated.set({ files: known, handles });
-        }
-
-        this.upload(fresh, handles);
+        this.entered ||= !another;
+        this.opened.set(id);
+        this.go(id, another);
     }
 
-    private async resume(record: IUploadRecord, files?: IPickedFile[]) {
-        if (this.resuming()) {
-            return;
-        }
-
-        this.resuming.set(true);
-        await this.feedback.attempt(
-            async () => {
-                const missing = await this.store.goOn(record, files);
-
-                if (missing) {
-                    this.feedback.refuse('files.halfway.missing', { count: missing });
-                }
-            },
-            (error) => ((error as Error).name === 'NotAllowedError' ? 'files.halfway.denied' : 'error'),
-        );
-        this.resuming.set(false);
-    }
-
-    /** They are uploaded while the user prepares them */
-    private upload(files: IPickedFile[], handles: Remembered[]) {
-        if (!files.length) {
-            return;
-        }
-
-        const transfers = this.transfers.upload(files, handles);
-        const folder = this.folder();
-        const data: IFileDialogData = { transfers, folder, tagIds: folder ? this.library.tagsFor(folder) : [] };
-
-        this.dialog.open(FileDialog, { data }).closed.subscribe(() => {
-            // Whoever leaves it for later has already said what it wants for all of them
-            this.transfers.decide(transfers, !!this.session.me()?.removeLocation);
-        });
+    private go(file: string | undefined, replaceUrl: boolean) {
+        void this.router.navigate([], { queryParams: { file }, queryParamsHandling: 'merge', replaceUrl });
     }
 }

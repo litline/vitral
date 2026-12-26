@@ -9,7 +9,7 @@ registerLocaleData(localeEs);
 // Calls are counted from the start in each test
 beforeEach(() => void vi.clearAllMocks());
 
-// jsdom gaps used by @xutyxd/lucernario (theme and overlays)
+// jsdom gaps used by @litline/design (theme and overlays)
 if (!window.matchMedia) {
     Object.defineProperty(window, 'matchMedia', {
         writable: true,

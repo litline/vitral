@@ -17,19 +17,8 @@ import { IHTTPController, IHTTPRoute } from '../../crosscutting/http-server/inte
 import { ITagService } from '../interfaces/tag.service.interface';
 import { TagsTokens } from '../tags.tokens';
 
-/** The ones of Lucernario */
-const HUES: Hue[] = [
-    'sky',
-    'water',
-    'sage',
-    'lime',
-    'honey',
-    'peach',
-    'coral',
-    'rose',
-    'mauve',
-    'mist',
-];
+/** The ones of Litline */
+const HUES: Hue[] = ['green', 'blue', 'orange', 'pink', 'yellow', 'red', 'gray'];
 
 const PARAMS = {
     type: 'object',
