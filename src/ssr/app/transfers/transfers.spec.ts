@@ -3,10 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { ADA_ME, getApi } from '@mocks/api.mock';
 import { provideAppTesting } from '@mocks/app-testing.mock';
 
-import { Upload, VitralFile } from '@package';
+import { Download, Upload, VitralFile } from '@package';
 
 import { SessionStore } from '@common/stores/session.store';
 
+import { NativeApp } from '../../../transfer/app/native-app.class';
+import { IConnection } from '../../../transfer/browser/connection.interface';
+import { ConnectionBlockedError } from '../../../transfer/browser/errors';
 import { IDownloadRecord, IUploadRecord } from '../../../transfer/browser/memory/memory-record.type';
 import { TransferMemory } from '../../../transfer/browser/memory/transfer-memory.class';
 import { RtcConnection } from '../../../transfer/browser/rtc-connection.class';
@@ -89,6 +92,92 @@ describe('Transfers', () => {
         expect(most).toBe(3);
         await vi.waitFor(() => expect(store.items()).toHaveLength(0));
         expect(store.running()).toBe(false);
+    });
+
+    it('should offer the app where a browser can not connect', async () => {
+        api.connections.settings.mockResolvedValue({ available: true, stunUrls: [], appUrl: 'https://app/' });
+        vi.mocked(RtcConnection.open).mockRejectedValue(new ConnectionBlockedError());
+        const { element, stable } = await render();
+        const link = () => element.querySelector('lc-alert a');
+        store.upload([toSource(new File(['a'], 'a.txt'))]);
+        await vi.waitFor(() => expect(store.appUrl()).toBe('https://app/'));
+        await stable();
+        expect(link()).toBeNull();
+
+        vi.spyOn(store, 'state').mockReturnValue('blocked');
+        store.appUrl.set('https://app/new');
+        const blocked = await render();
+        expect(blocked.element.querySelector('lc-alert a')!.getAttribute('href')).toBe('https://app/new');
+    });
+
+    describe('in the app', () => {
+        const ids = { id: 'd1', name: 'a.txt' };
+        const finish = vi.fn();
+        const native = (method: keyof NativeApp) => vi.mocked(NativeApp.prototype[method] as () => unknown);
+
+        beforeEach(() => {
+            vi.stubGlobal('isTauri', true);
+            vi.spyOn(NativeApp.prototype, 'open').mockResolvedValue({
+                saveFile: async ({ onBytes }: { onBytes(bytes: number): void }) => onBytes(1),
+                close: () => {},
+                roundTrip: async () => undefined,
+            } as unknown as IConnection);
+            vi.spyOn(NativeApp.prototype, 'createStore').mockImplementation(async function (this: NativeApp) {
+                finish.mockImplementation(async () => this.onSaved('d1', 'a.txt'));
+
+                return { id: 'd1', finish, discard: async () => {}, write: async () => {} };
+            });
+            vi.spyOn(NativeApp.prototype, 'openAgain').mockResolvedValue([]);
+            vi.spyOn(NativeApp.prototype, 'clean').mockResolvedValue();
+            api.files.download.mockResolvedValue({
+                token: 'token',
+                partSize: 10,
+                file: { hasLocation: false },
+            } as unknown as Download);
+        });
+        afterEach(() => vi.unstubAllGlobals());
+
+        it('should save the downloads in their folder, and tell it', async () => {
+            const saved = vi.fn();
+            store.saved.subscribe(saved);
+            store.download({ id: 'a', name: 'a.txt', size: 5, hasLocation: false } as VitralFile);
+
+            await vi.waitFor(() => expect(saved).toHaveBeenCalledWith(ids));
+            expect(native('createStore')).toHaveBeenCalledWith('a.txt', 5);
+            expect(RtcConnection.open).not.toHaveBeenCalled();
+            await vi.waitFor(() => expect(store.items()).toHaveLength(0));
+        });
+
+        it('should say when it goes through a relay', async () => {
+            vi.spyOn(store, 'state').mockReturnValue('working');
+            const { element, stable } = await render();
+            const app = (await store.app)!;
+
+            app.onDirect(false);
+            await stable();
+            expect(element.textContent).toContain('Va por un intermediario');
+            app.onDirect(true);
+            await stable();
+            expect(element.textContent).not.toContain('Va por un intermediario');
+        });
+
+        it('should find again what another visit left, and forget the rest', async () => {
+            const entry = { path: '', name: 'a', size: 1, modifiedAt: 5 };
+            const handles = [{ root: 'r1' }];
+            const record: IUploadRecord = { id: 'r', kind: 'upload', user: 'ada', at: 1, handles, entries: [entry] };
+            vi.spyOn(TransferMemory.prototype, 'take').mockResolvedValue([record]);
+            vi.spyOn(TransferMemory.prototype, 'all').mockResolvedValue([record]);
+            api.me.mockResolvedValue(ADA_ME);
+            await TestBed.inject(SessionStore).load();
+            store.init();
+
+            await vi.waitFor(() => expect(native('clean')).toHaveBeenCalledWith(['r', 'r1']));
+            await expect(store.goOn(record)).resolves.toBe(1);
+            expect(native('openAgain')).toHaveBeenCalledWith(handles);
+
+            await store.leave();
+            expect(native('clean')).toHaveBeenLastCalledWith([]);
+        });
     });
 
     it('should pause, go on and cancel from its card', async () => {

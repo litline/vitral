@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { inject, injectable } from 'inversify';
 import { createHash, timingSafeEqual } from 'node:crypto';
 
-import { HEARTBEAT, IOffer, IOfferAnswer, IStoredPart, IStoredPartAnswer } from '../../../transfer/protocol/link.type';
+import { HEARTBEAT, INode, IOffer, IOfferAnswer, IStoredPart, IStoredPartAnswer } from '../../../transfer/protocol/link.type';
 
 import { CommonTokens, IEnvironmentService, ILoggerService } from '../../crosscutting/common';
 import { ValidateBody, ValidateParams } from '../../crosscutting/common/middlewares';
@@ -22,6 +22,17 @@ import { TransfersTokens } from '../transfers.tokens';
 const ANSWER = {
     type: 'object',
     properties: { sdp: { type: 'string', minLength: 1, maxLength: 65_536 } },
+    additionalProperties: false,
+};
+const NODE = {
+    type: 'object',
+    properties: {
+        id: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+        relay: { type: 'string', maxLength: 300 },
+        addresses: { type: 'array', maxItems: 50, items: { type: 'string', maxLength: 100 } },
+        relays: { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 300 } },
+    },
+    required: ['id', 'addresses', 'relays'],
     additionalProperties: false,
 };
 const PART = {
@@ -62,6 +73,12 @@ export class LinkController implements IHTTPController {
                 middlewares: { before: [new ValidateParams(ID_PARAMS), new ValidateBody(ANSWER)] },
             },
             {
+                method: EHTTPMethod.PUT,
+                path: '/node',
+                action: this.node.bind(this),
+                middlewares: { before: [new ValidateBody(NODE)] },
+            },
+            {
                 method: EHTTPMethod.POST,
                 path: '/uploads/:id/parts',
                 action: this.part.bind(this),
@@ -100,6 +117,11 @@ export class LinkController implements IHTTPController {
 
     public async answer({ params, body }: Request, response: Response) {
         this.connectionService.answer(params['id'] as string, (body as IOfferAnswer).sdp);
+        await new NoContentHTTPResponse().reply(response);
+    }
+
+    public async node({ body }: Request, response: Response) {
+        this.connectionService.announce(body as INode);
         await new NoContentHTTPResponse().reply(response);
     }
 

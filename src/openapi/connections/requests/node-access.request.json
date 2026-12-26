@@ -1,0 +1,14 @@
+{
+    "type": "object",
+    "properties": {
+        "endpoint": {
+            "type": "string",
+            "description": "Public key of the device. The permission is only of use there",
+            "pattern": "^[0-9a-f]{64}$"
+        }
+    },
+    "required": [
+        "endpoint"
+    ],
+    "additionalProperties": false
+}

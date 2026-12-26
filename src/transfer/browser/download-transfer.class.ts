@@ -133,10 +133,15 @@ export class DownloadTransfer extends Transfer {
     }
 
     protected async move(connection: IConnection, request: IPartRequest) {
-        const { store } = this;
-        const data = await connection.get(request, partLength(this.size, this.partSize, request.part));
+        const store = this.store!;
+        const offset = request.part * this.partSize;
+        const length = partLength(this.size, this.partSize, request.part);
 
-        await store!.write(request.part, request.part * this.partSize, data);
+        if (connection.saveFile) {
+            await connection.saveFile(request, { store, offset, length });
+        } else {
+            await store.write(request.part, offset, await connection.get(request, length));
+        }
     }
 
     protected finish() {

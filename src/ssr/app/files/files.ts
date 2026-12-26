@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { afterNextRender, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -17,7 +17,7 @@ import { Folder, VitralFile } from '@package';
 import { usersOfFolder, withSubfolders } from '../../../rules/named-folders.function';
 import { IUploadRecord } from '../../../transfer/browser/memory/memory-record.type';
 import { canRemember, droppedHandles, folderOf, pick, withoutRubbish } from '../../../transfer/browser/picker/pick.function';
-import { IPicked, IPickedFile } from '../../../transfer/browser/picker/picked-file.interface';
+import { IPicked, IPickedFile, Remembered } from '../../../transfer/browser/picker/picked-file.interface';
 
 import { BytesPipe } from '@common/pipes/bytes.pipe';
 import { FeedbackService } from '@common/services/feedback.service';
@@ -119,6 +119,13 @@ export class Files {
     /** What another visit left, while the user chooses its files */
     protected continued?: IUploadRecord;
 
+    constructor() {
+        // The window of the app does not tell the page what is dropped: it does it itself
+        afterNextRender(async () => {
+            await (await this.transfers.app)?.onDrop((picked) => void this.offer(picked));
+        });
+    }
+
     /** Only now the browser gives them */
     protected remember({ dataTransfer }: DragEvent) {
         this.dropped = dataTransfer ? droppedHandles(dataTransfer) : Promise.resolve([]);
@@ -134,14 +141,16 @@ export class Files {
 
     /** With the window of the browser that can be remembered or, where there is none, with the usual one */
     protected async pick(folder: boolean, input: HTMLInputElement) {
-        if (!canRemember(folder)) {
+        const app = this.transfers.app;
+
+        if (!app && !canRemember(folder)) {
             input.click();
             return;
         }
 
         this.checking.set(true);
         await this.feedback.attempt(async () => {
-            const picked = await pick(folder);
+            const picked = await (app ? (await app).pick(folder) : pick(folder));
 
             if (picked) {
                 await this.offer(picked);
@@ -313,7 +322,7 @@ export class Files {
     }
 
     /** They are uploaded while the user prepares them */
-    private upload(files: IPickedFile[], handles: FileSystemHandle[]) {
+    private upload(files: IPickedFile[], handles: Remembered[]) {
         if (!files.length) {
             return;
         }

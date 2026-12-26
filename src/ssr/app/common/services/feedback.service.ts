@@ -32,10 +32,10 @@ export class FeedbackService {
         this.snackBar.open(this.text(key, params), undefined, { color: 'error' });
     }
 
-    /** With a way back */
-    public done(key: string, params: Params, undo: () => void) {
+    /** With a way back, or something else to do */
+    public done(key: string, params: Params, undo: () => void, action = 'undo') {
         this.snackBar
-            .open(this.text(key, params), this.text('undo'))
+            .open(this.text(key, params), this.text(action))
             .onAction()
             .subscribe(() => undo());
     }

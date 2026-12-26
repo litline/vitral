@@ -5,6 +5,7 @@ import type { operations, paths } from '../../openapi/specification';
 import type { IVitralApiClientOptions } from '../interfaces/vitral-api-client-options.interface';
 import type { Access } from '../types/access.type';
 import type { ConnectionSettings } from '../types/connection-settings.type';
+import type { NodeAccess } from '../types/node-access.type';
 import type { Download } from '../types/download.type';
 import type { FilePage } from '../types/file-page.type';
 import type { FilesUpdate } from '../types/files-update.type';
@@ -116,6 +117,9 @@ export class VitralApiClient {
         /** Gives an offer of WebRTC and takes the answer */
         connect: (sdp: string): Promise<{ sdp: string }> =>
             this.answer(this.client.POST('/api/connections', { body: { sdp } })),
+        /** For the app. `endpoint` is the public key of this device */
+        node: (endpoint: string): Promise<NodeAccess> =>
+            this.answer(this.client.POST('/api/connections/node', { body: { endpoint } })),
     };
 
     /** Needs the permission `configure` */

@@ -1,5 +1,14 @@
 /** What the API lets a browser do in the transfer service. The service has no database: it only trusts this */
-export type Grant = DownloadGrant | UploadGrant;
+export type Grant = ConnectGrant | DownloadGrant | UploadGrant;
+
+/** To connect with the service of the app, and only from the device that asked for it */
+export interface ConnectGrant {
+    kind: 'connect';
+    user: string;
+    /** Its public key */
+    endpoint: string;
+    exp: number;
+}
 
 interface IGrant {
     /** Who asked for it */

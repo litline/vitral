@@ -31,6 +31,7 @@ export default defineConfig({
                 '**/*.interface.ts',
                 '**/*.enum.ts',
                 '**/*.type.ts',
+                '**/native.types.ts',
                 '**/*.tokens.ts',
                 '**/*.json',
                 '**/index.ts',

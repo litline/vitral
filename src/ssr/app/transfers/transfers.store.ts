@@ -3,13 +3,17 @@ import { Subject } from 'rxjs';
 
 import { Upload, VitralFile } from '@package';
 
+import { isApp } from '../../../transfer/app/is-app.function';
+import type { NativeApp } from '../../../transfer/app/native-app.class';
+import { INativeRoot, isRoot } from '../../../transfer/app/native.types';
+import { IConnection } from '../../../transfer/browser/connection.interface';
 import { DownloadTransfer } from '../../../transfer/browser/download-transfer.class';
 import { IDownloadRecord, IUploadRecord } from '../../../transfer/browser/memory/memory-record.type';
 import { TransferMemory } from '../../../transfer/browser/memory/transfer-memory.class';
 import { PartQueue, QueueState } from '../../../transfer/browser/part-queue.class';
 import { factsOf, fileKey } from '../../../transfer/browser/picker/file-key.function';
 import { openAgain } from '../../../transfer/browser/picker/pick.function';
-import { IPickedFile } from '../../../transfer/browser/picker/picked-file.interface';
+import { IPickedFile, Remembered } from '../../../transfer/browser/picker/picked-file.interface';
 import { RtcConnection } from '../../../transfer/browser/rtc-connection.class';
 import { DiskStore } from '../../../transfer/browser/stores/disk-store.class';
 import { IDownloadStore } from '../../../transfer/browser/stores/download-store.interface';
@@ -79,6 +83,10 @@ export class TransfersStore {
     private readonly views = signal<ITransferItem[]>([]);
     private readonly queueState = signal<QueueState>('idle');
 
+    private readonly relay = signal(false);
+
+    /** Only in the app */
+    private native?: Promise<NativeApp>;
     private stunUrls?: Promise<string[]>;
     private reading = 0;
     private leaving = false;
@@ -94,6 +102,12 @@ export class TransfersStore {
     public readonly uploaded = new Subject<VitralFile>();
     /** Uploads that another visit left halfway, and this browser remembers */
     public readonly unfinished = this.left.asReadonly();
+    /** A download of the app is in its folder */
+    public readonly saved = new Subject<{ id: string; name: string }>();
+    /** There is no direct way, and it goes slowly through someone else */
+    public readonly relayed = this.relay.asReadonly();
+    /** Where the app is: it can connect in networks where a browser can not */
+    public readonly appUrl = signal<string | undefined>(undefined);
     /** It changes when files say something about themselves */
     public readonly found = this.reads.asReadonly();
 
@@ -101,6 +115,11 @@ export class TransfersStore {
         open: () => this.open(),
         onState: (state) => this.queueState.set(state),
     });
+
+    /** What the app does better than a browser. Nothing in a browser */
+    public get app(): Promise<NativeApp> | undefined {
+        return isApp() ? (this.native ??= this.loadApp()) : undefined;
+    }
 
     /** Listeners of the page. Only in the browser */
     public init() {
@@ -137,7 +156,7 @@ export class TransfersStore {
      * They start at once, except the ones that wait for a decision. What is returned knows its id of the API later, when
      * its turn arrives
      */
-    public upload(files: IUploadSource[], handles: FileSystemHandle[] = []) {
+    public upload(files: IUploadSource[], handles: Remembered[] = []) {
         const { create, complete, cancel } = this.api.uploads;
         const transfers = files.map((file) =>
             this.add(
@@ -222,7 +241,7 @@ export class TransfersStore {
      */
     public async goOn({ id, handles, entries }: IUploadRecord, given?: IPickedFile[], tagIds?: Set<number>) {
         const wanted = new Map(entries.map((entry) => [fileKey(entry), entry]));
-        const files = (given ?? (await openAgain(handles, entries))).flatMap((picked): IUploadSource[] => {
+        const files = (given ?? (await this.openAgain(handles, entries))).flatMap((picked): IUploadSource[] => {
             const entry = wanted.get(fileKey(factsOf(picked)));
 
             if (!entry) {
@@ -278,6 +297,7 @@ export class TransfersStore {
         await Promise.all(
             records.filter((record) => record.user === user).map(({ id }) => this.memory.delete(id).catch(() => {})),
         );
+        await (await this.app)?.clean([]).catch(() => {});
     }
 
     public download(file: VitralFile) {
@@ -497,6 +517,7 @@ export class TransfersStore {
     }
 
     private async recall(user: string) {
+        const app = await this.app;
         const records = await this.memory.take(user);
         const downloads = records.filter((record): record is IDownloadRecord => record.kind === 'download');
 
@@ -514,8 +535,10 @@ export class TransfersStore {
                         id,
                         partSize,
                         done,
-                        open: () => PrivateStore.open(file.name, file.size, createPrivateWorker(), id),
-                        remove: () => PrivateStore.remove(id),
+                        open: () =>
+                            app?.openStore(id, file.size) ??
+                            PrivateStore.open(file.name, file.size, createPrivateWorker(), id),
+                        remove: () => app?.removeStore(id) ?? PrivateStore.remove(id),
                     },
                 ),
                 speed: 0,
@@ -523,7 +546,17 @@ export class TransfersStore {
             });
         });
         this.refresh();
-        await PrivateStore.clean((await this.memory.all()).map(({ id }) => id));
+
+        const all = await this.memory.all();
+        const keep = all.map(({ id }) => id);
+
+        if (app) {
+            const roots = all.flatMap((record) => (record.kind === 'upload' ? record.handles.filter(isRoot) : []));
+
+            await app.clean([...keep, ...roots.map(({ root }) => root)]);
+        } else {
+            await PrivateStore.clean(keep);
+        }
     }
 
     private async drop(id: string) {
@@ -615,8 +648,36 @@ export class TransfersStore {
         }
     }
 
-    private async open() {
-        this.stunUrls ??= this.api.connections.settings().then(({ stunUrls }) => stunUrls);
+    private async loadApp() {
+        const { NativeApp: App } = await import('../../../transfer/app/native-app.class');
+        const app = new App((device) => this.api.connections.node(device));
+
+        app.onDirect = (direct) => this.relay.set(!direct);
+        app.onSaved = (id, name) => this.saved.next({ id, name });
+
+        return app;
+    }
+
+    private async openAgain(handles: Remembered[], entries: IUploadRecord['entries']) {
+        const app = await this.app;
+
+        return app
+            ? app.openAgain(handles as INativeRoot[])
+            : openAgain(handles as FileSystemHandle[], entries);
+    }
+
+    private async open(): Promise<IConnection> {
+        const app = await this.app;
+
+        if (app) {
+            return app.open();
+        }
+
+        this.stunUrls ??= this.api.connections.settings().then(({ stunUrls, appUrl }) => {
+            this.appUrl.set(appUrl);
+
+            return stunUrls;
+        });
 
         try {
             return await RtcConnection.open(
@@ -630,6 +691,12 @@ export class TransfersStore {
     }
 
     private async openStore({ name, size, type }: VitralFile): Promise<IDownloadStore | undefined> {
+        const app = await this.app;
+
+        if (app) {
+            return app.createStore(name, size);
+        }
+
         if (size <= SMALL) {
             return new MemoryStore(name, type);
         }

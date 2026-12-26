@@ -2,6 +2,8 @@ import { getLoggerService } from '@mocks/logger-service.mock';
 import { ADA } from '@mocks/database.mock';
 import { getGuard, serve } from '@mocks/serve.mock';
 
+import { readGrant } from '../../transfer/protocol/grant-token.function';
+import { NODE_LIFE } from '../../transfer/protocol/link.type';
 import { ApiLink } from '../../transfer/service/api-link.class';
 
 import { notFound } from '../crosscutting/common/errors/http-error';
@@ -11,6 +13,7 @@ import { LinkController } from './controllers/link.controller';
 import { ConnectionService } from './services/connection.service';
 
 const stunUrls = ['stun:example.com'];
+const appUrl = 'https://example.com/app';
 const part = { number: 0, blob: 'a'.repeat(32), size: 1, sha256: 'b'.repeat(64) };
 const upload = 'cccccccc-0000-4000-8000-000000000001';
 
@@ -21,8 +24,8 @@ describe('Connections', () => {
     const addPart = vi.fn();
 
     beforeEach(async () => {
-        connections = new ConnectionService({ stunUrls });
-        browser = await serve(new ConnectionsController(connections, { stunUrls }, getGuard()));
+        connections = new ConnectionService({ stunUrls, transferSecret: 'secret' });
+        browser = await serve(new ConnectionsController(connections, { stunUrls, appUrl }, getGuard()));
         internal = await serve(
             new LinkController(connections, { addPart }, { transferSecret: 'secret' }, getLoggerService()),
         );
@@ -32,7 +35,7 @@ describe('Connections', () => {
         const link = new ApiLink(internal.url, 'secret', 5);
         const onOffer = vi.fn(async () => 'answer' as string | undefined);
         await expect(browser.call('GET', '/connections')).resolves.toMatchObject({
-            body: { available: false, stunUrls },
+            body: { available: false, stunUrls, appUrl },
         });
 
         const listening = link.listen({ onOffer, onConnected: () => {}, onLost: () => {} });
@@ -76,6 +79,39 @@ describe('Connections', () => {
         await vi.advanceTimersByTimeAsync(10_000);
         await refused;
         vi.useRealTimers();
+    });
+
+    it('should tell the app where its service is, while it is there', async () => {
+        const endpoint = 'e'.repeat(64);
+        const node = { id: 'a'.repeat(64), relay: 'https://relay/', addresses: ['1.2.3.4:5'], relays: [] };
+        const announce = (body: object, token = 'secret') =>
+            fetch(`${internal.url}/node`, {
+                method: 'PUT',
+                headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+
+        await expect(browser.call('POST', '/connections/node', { endpoint })).resolves.toMatchObject({ status: 503 });
+        await expect(announce(node, 'other')).resolves.toMatchObject({ status: 401 });
+        await expect(announce({ ...node, id: 'me' })).resolves.toMatchObject({ status: 400 });
+        await expect(announce(node)).resolves.toMatchObject({ status: 204 });
+
+        const { status, body } = await browser.call('POST', '/connections/node', { endpoint });
+        expect(status).toBe(200);
+        expect(body).toStrictEqual({ ...node, ticket: expect.any(String) });
+        expect(readGrant((body as { ticket: string }).ticket, 'secret')).toMatchObject({
+            kind: 'connect',
+            user: ADA,
+            endpoint,
+        });
+        await expect(browser.call('POST', '/connections/node', { endpoint: 'x' })).resolves.toMatchObject({
+            status: 400,
+        });
+
+        // It has been silent for too long
+        vi.spyOn(Date, 'now').mockReturnValue(Date.now() + NODE_LIFE + 1);
+        expect(() => connections.access(ADA, endpoint)).toThrow();
+        vi.restoreAllMocks();
     });
 
     it('should note the parts', async () => {

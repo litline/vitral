@@ -30,9 +30,28 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:coverage
 
+  # The transfer service of the app, and what both share. The app itself needs a desktop: scripts/build-app.sh
+  native:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: docker
+    container:
+      image: node:24.24.0-bookworm # the actions need Node
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust
+        run: |
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --component clippy,rustfmt --default-toolchain 1.101.0
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked -p vitral-protocol -p vitral-client -p vitral-service --all-targets -- -D warnings
+      - run: cargo test --locked -p vitral-protocol -p vitral-client -p vitral-service
+
   release:
     if: github.event_name == 'push'
-    needs: test
+    needs: [test, native]
     runs-on: docker
     container:
       image: node:26.15.1-trixie # semantic-release 26 needs Node >= 26.13

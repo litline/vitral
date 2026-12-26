@@ -101,6 +101,9 @@
         "/api/connections": {
             "$ref": "./connections/paths/connections.path.json"
         },
+        "/api/connections/node": {
+            "$ref": "./connections/paths/connections-node.path.json"
+        },
         "/api/admin/people": {
             "$ref": "./admin/paths/people.path.json"
         },

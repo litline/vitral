@@ -7,6 +7,7 @@ export type { Access } from './types/access.type';
 export type { AccessMember } from './types/access-member.type';
 export type { AccessRole } from './types/access-role.type';
 export type { ConnectionSettings } from './types/connection-settings.type';
+export type { NodeAccess } from './types/node-access.type';
 export type { Download } from './types/download.type';
 export type { FileMetadata } from './types/file-metadata.type';
 export type { FilePage } from './types/file-page.type';

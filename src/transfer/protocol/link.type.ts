@@ -16,6 +16,20 @@ export interface IOfferAnswer {
     sdp?: string;
 }
 
+/** `PUT /node`: where the service of the app is. It says it every 10 seconds, and it is written in `native/` */
+export interface INode {
+    /** Its public key: nobody can pretend to be it */
+    id: string;
+    /** The one that puts both sides in contact */
+    relay?: string;
+    addresses: string[];
+    /** The ones to use. None: the public ones of iroh */
+    relays: string[];
+}
+
+/** Without hearing from it for this long, it is not there */
+export const NODE_LIFE = 35_000;
+
 /** `POST /uploads/:id/parts` */
 export interface IStoredPart {
     number: number;

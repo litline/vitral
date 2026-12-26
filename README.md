@@ -5,6 +5,8 @@ A stained glass window is made of coloured pieces, and the light makes the pictu
 
 - **Files go directly** between the browser and the server (WebRTC), in parts, several at once. They never go through
   the tunnel, and no port has to be open.
+- **There is an app, for Linux and Windows.** It is the same web in a window, with QUIC instead of WebRTC: much faster
+  when there is distance or losses, and it saves straight to the disk.
 - **Interrupted transfers go on** where they were: the network, the server, a part that fails or a closed page.
 - **Folders arrive classified.** The browser reads what each file says about itself, offers tags for it, and can take out
   where it was made before uploading.
@@ -40,6 +42,8 @@ npm run start:transfer                    # in another terminal: without it noth
 | `start:transfer`| Builds and runs the transfer service                                |
 | `build`         | Contract, `dist/vitral` (browser and server) and `dist/transfer`    |
 | `start:prod`    | Runs the build                                                      |
+| `start:quic`    | Compiles and runs the transfer service of the app. Needs Rust       |
+| `build:app`     | Installers of the app in `dist/app`. Needs Docker                   |
 | `test`          | `test:server` (server, client and transfers, node) and `test:web` (Angular) |
 | `test:coverage` | Both with coverage, 80% thresholds                                  |
 | `typecheck`     | `tsc --noEmit`, including specs and mocks                           |
@@ -51,11 +55,25 @@ npm run start:transfer                    # in another terminal: without it noth
 | `src/rules/`    | In which folders a file is. The server and the browser use it       |
 | `src/metadata/` | What a file says about itself, and how to take its location out     |
 | `src/server/`   | Express + Inversify, one folder per module                          |
-| `src/transfer/` | `browser/`, `service/`, and the `protocol/` between them            |
+| `src/transfer/` | `browser/`, `service/`, the `protocol/` between them, and `app/`, for the page inside of the app |
+| `native/`       | Rust: the `app`, its transfer `service`, and the `client` and `protocol` they share |
 | `src/block-io/` | Client of Block IO                                                  |
 | `src/ssr/`      | Angular with [Lucernario](https://github.com/xutyxd/lucernario)     |
 | `mocks/`        | Fixtures of the specs (`@mocks/*`)                                  |
 | `deploy/`       | Patch for the repository of the cluster                             |
+
+## The app
+
+It loads the web of Vitral, so it only has to be updated when its Rust changes. The page gets no paths: only names, sizes
+and an id for each file that the user chooses. Only the address of Vitral can use the commands of the app.
+
+```bash
+npm run start:quic                                             # with the server running
+VITRAL_URL=http://localhost:4300 npm run build:app             # for this machine
+npm run build:app                                              # for vitral.xuty.dev
+```
+
+The tests of Rust, in `native/`: `cargo test`. The app itself is not in them because it needs the libraries of the desktop.
 
 Pushing to `main` in Forgejo runs the tests, and releases a version and its image from the commits
 ([Conventional Commits](https://www.conventionalcommits.org)).

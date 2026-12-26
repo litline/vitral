@@ -86,10 +86,37 @@ npm run grant-access -- xuty
 kubectl -n vitral get pods
 ```
 
-Los dos tienen que estar en `1/1`. El de transferencias solo lo está cuando ha conectado con la API.
+Los dos tienen que estar listos. El de transferencias solo lo está cuando ha conectado con la API.
 
 1. Entra en `https://vitral.xuty.dev`, sube un fichero grande y descárgalo.
 2. Repítelo desde el móvil con datos, que es donde la conexión directa puede fallar.
+
+## El servicio de la aplicación
+
+La aplicación usa su propio servicio, `vitral-quic`. Va en la misma imagen y en el mismo pod que el de los navegadores.
+
+1. Sube Vitral a `main` y espera a que Flux ponga la versión nueva. La primera imagen tarda bastante más, porque compila Rust.
+2. **Después**, en la raíz de `xuty-dev`, aplica el parche. Antes no: la imagen anterior no tiene el programa.
+
+```bash
+git pull --rebase && git apply --3way ../../webs/vitral/deploy/quic.patch && git diff --stat HEAD
+```
+
+3. Haz el commit y súbelo. El pod tiene que quedar en `2/2`:
+
+```bash
+kubectl -n vitral logs deploy/vitral-transfer -c quic
+```
+
+Tiene que decir `Connected with the API`. No hay que crear secretos ni abrir puertos.
+
+**Los instaladores** se hacen en tu equipo, con Docker, y quedan en `dist/app`:
+
+```bash
+npm run build:app
+```
+
+Si los publicas en alguna página, ponla en la variable `APP_URL` de `vitral`: se ofrecerá a quien esté en una red donde el navegador no puede conectar.
 
 ## Si algo va mal
 
@@ -99,6 +126,7 @@ Los dos tienen que estar en `1/1`. El de transferencias solo lo está cuando ha 
 | `vitral` se reinicia | `kubectl -n vitral logs deploy/vitral`. Suele ser la base de datos del paso 4 |
 | "Todavía no puedes entrar" | El paso 5. Los permisos se recuerdan 30 segundos |
 | Las transferencias no empiezan | `kubectl -n vitral logs deploy/vitral-transfer`. Tiene que decir `Connected with the API` |
+| La aplicación no transfiere, y la web sí | El contenedor `quic` del mismo pod, con la orden de arriba |
 | "Esta red no permite conectar" | Es la red del dispositivo. Prueba con otra |
 
 **Para quitarlo:** revierte el commit. Flux borra lo de Vitral, pero la base de datos y lo guardado en Block IO se quedan.

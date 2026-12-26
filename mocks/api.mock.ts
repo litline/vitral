@@ -17,7 +17,7 @@ export function getApi() {
         tags: { list: no(), create: no(), update: no(), delete: no() },
         folders: { list: no(), create: no(), update: no(), delete: no() },
         uploads: { list: no(), known: vi.fn().mockResolvedValue([]), create: no(), get: no(), complete: no(), cancel: no() },
-        connections: { settings: no(), connect: no() },
+        connections: { settings: no(), connect: no(), node: no() },
         admin: { people: no(), setQuota: no(), storage: no(), setStorage: no(), access: no() },
     } as unknown as Mocked<Pick<VitralApiClient, keyof VitralApiClient>>;
 }

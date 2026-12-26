@@ -1,6 +1,7 @@
 import { VitralFile } from '../../../package';
 
 import { IFileFacts } from '../picker/file-key.function';
+import { Remembered } from '../picker/picked-file.interface';
 import { IUploadPlan } from '../upload-transfer.class';
 
 interface IRecord {
@@ -19,7 +20,7 @@ export interface IUploadEntry extends IFileFacts {
 /** Files that were chosen at once, and have not arrived yet */
 export interface IUploadRecord extends IRecord {
     kind: 'upload';
-    handles: FileSystemHandle[];
+    handles: Remembered[];
     entries: IUploadEntry[];
 }
 

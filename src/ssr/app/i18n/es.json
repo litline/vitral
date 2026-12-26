@@ -299,6 +299,8 @@
             "failed": "No se ha podido descargar",
             "done": "Descargado"
         },
+        "saved": "«{{name}}» está en tus descargas.",
+        "reveal": "Abrir carpeta",
         "progress": "{{done}} de {{total}}",
         "more": "Y {{count}} más",
         "cancel": "Cancelar",
@@ -315,10 +317,12 @@
             "pick": "Elegir dónde",
             "start": "Descargar"
         },
+        "app": "La aplicación puede conectar en más redes: descárgala.",
         "problems": {
             "offline": "No hay conexión. Seguirá sola cuando vuelva.",
             "unavailable": "El servicio que mueve los ficheros no responde. Se vuelve a intentar.",
-            "blocked": "Esta red no permite conectar directamente. Prueba con otra, por ejemplo con los datos del móvil."
+            "blocked": "Esta red no permite conectar directamente. Prueba con otra, por ejemplo con los datos del móvil.",
+            "relayed": "Esta red no permite conectar directamente. Va por un intermediario, y será más lento."
         },
         "failures": {
             "NOT_FOUND": "Ya no existe.",

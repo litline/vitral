@@ -1,0 +1,37 @@
+{
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "string",
+            "description": "Public key of the service"
+        },
+        "relay": {
+            "type": "string",
+            "description": "The one that puts both sides in contact"
+        },
+        "addresses": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "description": "Where it can be reached directly"
+        },
+        "relays": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "description": "The ones to use. None: the public ones of iroh"
+        },
+        "ticket": {
+            "type": "string",
+            "description": "Permission to connect"
+        }
+    },
+    "required": [
+        "id",
+        "addresses",
+        "relays",
+        "ticket"
+    ]
+}

@@ -295,13 +295,34 @@ Medido en el portátil con una red simulada, sin límite de ancho de banda. Desc
 | **Si no logran verse** | Ninguno: se avisa | No gastar dinero |
 
 - **iroh** es una librería en Rust, como Block IO, con licencia MIT o Apache. Hace el *hole punching* y cifra. También se usa desde Node. En el navegador [solo funciona con intermediario][iroh-web], por eso la web necesita WebRTC.
-- **La aplicación sería Tauri:** la misma web de Angular en una ventana, con un núcleo en Rust. Sirve para escritorio y móvil. Electron también valdría, pero pesa más.
+- **La aplicación es Tauri:** la misma web de Angular en una ventana, con un núcleo en Rust. Sirve para escritorio y móvil. Electron también valdría, pero pesa más.
 - **Sin intermediario de pago.** El TURN de Cloudflare da 1.000 GB gratis al mes, pero después [no se corta: cobra 0,05 $ por GB][turn], y solo ofrece [avisos por correo][alerts]. Queda descartado.
-- **Si no hay conexión directa, se dice claro:** "esta red no permite conectar con Vitral, prueba con otra wifi o con datos". Cuando exista la aplicación, se ofrecerá también.
+- **Si no hay conexión directa, se dice claro:** "esta red no permite conectar con Vitral, prueba con otra wifi o con datos". Si `APP_URL` dice dónde está la aplicación, se ofrece también.
 - **La aplicación ayuda, pero no lo garantiza:** choca con la misma red. Su ventaja es que iroh tiene [intermediarios públicos gratuitos, con velocidad limitada][iroh-relay]. Los datos pasan cifrados.
 - **Primero la web, después la aplicación.** El código de transferencias pide "la parte 7 del fichero X" y no sabe por qué camino llega.
 
 En los dos casos, bajar desde fuera nunca irá más rápido que la subida de tu fibra.
+
+### La aplicación, hecha
+
+Una ventana (Tauri) que carga la web de siempre. Lo que cambia es quién mueve los bytes: Rust, del disco a la red, sin pasar por la página.
+
+- **Otro servicio junto al de los navegadores**, también en Rust: `vitral-service`. Mismas firmas, misma API interna, misma imagen.
+- **BBR en lugar de Cubic.** Simulado con la librería real, en Mbps:
+
+| Red simulada | Cubic (lo normal) | BBR (lo elegido) |
+|---|---|---|
+| 300 Mbps, 20 ms, con pérdidas | 51 | **263** |
+| 100 Mbps, 50 ms, 1 % de pérdidas | 42 | **87** |
+| Sin límite, 40 ms, 0,1 % de pérdidas | 520 | **968** |
+
+- **La aplicación entera, sin distancia:** 76 MB/s de subida y 64 de bajada, con un portátil de 2017 haciendo de los dos extremos. El límite era su procesador. Guardando en su disco, 39.
+- **No abre puertos:** UPnP va desactivado. Y las direcciones no se publican en el servicio de nombres de iroh: solo las da la API, a quien ha entrado.
+- **Cada dispositivo tiene su pase**, firmado por la API para su clave. El pase de otro no sirve.
+- **La página nunca ve rutas del disco**, solo un identificador de lo que eliges. Y solo la dirección de Vitral puede pedir algo a la aplicación.
+- **En Linux depende del servicio nuevo:** su ventana (WebKitGTK) no tiene WebRTC.
+
+**Los intermediarios (relays).** Hace falta uno para que los dos lados se pongan en contacto. Después los datos van directos y, solo si no se puede, pasan por él, cifrados. Por defecto se usan los públicos de iroh; `RELAY_URLS` pone otros. Un relay **tiene que poder alcanzarse desde fuera**, así que una Raspberry Pi en casa, sin puertos abiertos, no sirve: tendría que estar en otro sitio con un puerto abierto.
 
 ### Descartado
 
@@ -393,7 +414,7 @@ Mismo stack y organización que Bia: Angular con SSR y Lucernario, Express, Inve
 | 1 | Entrar, subir, bajar, cuotas, administración y despliegue de pruebas | ✅ Un fichero de 10 GB fue y volvió idéntico, con tres cortes en cada sentido. **Terminada**, a falta de desplegar |
 | 2 | Etiquetas, editor, carpetas, raíz y papelera | ✅ Cada regla de la sección 2 tiene su prueba, y el SQL y el navegador dicen lo mismo con reglas al azar. **Terminada** |
 | 3 | Reanudar tras cerrar, subir carpetas, metadatos, quitar la ubicación de las fotos | ✅ Una carpeta con fotos, vídeo, música y un PDF llegó idéntica y clasificada, y una subida y una bajada siguieron tras cerrar la página. **Terminada**, a falta de ver el permiso de Chrome y las fotos de Android en un equipo real |
-| 4 | Aplicación de escritorio, con QUIC | Va más rápido que la web en la misma red |
+| 4 | Aplicación para Linux y Windows, con QUIC. Después, Android | ✅ En Linux: carpetas, cortes, pausas y descargas, con contenido idéntico. **Falta** medirla contra la web en una red real, y probar Windows |
 | 5 | En el clúster, de verdad | Lo usas tú a diario. **Con copias de seguridad antes de guardar algo único** |
 
 ### En el clúster
@@ -403,7 +424,7 @@ En su propio *namespace*, `vitral`. Los manifiestos y los pasos están en [despl
 - El servicio de transferencias usa la red del nodo (`hostNetwork`). Desde ahí llega a Block IO y a un puerto interno de la API que ningún pod alcanza.
 - De los pods, solo la API llega a Block IO, para borrar y limpiar.
 - Block IO pide una clave (`ACCESS_TOKEN`). Con un servicio en la red del nodo dejó de ser opcional.
-- **Faltan las copias de seguridad**, de la base de datos y de Block IO. Hasta entonces, nada único.
+- **Faltan las copias de seguridad**, de la base de datos y de Block IO: esperan a los SSD nuevos. Hasta entonces, nada único.
 
 [cf-terms]: https://www.cloudflare.com/service-specific-terms-application-services/
 [cf-video]: https://developers.cloudflare.com/fundamentals/reference/policies-compliances/delivering-videos-with-cloudflare/

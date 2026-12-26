@@ -12,6 +12,7 @@ import { getScreen } from '@mocks/screen.mock';
 import { Upload, UploadCreate } from '@package';
 import { SessionStore } from '@common/stores/session.store';
 
+import { NativeApp } from '../../../transfer/app/native-app.class';
 import { IUploadRecord } from '../../../transfer/browser/memory/memory-record.type';
 import { TransferMemory } from '../../../transfer/browser/memory/transfer-memory.class';
 import { Patch } from '../../../metadata/patch.type';
@@ -467,6 +468,29 @@ describe('Files', () => {
             await screen.press('Subir de nuevo');
             expect(upload.mock.lastCall![0]).toStrictEqual([{ file: files[1], path: 'Fotos' }]);
             expect(screen.text()).not.toContain('no se han subido otra vez');
+        });
+
+        it('should take from the app what is chosen and what is dropped', async () => {
+            vi.stubGlobal('isTauri', true);
+            const picked = (name: string) => ({
+                files: [{ file: new File(['a'], name), path: '' }],
+                handles: [{ root: 'r1' }],
+            });
+            const pick = vi.spyOn(NativeApp.prototype, 'pick').mockResolvedValue(picked('chosen.jpg'));
+            const onDrop = vi.spyOn(NativeApp.prototype, 'onDrop').mockResolvedValue();
+            vi.spyOn(NativeApp.prototype, 'clean').mockResolvedValue();
+            const screen = await open();
+            await vi.waitFor(() => expect(onDrop).toHaveBeenCalled());
+            const upload = vi.spyOn(TestBed.inject(TransfersStore), 'upload').mockReturnValue([]);
+
+            await screen.press('Subir carpeta');
+            await vi.waitFor(() => expect(upload.mock.lastCall![0][0].file.name).toBe('chosen.jpg'));
+            expect(pick).toHaveBeenCalledWith(true);
+            expect(upload.mock.lastCall![1]).toStrictEqual([{ root: 'r1' }]);
+
+            onDrop.mock.lastCall![0](picked('dropped.jpg'));
+            await vi.waitFor(() => expect(upload.mock.lastCall![0][0].file.name).toBe('dropped.jpg'));
+            vi.unstubAllGlobals();
         });
 
         it.each([

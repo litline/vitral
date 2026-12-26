@@ -299,6 +299,8 @@
             "failed": "Download failed",
             "done": "Downloaded"
         },
+        "saved": "“{{name}}” is in your downloads.",
+        "reveal": "Open folder",
         "progress": "{{done}} of {{total}}",
         "more": "And {{count}} more",
         "cancel": "Cancel",
@@ -315,10 +317,12 @@
             "pick": "Choose where",
             "start": "Download"
         },
+        "app": "The app can connect in more networks: download it.",
         "problems": {
             "offline": "There is no connection. It will go on by itself when it is back.",
             "unavailable": "The service that moves the files is not responding. Trying again.",
-            "blocked": "This network does not allow direct connections. Try another one, such as mobile data."
+            "blocked": "This network does not allow direct connections. Try another one, such as mobile data.",
+            "relayed": "This network does not let connect directly. It goes through a relay, and it will be slower."
         },
         "failures": {
             "NOT_FOUND": "It no longer exists.",

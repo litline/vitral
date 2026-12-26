@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { inject, injectable } from 'inversify';
 
-import { ConnectionSettings } from '../../../package';
+import { ConnectionSettings, NodeAccess } from '../../../package';
 
 import { AuthTokens, IGuard } from '../../auth';
 import { currentUser } from '../../auth/functions/current-user.function';
@@ -21,6 +21,13 @@ const DESCRIPTION = {
     additionalProperties: false,
 };
 
+const ENDPOINT = {
+    type: 'object',
+    properties: { endpoint: { type: 'string', pattern: '^[0-9a-f]{64}$' } },
+    required: ['endpoint'],
+    additionalProperties: false,
+};
+
 @injectable()
 export class ConnectionsController implements IHTTPController {
     public readonly path = '/connections';
@@ -29,7 +36,7 @@ export class ConnectionsController implements IHTTPController {
 
     constructor(
         @inject(TransfersTokens.IConnectionService) private readonly connectionService: IConnectionService,
-        @inject(CommonTokens.IEnvironmentService) private readonly environment: Pick<IEnvironmentService, 'stunUrls'>,
+        @inject(CommonTokens.IEnvironmentService) private readonly environment: Pick<IEnvironmentService, 'stunUrls' | 'appUrl'>,
         @inject(AuthTokens.IGuard) guard: IGuard,
     ) {
         this.middlewares = { before: [guard.use] };
@@ -40,6 +47,12 @@ export class ConnectionsController implements IHTTPController {
                 action: this.connect.bind(this),
                 middlewares: { before: [new ValidateBody(DESCRIPTION)] },
             },
+            {
+                method: EHTTPMethod.POST,
+                path: '/node',
+                action: this.node.bind(this),
+                middlewares: { before: [new ValidateBody(ENDPOINT)] },
+            },
         ];
     }
 
@@ -47,6 +60,7 @@ export class ConnectionsController implements IHTTPController {
         const settings: ConnectionSettings = {
             available: this.connectionService.available,
             stunUrls: this.environment.stunUrls,
+            appUrl: this.environment.appUrl,
         };
 
         await new HTTPResponse(settings, {}).reply(response);
@@ -56,5 +70,11 @@ export class ConnectionsController implements IHTTPController {
         const sdp = await this.connectionService.connect(currentUser(response).id, body.sdp);
 
         await new HTTPResponse({ sdp }, {}).reply(response);
+    }
+
+    public async node({ body }: Request, response: Response) {
+        const access: NodeAccess = this.connectionService.access(currentUser(response).id, body.endpoint);
+
+        await new HTTPResponse(access, {}).reply(response);
     }
 }

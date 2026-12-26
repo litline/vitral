@@ -162,6 +162,12 @@ export class UploadTransfer extends Transfer {
     protected async move(connection: IConnection, request: IPartRequest) {
         const start = request.part * this.partSize;
         const length = partLength(this.size, this.partSize, request.part);
+
+        if (connection.sendFile) {
+            await connection.sendFile(request, { file: this.file, offset: start, length, patches: this.patches });
+            return;
+        }
+
         const data = new Uint8Array(await this.file.slice(start, start + length).arrayBuffer());
 
         applyPatches(data, start, this.patches);

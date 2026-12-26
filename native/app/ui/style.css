@@ -1,0 +1,28 @@
+:root {
+    color-scheme: light dark;
+    background: light-dark(#e9f1f4, #1d2630);
+    color: light-dark(#1d2630, #e6eef2);
+    font: 1.125rem/1.5 system-ui, sans-serif;
+}
+
+body {
+    display: grid;
+    min-height: 100vh;
+    margin: 0;
+    place-items: center;
+}
+
+main {
+    padding: 2rem;
+    text-align: center;
+}
+
+button {
+    padding: 0.75rem 1.5rem;
+    border: 0;
+    border-radius: 2rem;
+    background: light-dark(#23566b, #cfe8f3);
+    color: light-dark(#fff, #12303c);
+    font: inherit;
+    cursor: pointer;
+}

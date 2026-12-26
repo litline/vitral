@@ -1,12 +1,14 @@
 import { inject, injectable } from 'inversify';
 import { randomUUID } from 'node:crypto';
 
-import { IOffer } from '../../../transfer/protocol/link.type';
+import { signGrant } from '../../../transfer/protocol/grant-token.function';
+import { INode, IOffer, NODE_LIFE } from '../../../transfer/protocol/link.type';
 
 import { CommonTokens, IEnvironmentService } from '../../crosscutting/common';
 import { unavailable } from '../../crosscutting/common/errors/http-error';
 
-import { IConnectionService } from '../interfaces/connection.service.interface';
+import { grantExpiration } from '../functions/grant-expiration.function';
+import { IConnectionService, INodeAccess } from '../interfaces/connection.service.interface';
 
 /** Asking the STUN servers takes less than a second. When one does not answer, up to 3 */
 const TIMEOUT = 10_000;
@@ -18,8 +20,11 @@ export class ConnectionService implements IConnectionService {
     private readonly services: ((offer: IOffer) => void)[] = [];
     private readonly waiting = new Map<string, (sdp?: string) => void>();
 
+    private node?: INode & { at: number };
+
     constructor(
-        @inject(CommonTokens.IEnvironmentService) private readonly environment: Pick<IEnvironmentService, 'stunUrls'>,
+        @inject(CommonTokens.IEnvironmentService)
+        private readonly environment: Pick<IEnvironmentService, 'stunUrls' | 'transferSecret'>,
     ) {}
 
     public get available() {
@@ -59,5 +64,25 @@ export class ConnectionService implements IConnectionService {
 
     public answer(id: string, sdp?: string) {
         this.waiting.get(id)?.(sdp);
+    }
+
+    public announce(node: INode) {
+        this.node = { ...node, at: Date.now() };
+    }
+
+    public access(user: string, endpoint: string): INodeAccess {
+        if (!this.node || Date.now() - this.node.at > NODE_LIFE) {
+            throw unavailable('The transfer service of the app');
+        }
+
+        const { at: _at, ...node } = this.node;
+
+        return {
+            ...node,
+            ticket: signGrant(
+                { kind: 'connect', user, endpoint, exp: grantExpiration() },
+                this.environment.transferSecret,
+            ),
+        };
     }
 }

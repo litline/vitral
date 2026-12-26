@@ -16,7 +16,12 @@ const MAX_CARDS = 5;
     imports: [LcAlert, TranslocoPipe, TransferCard],
     template: `
         @if (problem(); as problem) {
-            <lc-alert color="tertiary" icon="info">{{ 'transfers.problems.' + problem | transloco }}</lc-alert>
+            <lc-alert color="tertiary" icon="info">
+                {{ 'transfers.problems.' + problem | transloco }}
+                @if (problem === 'blocked' && transfers.appUrl(); as appUrl) {
+                    <a [href]="appUrl" target="_blank" rel="noopener">{{ 'transfers.app' | transloco }}</a>
+                }
+            </lc-alert>
         }
         @for (item of cards(); track item.id) {
             <app-transfer-card [item]="item" />
@@ -34,13 +39,21 @@ const MAX_CARDS = 5;
         p {
             margin: 0;
         }
+
+        a {
+            color: inherit;
+        }
     `,
 })
 export class TransferList {
-    private readonly transfers = inject(TransfersStore);
+    protected readonly transfers = inject(TransfersStore);
 
     protected readonly problem = computed(() => {
         const state = this.transfers.state();
+
+        if (state === 'working' && this.transfers.relayed()) {
+            return 'relayed';
+        }
 
         return state === 'offline' || state === 'unavailable' || state === 'blocked' ? state : undefined;
     });
