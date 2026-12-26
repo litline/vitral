@@ -43,7 +43,7 @@ export class UploadService implements IUploadService {
             // Without a date it could be another file with the same name and size
             const [same] = await transaction.query<IUploadRow>(
                 `select ${COLUMNS} from uploads
-                 where owner_id = $1 and name = $2 and size = $3 and modified_at = $4 limit 1`,
+                 where owner_id = $1 and original_name = $2 and size = $3 and modified_at = $4 limit 1`,
                 [userId, name, size, modifiedAt ?? null],
             );
 
@@ -53,8 +53,8 @@ export class UploadService implements IUploadService {
 
             await this.quotaService.reserve(transaction, userId, size);
             const [created] = await transaction.query<IUploadRow>(
-                `insert into uploads (id, owner_id, name, size, media_type, modified_at, part_size)
-                 values ($1, $2, $3, $4, $5, $6, $7) returning ${COLUMNS}`,
+                `insert into uploads (id, owner_id, name, original_name, size, media_type, modified_at, part_size)
+                 values ($1, $2, $3, $3, $4, $5, $6, $7) returning ${COLUMNS}`,
                 [randomUUID(), userId, name, size, type, modifiedAt ?? null, PART_SIZE],
             );
 
@@ -141,8 +141,10 @@ export class UploadService implements IUploadService {
             }
 
             const [file] = await transaction.query<IFileRow>(
-                `insert into files (id, owner_id, name, size, media_type, modified_at, blob_id)
-                 select id, owner_id, name, size, media_type, modified_at, $2 from uploads where id = $1
+                `insert into files
+                    (id, owner_id, name, size, media_type, modified_at, description, tag_ids, ready, blob_id)
+                 select id, owner_id, name, size, media_type, modified_at, description, tag_ids, ready, $2
+                 from uploads where id = $1
                  returning ${FILE_COLUMNS}`,
                 [id, blob.id],
             );

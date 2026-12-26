@@ -25,6 +25,18 @@
             "description": "Files of the user"
         },
         {
+            "name": "Tags",
+            "description": "What is known about each file"
+        },
+        {
+            "name": "Folders",
+            "description": "Rules over the tags. Nothing is kept inside of a folder"
+        },
+        {
+            "name": "Trash",
+            "description": "Files that are not in any other place"
+        },
+        {
             "name": "Uploads",
             "description": "Files that are arriving"
         },
@@ -52,6 +64,24 @@
         },
         "/api/files/{id}/download": {
             "$ref": "./files/paths/download.path.json"
+        },
+        "/api/trash": {
+            "$ref": "./files/paths/trash.path.json"
+        },
+        "/api/trash/restore": {
+            "$ref": "./files/paths/trash-restore.path.json"
+        },
+        "/api/tags": {
+            "$ref": "./tags/paths/tags.path.json"
+        },
+        "/api/tags/{id}": {
+            "$ref": "./tags/paths/tag.path.json"
+        },
+        "/api/folders": {
+            "$ref": "./folders/paths/folders.path.json"
+        },
+        "/api/folders/{id}": {
+            "$ref": "./folders/paths/folder.path.json"
         },
         "/api/uploads": {
             "$ref": "./uploads/paths/uploads.path.json"

@@ -1,6 +1,6 @@
 # Vitral: diseño de la v1
 
-Estado: **aprobado**, 2026-12-25. Fases 0 y 1 terminadas. Falta desplegar la versión de pruebas ([cómo](despliegue.md)).
+Estado: **aprobado**, 2026-12-25. Fases 0, 1 y 2 terminadas. La 1 se está desplegando ([cómo](despliegue.md)).
 
 Lo marcado con 🔶, si aparece, es una propuesta pendiente de tu visto bueno. Lo demás está aceptado.
 
@@ -53,6 +53,17 @@ Se lee: *fotos, de 2025 o 2026, que no estén en Privado*. En la base de datos v
 **"Sin clasificar" significa que no sale en ninguna carpeta**, no que no tenga etiquetas.
 Con etiquetas automáticas todo fichero tendría alguna, y esa lista estaría siempre vacía.
 Basta con mirar las carpetas de la raíz, porque una subcarpeta nunca añade nada.
+
+Lo que está en "Por preparar" tampoco sale en ninguna carpeta ni en "sin clasificar".
+
+### Dónde se decide
+
+La regla está escrita dos veces, y una prueba con reglas al azar compara el resultado de las dos:
+
+- **En SQL**, para listar los ficheros de una carpeta (`folder-condition.function.ts`).
+- **En TypeScript** (`src/rules`), para contar los de todas a la vez y para que el editor avise antes de guardar.
+
+Al nombrar carpetas que nombran a otras, una regla puede crecer sin fin. Hay un tope de 500 condiciones, y al pasarlo no deja guardar.
 
 ### Borrar
 
@@ -290,11 +301,10 @@ Lo que decide no es solo la velocidad: cuotas, ciclos y borrados necesitan trans
 
 | Tabla | Qué guarda |
 |---|---|
-| `files` | Dueño, nombre, descripción, tamaño, tipo, fechas, `tag_ids int[]`, `metadata jsonb`, blob, estado, `trashed_at` |
+| `files` | Dueño, nombre, descripción, tamaño, tipo, fechas, `tag_ids int[]`, blob, `ready` (si ya se preparó), `trashed_at`. En la fase 3, `metadata jsonb` |
 | `tags` | Dueño, nombre (único por dueño), color |
 | `folders` | Dueño, padre, nombre, `rule jsonb` |
-| `uploads`, `upload_parts` | Subidas a medias y los blobs de cada parte |
-| `quotas` | Límite, usado y reservado por persona |
+| `uploads`, `upload_parts` | Subidas a medias y los blobs de cada parte. También lo que se escribe mientras suben, y `original_name`, para reconocer el fichero aunque se renombre |
 | `blob_deletions` | Blobs pendientes de borrar en Block IO |
 
 El precio de la lista: PostgreSQL no vigila que cada etiqueta exista. Al borrar una, hay que quitarla de sus ficheros en la misma transacción.
@@ -350,7 +360,7 @@ Mismo stack y organización que Bia: Angular con SSR y Lucernario, Express, Inve
 |---|---|---|
 | 0 | Pruebas de riesgo: P2P real, y guardar ficheros grandes | ✅ Conexión directa del móvil con el clúster. ✅ 5 GB guardados en Chrome y Firefox de escritorio, y en Chrome para Android. **Terminada** |
 | 1 | Entrar, subir, bajar, cuotas, administración y despliegue de pruebas | ✅ Un fichero de 10 GB fue y volvió idéntico, con tres cortes en cada sentido. **Terminada**, a falta de desplegar |
-| 2 | Etiquetas, editor, carpetas, raíz y papelera | Las reglas de la sección 2 tienen sus pruebas |
+| 2 | Etiquetas, editor, carpetas, raíz y papelera | ✅ Cada regla de la sección 2 tiene su prueba, y el SQL y el navegador dicen lo mismo con reglas al azar. **Terminada** |
 | 3 | Reanudar tras cerrar, subir carpetas, metadatos, quitar la ubicación de las fotos | Subir una carpeta de fotos y encontrarla ya clasificada |
 | 4 | Aplicación de escritorio, con QUIC | Va más rápido que la web en la misma red |
 | 5 | En el clúster, de verdad | Lo usas tú a diario. **Con copias de seguridad antes de guardar algo único** |

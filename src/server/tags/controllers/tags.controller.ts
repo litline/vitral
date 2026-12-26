@@ -1,0 +1,98 @@
+import { Request, Response } from 'express';
+import { inject, injectable } from 'inversify';
+
+import { Hue } from '../../../package';
+
+import { AuthTokens, IGuard } from '../../auth';
+import { currentUser } from '../../auth/functions/current-user.function';
+import { ValidateBody, ValidateParams } from '../../crosscutting/common/middlewares';
+import {
+    CreatedHTTPResponse,
+    HTTPResponse,
+    NoContentHTTPResponse,
+} from '../../crosscutting/http-server/classes/responses';
+import { EHTTPMethod } from '../../crosscutting/http-server/enums/http-method.enum';
+import { IHTTPController, IHTTPRoute } from '../../crosscutting/http-server/interfaces';
+
+import { ITagService } from '../interfaces/tag.service.interface';
+import { TagsTokens } from '../tags.tokens';
+
+/** The ones of Lucernario */
+const HUES: Hue[] = [
+    'sky',
+    'water',
+    'sage',
+    'lime',
+    'honey',
+    'peach',
+    'coral',
+    'rose',
+    'mauve',
+    'mist',
+];
+
+const PARAMS = {
+    type: 'object',
+    // It fits in an int of the database
+    properties: { id: { type: 'string', pattern: '^[1-9]\\d{0,8}$' } },
+    required: ['id'],
+};
+const TAG = {
+    type: 'object',
+    properties: { name: { type: 'string', minLength: 1, maxLength: 64 }, hue: { enum: HUES } },
+    additionalProperties: false,
+};
+
+@injectable()
+export class TagsController implements IHTTPController {
+    public readonly path = '/tags';
+    public readonly middlewares;
+    public readonly routes: IHTTPRoute[];
+
+    constructor(
+        @inject(TagsTokens.ITagService) private readonly tagService: ITagService,
+        @inject(AuthTokens.IGuard) guard: IGuard,
+    ) {
+        const params = new ValidateParams(PARAMS);
+
+        this.middlewares = { before: [guard.use] };
+        this.routes = [
+            { method: EHTTPMethod.GET, action: this.list.bind(this) },
+            {
+                method: EHTTPMethod.POST,
+                action: this.create.bind(this),
+                middlewares: { before: [new ValidateBody({ ...TAG, required: ['name', 'hue'] })] },
+            },
+            {
+                method: EHTTPMethod.PATCH,
+                path: '/:id',
+                action: this.update.bind(this),
+                middlewares: { before: [params, new ValidateBody({ ...TAG, minProperties: 1 })] },
+            },
+            {
+                method: EHTTPMethod.DELETE,
+                path: '/:id',
+                action: this.delete.bind(this),
+                middlewares: { before: [params] },
+            },
+        ];
+    }
+
+    public async list(_request: Request, response: Response) {
+        await new HTTPResponse(await this.tagService.list(currentUser(response).id), {}).reply(response);
+    }
+
+    public async create({ body }: Request, response: Response) {
+        await new CreatedHTTPResponse(await this.tagService.create(currentUser(response).id, body)).reply(response);
+    }
+
+    public async update({ params, body }: Request, response: Response) {
+        await this.tagService.update(currentUser(response).id, Number(params['id']), body);
+        await new NoContentHTTPResponse().reply(response);
+    }
+
+    public async delete({ params }: Request, response: Response) {
+        await this.tagService.delete(currentUser(response).id, Number(params['id']));
+        await new NoContentHTTPResponse().reply(response);
+    }
+}

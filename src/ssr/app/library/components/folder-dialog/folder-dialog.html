@@ -1,0 +1,63 @@
+<form #form="ngForm" (ngSubmit)="save()">
+    <lc-dialog-header>
+        <h2 lcDialogTitle>{{ (data.folder ? 'folders.edit' : 'folders.new') | transloco }}</h2>
+    </lc-dialog-header>
+    <lc-dialog-content>
+        @if (failure()) {
+            <lc-alert color="error" icon="error">{{ failure() | transloco }}</lc-alert>
+        }
+        <lc-form-field>
+            <lc-label>{{ 'files.name' | transloco }}</lc-label>
+            <input lcInput name="name" required maxlength="100" pattern=".*\S.*" [(ngModel)]="name" />
+        </lc-form-field>
+        <lc-form-field>
+            <lc-label>{{ 'folders.place' | transloco }}</lc-label>
+            <lc-select name="parent" [(ngModel)]="parentId">
+                <lc-option value="">{{ 'files.title' | transloco }}</lc-option>
+                @for (folder of folders(); track folder.id) {
+                    <lc-option [value]="folder.id">{{ library.pathText(folder) }}</lc-option>
+                }
+            </lc-select>
+            @if (parentId()) {
+                <lc-hint>{{ 'folders.narrow' | transloco }}</lc-hint>
+            }
+        </lc-form-field>
+
+        <p class="lc-body-sm vitral-muted">{{ 'folders.rule.text' | transloco }}</p>
+        @for (group of groups(); track $index) {
+            @if (!$first) {
+                <p class="folder-dialog__and lc-label-lg">{{ 'folders.rule.and' | transloco }}</p>
+            }
+            <div class="folder-dialog__group">
+                <app-item-picker
+                    [label]="'folders.rule.any' | transloco"
+                    [folders]="folders()"
+                    [items]="group"
+                    (itemsChange)="change($index, $event)"
+                />
+                @if (groups().length > 1) {
+                    <button lc-button="text" type="button" size="sm" (click)="remove($index)">
+                        {{ 'folders.rule.remove' | transloco }}
+                    </button>
+                }
+            </div>
+        }
+        <button lc-button type="button" class="folder-dialog__add" (click)="add()">
+            <lc-icon>add</lc-icon> {{ 'folders.rule.add' | transloco }}
+        </button>
+        <app-item-picker [label]="'folders.rule.none' | transloco" [folders]="folders()" [(items)]="none" />
+
+        @if (valid()) {
+            <div class="folder-dialog__preview" aria-live="polite">
+                <lc-sheets size="sm" [all]="drawing().all" [none]="drawing().none" />
+                <p class="lc-body-md">{{ library.describe(rule()) }}</p>
+            </div>
+        }
+    </lc-dialog-content>
+    <lc-dialog-actions>
+        <button lc-button="text" type="button" (click)="ref.close()">{{ 'cancel' | transloco }}</button>
+        <button lc-button="filled" type="submit" [disabled]="form.invalid || !valid() || saving()">
+            {{ 'save' | transloco }}
+        </button>
+    </lc-dialog-actions>
+</form>

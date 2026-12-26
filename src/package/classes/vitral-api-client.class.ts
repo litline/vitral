@@ -1,22 +1,32 @@
 import createClient, { type Client } from 'openapi-fetch';
 
-import type { paths } from '../../openapi/specification';
+import type { operations, paths } from '../../openapi/specification';
 
 import type { IVitralApiClientOptions } from '../interfaces/vitral-api-client-options.interface';
 import type { Access } from '../types/access.type';
 import type { ConnectionSettings } from '../types/connection-settings.type';
 import type { Download } from '../types/download.type';
 import type { FilePage } from '../types/file-page.type';
+import type { FilesUpdate } from '../types/files-update.type';
+import type { Folder } from '../types/folder.type';
+import type { FolderCreate } from '../types/folder-create.type';
+import type { FolderUpdate } from '../types/folder-update.type';
 import type { HealthCheck } from '../types/health-check.type';
+import type { Library } from '../types/library.type';
 import type { Me } from '../types/me.type';
 import type { Person } from '../types/person.type';
 import type { Storage } from '../types/storage.type';
 import type { StorageUpdate } from '../types/storage-update.type';
-import type { UploadCreate } from '../types/upload-create.type';
+import type { Tag } from '../types/tag.type';
+import type { TagCreate } from '../types/tag-create.type';
+import type { TagUpdate } from '../types/tag-update.type';
 import type { Upload } from '../types/upload.type';
+import type { UploadCreate } from '../types/upload-create.type';
 import type { VitralFile } from '../types/vitral-file.type';
 
 import { VitralApiError } from './vitral-api-error.class';
+
+export type FilesQuery = NonNullable<operations['getFiles']['parameters']['query']>;
 
 /** Client of the API of Vitral. Calls that are not successful are rejected with a `VitralApiError` */
 export class VitralApiClient {
@@ -39,13 +49,43 @@ export class VitralApiClient {
     }
 
     public readonly files = {
-        list: (query: { after?: string; limit?: number } = {}): Promise<FilePage> =>
+        list: (query: FilesQuery = {}): Promise<FilePage> =>
             this.answer(this.client.GET('/api/files', { params: { query } })),
+        /** They are left prepared, also without any other change. They can be uploads that have not finished */
+        update: (body: FilesUpdate): Promise<void> => this.answer(this.client.PATCH('/api/files', { body })),
+        /** For ever, and only from the trash */
         delete: (id: string): Promise<void> =>
             this.answer(this.client.DELETE('/api/files/{id}', { params: { path: { id } } })),
         /** Permission to ask the transfer service for its parts */
         download: (id: string): Promise<Download> =>
             this.answer(this.client.POST('/api/files/{id}/download', { params: { path: { id } } })),
+    };
+
+    public readonly trash = {
+        add: (ids: string[]): Promise<void> => this.answer(this.client.POST('/api/trash', { body: { ids } })),
+        restore: (ids: string[]): Promise<void> =>
+            this.answer(this.client.POST('/api/trash/restore', { body: { ids } })),
+        /** For ever */
+        empty: (): Promise<void> => this.answer(this.client.DELETE('/api/trash')),
+    };
+
+    public readonly tags = {
+        list: (): Promise<Tag[]> => this.answer(this.client.GET('/api/tags')),
+        create: (body: TagCreate): Promise<Tag> => this.answer(this.client.POST('/api/tags', { body })),
+        update: (id: number, body: TagUpdate): Promise<void> =>
+            this.answer(this.client.PATCH('/api/tags/{id}', { params: { path: { id } }, body })),
+        delete: (id: number): Promise<void> =>
+            this.answer(this.client.DELETE('/api/tags/{id}', { params: { path: { id } } })),
+    };
+
+    public readonly folders = {
+        list: (): Promise<Library> => this.answer(this.client.GET('/api/folders')),
+        create: (body: FolderCreate): Promise<Folder> => this.answer(this.client.POST('/api/folders', { body })),
+        update: (id: string, body: FolderUpdate): Promise<void> =>
+            this.answer(this.client.PATCH('/api/folders/{id}', { params: { path: { id } }, body })),
+        /** Also its subfolders. The files stay */
+        delete: (id: string): Promise<void> =>
+            this.answer(this.client.DELETE('/api/folders/{id}', { params: { path: { id } } })),
     };
 
     public readonly uploads = {

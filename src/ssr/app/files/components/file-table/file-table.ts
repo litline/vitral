@@ -1,0 +1,82 @@
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+
+import { TranslocoPipe } from '@jsverse/transloco';
+
+import { LcButton, LcIconButton } from '@xutyxd/lucernario/button';
+import { LcCheckbox } from '@xutyxd/lucernario/checkbox';
+import { LcIcon } from '@xutyxd/lucernario/icon';
+import { LC_TABLE } from '@xutyxd/lucernario/table';
+import { LcTag, LcTagSet } from '@xutyxd/lucernario/tag';
+
+import { VitralFile } from '@package';
+
+import { fileIcon } from '@common/functions/file-icon.function';
+import { BytesPipe } from '@common/pipes/bytes.pipe';
+
+import { LibraryStore } from '../../../library/library.store';
+
+/** Files with their tags. What is chosen can be changed at once */
+@Component({
+    selector: 'app-file-table',
+    imports: [
+        ...LC_TABLE,
+        BytesPipe,
+        DatePipe,
+        LcButton,
+        LcCheckbox,
+        LcIcon,
+        LcIconButton,
+        LcTag,
+        LcTagSet,
+        TranslocoPipe,
+    ],
+    templateUrl: './file-table.html',
+    styleUrl: './file-table.scss',
+})
+export class FileTable {
+    public readonly files = input.required<VitralFile[]>();
+    /** There they can only go back, or be deleted for ever */
+    public readonly trash = input(false);
+
+    public readonly edited = output<VitralFile[]>();
+    public readonly trashed = output<VitralFile[]>();
+    public readonly restored = output<VitralFile[]>();
+    public readonly deleted = output<VitralFile>();
+    public readonly downloaded = output<VitralFile>();
+
+    protected readonly library = inject(LibraryStore);
+    protected readonly columns = ['select', 'name', 'date', 'size', 'actions'];
+    protected readonly icon = fileIcon;
+    protected readonly trackById = (_: number, { id }: VitralFile) => id;
+
+    private readonly chosen = signal<ReadonlySet<string>>(new Set());
+    /** Only what is still on the screen */
+    protected readonly selected = computed(() => this.files().filter(({ id }) => this.chosen().has(id)));
+
+    protected isSelected({ id }: VitralFile) {
+        return this.chosen().has(id);
+    }
+
+    protected toggle({ id }: VitralFile) {
+        this.chosen.update((ids) => {
+            const next = new Set(ids);
+
+            if (!next.delete(id)) {
+                next.add(id);
+            }
+
+            return next;
+        });
+    }
+
+    protected toggleAll() {
+        const all = this.selected().length === this.files().length;
+
+        this.chosen.set(new Set(all ? [] : this.files().map(({ id }) => id)));
+    }
+
+    protected clear() {
+        this.chosen.set(new Set());
+    }
+}

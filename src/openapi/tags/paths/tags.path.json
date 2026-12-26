@@ -1,0 +1,77 @@
+{
+    "get": {
+        "tags": [
+            "Tags"
+        ],
+        "operationId": "getTags",
+        "summary": "Tags of the user, by name",
+        "responses": {
+            "200": {
+                "description": "Done",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "../models/tag.model.json"
+                            }
+                        }
+                    }
+                }
+            },
+            "401": {
+                "$ref": "../../common/responses/unauthorized.response.json"
+            },
+            "403": {
+                "$ref": "../../common/responses/forbidden.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            }
+        }
+    },
+    "post": {
+        "tags": [
+            "Tags"
+        ],
+        "operationId": "createTag",
+        "summary": "Creates a tag. `TAG_EXISTS`: there is one with that name, whatever its capital letters",
+        "requestBody": {
+            "required": true,
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "$ref": "../requests/tag-create.request.json"
+                    }
+                }
+            }
+        },
+        "responses": {
+            "201": {
+                "description": "Done",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "../models/tag.model.json"
+                        }
+                    }
+                }
+            },
+            "400": {
+                "$ref": "../../common/responses/bad-request.response.json"
+            },
+            "401": {
+                "$ref": "../../common/responses/unauthorized.response.json"
+            },
+            "403": {
+                "$ref": "../../common/responses/forbidden.response.json"
+            },
+            "409": {
+                "$ref": "../../common/responses/conflict.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            }
+        }
+    }
+}

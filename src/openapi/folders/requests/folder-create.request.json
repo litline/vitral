@@ -1,0 +1,26 @@
+{
+    "type": "object",
+    "properties": {
+        "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+        },
+        "parentId": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "uuid"
+        },
+        "rule": {
+            "$ref": "../models/folder-rule.model.json"
+        }
+    },
+    "required": [
+        "name",
+        "parentId",
+        "rule"
+    ],
+    "additionalProperties": false
+}

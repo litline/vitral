@@ -9,6 +9,9 @@
     },
     "error": "No se ha podido hacer. Vuelve a intentarlo.",
     "saved": "Guardado",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "undo": "Deshacer",
     "account": {
         "menu": "Cuenta",
         "profile": "Tu cuenta",
@@ -40,21 +43,163 @@
         "more": "Ver más",
         "space": "Tu espacio",
         "empty": {
-            "title": "Aún no hay ficheros",
-            "text": "Arrástralos aquí, o pulsa Subir."
-        },
-        "delete": {
-            "label": "Borrar {{name}}",
-            "title": "Borrar el fichero",
-            "text": "«{{name}}» se borrará para siempre. No se puede recuperar.",
-            "confirm": "Borrar",
-            "cancel": "Cancelar"
+            "root": {
+                "title": "Aún no hay ficheros",
+                "text": "Arrástralos aquí, o pulsa Subir."
+            },
+            "classified": {
+                "title": "Todo está clasificado",
+                "text": "Cada fichero está en alguna carpeta."
+            },
+            "folder": {
+                "title": "Nada por ahora",
+                "text": "Lo que cumpla su regla aparecerá aquí solo."
+            },
+            "drafts": {
+                "title": "No queda nada por preparar",
+                "text": "Lo que subas sin preparar te esperará aquí."
+            },
+            "trash": {
+                "title": "La papelera está vacía",
+                "text": "Lo que borres se quedará aquí 30 días."
+            }
         },
         "unfinished": {
             "title": "Subida sin terminar",
             "text": "Elige otra vez el mismo fichero y seguirá donde se quedó.",
             "cancel": "Descartar",
             "choose": "Elegir"
+        },
+        "path": "Dónde estás",
+        "places": "Otros sitios",
+        "unclassified": "Sin clasificar",
+        "inside": "Ficheros",
+        "selection": "Con los seleccionados",
+        "selected": "Seleccionados: {{count}}",
+        "prepare": "Etiquetar",
+        "clear": "Quitar selección",
+        "all": "Seleccionar todos",
+        "select": "Seleccionar {{name}}"
+    },
+    "places": {
+        "root": {
+            "title": "Ficheros",
+            "text": "Tus carpetas, y lo que todavía no está en ninguna."
+        },
+        "drafts": {
+            "title": "Por preparar",
+            "text": "Subidos sin nombre ni etiquetas. No aparecen en las carpetas hasta que los prepares."
+        },
+        "trash": {
+            "title": "Papelera",
+            "text": "Se borra sola a los 30 días. Mientras tanto, sigue ocupando tu espacio."
+        }
+    },
+    "picker": {
+        "tags": "Busca o crea una etiqueta",
+        "both": "Etiqueta o carpeta",
+        "create": "Crear «{{name}}»"
+    },
+    "editor": {
+        "one": "Preparar el fichero",
+        "many": "Preparar {{count}} ficheros",
+        "uploading": "Puedes hacerlo mientras se sube. Si lo dejas para luego, estará en «Por preparar».",
+        "description": "Descripción",
+        "some": "Solo en algunos",
+        "enter": "Aparecerá en {{names}}.",
+        "leave": "Dejará de estar en {{names}}.",
+        "unclassified": "No estará en ninguna carpeta: lo verás en «Sin clasificar».",
+        "later": "Más tarde"
+    },
+    "folders": {
+        "new": "Nueva carpeta",
+        "edit": "Editar la carpeta",
+        "place": "Dentro de",
+        "narrow": "Solo elegirá entre lo que ya tiene esa carpeta.",
+        "rule": {
+            "text": "Elige qué ficheros aparecen en ella. Los nuevos entrarán solos.",
+            "any": "Tiene alguna de estas",
+            "and": "y además",
+            "none": "No tiene ninguna de estas",
+            "add": "Añadir condición",
+            "remove": "Quitar condición",
+            "except": "{{all}}, menos lo de {{none}}",
+            "everything_except": "Todo menos lo de {{none}}"
+        },
+        "missing": {
+            "title": "Esta carpeta ya no existe",
+            "text": "Los ficheros que mostraba siguen en Vitral."
+        },
+        "inUse": "No se puede borrar: la usan las reglas de {{names}}.",
+        "delete": {
+            "title": "Borrar la carpeta",
+            "text": "«{{name}}» dejará de existir. Sus ficheros no se borran.",
+            "confirm": "Borrar"
+        },
+        "deleteAll": {
+            "title": "Borrar la carpeta",
+            "text": "«{{name}}» dejará de existir, y también las que tiene dentro ({{count}}). Sus ficheros no se borran.",
+            "confirm": "Borrar"
+        }
+    },
+    "tags": {
+        "title": "Etiquetas",
+        "text": "Con ellas las carpetas saben qué mostrar.",
+        "new": "Nueva etiqueta",
+        "edit": "Editar la etiqueta",
+        "editOne": "Editar {{name}}",
+        "color": "Color",
+        "files": "Ficheros",
+        "folders": "Carpetas que la usan",
+        "none": "Todavía no hay etiquetas. También puedes crearlas al preparar un fichero.",
+        "inUse": "No se puede borrar: la usan las reglas de {{names}}.",
+        "delete": {
+            "label": "Borrar {{name}}",
+            "title": "Borrar la etiqueta",
+            "text": "«{{name}}» se quitará de los ficheros que la tienen ({{count}}). Los ficheros no se borran.",
+            "confirm": "Borrar"
+        },
+        "hues": {
+            "sky": "Cielo",
+            "water": "Agua",
+            "sage": "Salvia",
+            "lime": "Lima",
+            "honey": "Miel",
+            "peach": "Melocotón",
+            "coral": "Coral",
+            "rose": "Rosa",
+            "mauve": "Malva",
+            "mist": "Niebla"
+        }
+    },
+    "trash": {
+        "move": "A la papelera",
+        "moveOne": "Mover a la papelera {{name}}",
+        "movedOne": "«{{name}}» está en la papelera",
+        "movedMany": "{{count}} ficheros en la papelera",
+        "restore": "Restaurar",
+        "restoreOne": "Restaurar {{name}}",
+        "date": "Borrado",
+        "delete": {
+            "label": "Borrar para siempre {{name}}",
+            "title": "Borrar para siempre",
+            "text": "«{{name}}» no se podrá recuperar.",
+            "confirm": "Borrar"
+        },
+        "empty": {
+            "title": "Vaciar la papelera",
+            "text": "Se borrará para siempre todo lo que hay en ella. No se puede recuperar.",
+            "confirm": "Vaciar"
+        }
+    },
+    "library": {
+        "errors": {
+            "FOLDER_CYCLE": "Esa carpeta depende de esta. Elige otra.",
+            "FOLDER_EXISTS": "Ya hay una carpeta con ese nombre en el mismo sitio.",
+            "FOLDER_IN_USE": "No se puede borrar: la usa otra carpeta.",
+            "RULE_TOO_LONG": "Las reglas dependen de demasiadas carpetas. Simplifícalas.",
+            "TAG_EXISTS": "Ya hay una etiqueta con ese nombre.",
+            "TAG_IN_USE": "No se puede borrar: la usa una carpeta."
         }
     },
     "transfers": {

@@ -10,7 +10,6 @@ import { DEFAULT_LANGUAGE, LANGUAGES } from '@common/i18n/language.const';
 import { provideLanguage } from '@common/i18n/language.provider';
 import { provideLcIntlTranslations } from '@common/i18n/lc-intl.provider';
 import { provideApi } from '@common/providers/api.provider';
-import { provideStyleLoader } from '@common/providers/style-loader.provider';
 
 import { routes } from './app.routes';
 import { AppTranslocoLoader } from './transloco-loader';
@@ -33,6 +32,5 @@ export const appConfig: ApplicationConfig = {
         }),
         provideLanguage(),
         provideLcIntlTranslations(),
-        provideStyleLoader(),
     ],
 };

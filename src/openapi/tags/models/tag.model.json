@@ -1,0 +1,25 @@
+{
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "integer",
+            "minimum": 1
+        },
+        "name": {
+            "type": "string"
+        },
+        "hue": {
+            "$ref": "./hue.model.json"
+        },
+        "files": {
+            "type": "integer",
+            "description": "How many have it, without the ones in the trash"
+        }
+    },
+    "required": [
+        "id",
+        "name",
+        "hue",
+        "files"
+    ]
+}

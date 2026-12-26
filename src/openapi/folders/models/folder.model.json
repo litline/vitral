@@ -1,0 +1,33 @@
+{
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "string",
+            "format": "uuid"
+        },
+        "name": {
+            "type": "string"
+        },
+        "parentId": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "uuid"
+        },
+        "rule": {
+            "$ref": "./folder-rule.model.json"
+        },
+        "files": {
+            "type": "integer",
+            "description": "How many are in it"
+        }
+    },
+    "required": [
+        "id",
+        "name",
+        "parentId",
+        "rule",
+        "files"
+    ]
+}

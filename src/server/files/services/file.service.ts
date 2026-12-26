@@ -1,12 +1,15 @@
 import { inject, injectable } from 'inversify';
 
+import { FilesQuery, FilesUpdate } from '../../../package';
 import { PART_SIZE } from '../../../transfer/protocol/parts.function';
 import { signGrant } from '../../../transfer/protocol/grant-token.function';
 
 import { CommonTokens, IEnvironmentService } from '../../crosscutting/common';
 import { HTTPError, notFound } from '../../crosscutting/common/errors/http-error';
+import { toName } from '../../crosscutting/common/functions/to-name.function';
 import { DatabaseTokens, IDatabase } from '../../crosscutting/database';
-import { IBlobDeletionService, StorageTokens } from '../../storage';
+import { FoldersTokens, IFolderService } from '../../folders';
+import { lockPerson } from '../../people/functions/lock-person.function';
 import { grantExpiration } from '../../transfers/functions/grant-expiration.function';
 
 import { FILE_COLUMNS, IFileRow, toFile } from '../functions/to-file.function';
@@ -18,43 +21,96 @@ const PAGE = 100;
 export class FileService implements IFileService {
     constructor(
         @inject(DatabaseTokens.IDatabase) private readonly database: IDatabase,
-        @inject(StorageTokens.IBlobDeletionService) private readonly deletions: IBlobDeletionService,
+        @inject(FoldersTokens.IFolderService) private readonly folderService: Pick<IFolderService, 'condition'>,
         @inject(CommonTokens.IEnvironmentService)
         private readonly environment: Pick<IEnvironmentService, 'transferSecret'>,
     ) {}
 
     /** The cursor is the date, in microseconds, and the id: new files do not move the pages that are left */
-    public async list(userId: string, { after, limit = PAGE }: { after?: string; limit?: number }) {
+    public async list(userId: string, { after, limit = PAGE, in: place, folder }: FilesQuery) {
         const [, date, id] = /^(\d+)_([0-9a-f-]{36})$/.exec(after ?? '') ?? [];
 
         if (after && !id) {
             throw new HTTPError(400, 'BAD_REQUEST', '"after" is not of any page');
         }
 
+        const params: unknown[] = [userId, date ?? null, id ?? null, limit + 1];
+        const trash = place === 'trash';
+        const column = trash ? 'trashed_at' : 'created_at';
+        const conditions = [trash ? 'trashed_at is not null' : 'trashed_at is null'];
+
+        if (!trash) {
+            conditions.push(place === 'drafts' ? 'not ready' : 'ready');
+        }
+
+        if (folder || place === 'unclassified') {
+            conditions.push(await this.folderService.condition(userId, folder, params));
+        }
+
         const rows = await this.database.query<IFileRow & { cursor: string }>(
-            `select ${FILE_COLUMNS}, (extract(epoch from created_at) * 1000000)::bigint || '_' || id as cursor
-             from files where owner_id = $1
-                and ($2::bigint is null or (created_at, id) < (timestamptz 'epoch' + $2 * interval '1 microsecond', $3::uuid))
-             order by created_at desc, id desc limit $4`,
-            [userId, date ?? null, id ?? null, limit + 1],
+            `select ${FILE_COLUMNS}, (extract(epoch from ${column}) * 1000000)::bigint || '_' || id as cursor
+             from files where owner_id = $1 and ${conditions.join(' and ')}
+                and ($2::bigint is null or (${column}, id) < (timestamptz 'epoch' + $2 * interval '1 microsecond', $3::uuid))
+             order by ${column} desc, id desc limit $4`,
+            params,
         );
         const page = rows.slice(0, limit);
 
         return { data: page.map(toFile), ...(rows.length > limit && { next: page.at(-1)!.cursor }) };
     }
 
-    public async delete(userId: string, id: string) {
-        await this.database.transaction(async (transaction) => {
-            const [file] = await transaction.query<{ blob: string }>(
-                'delete from files where id = $1 and owner_id = $2 returning blob_id as blob',
-                [id, userId],
-            );
+    public async update(userId: string, changes: FilesUpdate) {
+        const { ids, name, description, addTags = [], removeTags = [] } = changes;
 
-            if (!file) {
-                throw notFound('File');
+        if (ids.length > 1 && (name !== undefined || description !== undefined)) {
+            throw new HTTPError(400, 'BAD_REQUEST', 'The name and the description are only for one file');
+        }
+
+        await this.database.transaction(async (transaction) => {
+            // No tag is deleted meanwhile
+            await lockPerson(transaction, userId);
+            const known = await transaction.query('select id from tags where owner_id = $1 and id = any($2::int[])', [
+                userId,
+                addTags,
+            ]);
+
+            if (known.length < new Set(addTags).size) {
+                throw notFound('Tag');
             }
 
-            await this.deletions.add(transaction, [file.blob]);
+            let changed = 0;
+
+            // First the uploads: one that finishes meanwhile is already a file for the second
+            for (const [table, condition] of [
+                ['uploads', 'true'],
+                ['files', 'trashed_at is null'],
+            ]) {
+                const rows = await transaction.query(
+                    `update ${table} set
+                        name = coalesce($3, name),
+                        description = coalesce($4, description),
+                        tag_ids = array(
+                            select distinct tag from unnest(tag_ids || $5::int[]) as tag
+                            where tag <> all($6::int[]) order by tag
+                        ),
+                        ready = true
+                     where owner_id = $1 and id = any($2::uuid[]) and ${condition} returning id`,
+                    [
+                        userId,
+                        ids,
+                        name === undefined ? null : toName(name),
+                        description?.trim() ?? null,
+                        addTags,
+                        removeTags,
+                    ],
+                );
+
+                changed += rows.length;
+            }
+
+            if (!changed) {
+                throw notFound('File');
+            }
         });
     }
 

@@ -1,4 +1,4 @@
-export { VitralApiClient } from './classes/vitral-api-client.class';
+export { type FilesQuery, VitralApiClient } from './classes/vitral-api-client.class';
 export { VitralApiError } from './classes/vitral-api-error.class';
 
 export type { IVitralApiClientOptions } from './interfaces/vitral-api-client-options.interface';
@@ -9,11 +9,22 @@ export type { AccessRole } from './types/access-role.type';
 export type { ConnectionSettings } from './types/connection-settings.type';
 export type { Download } from './types/download.type';
 export type { FilePage } from './types/file-page.type';
+export type { FilesUpdate } from './types/files-update.type';
+export type { Folder } from './types/folder.type';
+export type { FolderCreate } from './types/folder-create.type';
+export type { FolderRule } from './types/folder-rule.type';
+export type { FolderUpdate } from './types/folder-update.type';
 export type { HealthCheck } from './types/health-check.type';
+export type { Hue } from './types/hue.type';
+export type { Library } from './types/library.type';
 export type { Me } from './types/me.type';
 export type { Person } from './types/person.type';
+export type { RuleItem } from './types/rule-item.type';
 export type { Storage } from './types/storage.type';
 export type { StorageUpdate } from './types/storage-update.type';
+export type { Tag } from './types/tag.type';
+export type { TagCreate } from './types/tag-create.type';
+export type { TagUpdate } from './types/tag-update.type';
 export type { Upload } from './types/upload.type';
 export type { UploadCreate } from './types/upload-create.type';
 export type { VitralFile } from './types/vitral-file.type';

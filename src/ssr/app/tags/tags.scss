@@ -1,0 +1,33 @@
+.tags__path {
+    margin-bottom: 10px;
+}
+
+.tags__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.tags__table {
+    margin: 22px -16px 0;
+}
+
+.tags__folders {
+    a {
+        margin-inline-end: 12px;
+    }
+
+    @media (max-width: 699px) {
+        display: none;
+    }
+}
+
+.tags__actions {
+    white-space: nowrap;
+}
+
+.tags__none {
+    margin-top: 28px;
+}

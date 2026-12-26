@@ -25,6 +25,24 @@
             "type": "string",
             "description": "Last change of the original file",
             "format": "date-time"
+        },
+        "description": {
+            "type": "string"
+        },
+        "tagIds": {
+            "type": "array",
+            "items": {
+                "type": "integer"
+            }
+        },
+        "ready": {
+            "type": "boolean",
+            "description": "`false`: nobody has prepared it since it was uploaded, and it is in no folder"
+        },
+        "trashedAt": {
+            "type": "string",
+            "description": "Only in the trash. It is deleted 30 days after this",
+            "format": "date-time"
         }
     },
     "required": [
@@ -32,6 +50,9 @@
         "name",
         "size",
         "type",
-        "createdAt"
+        "createdAt",
+        "description",
+        "tagIds",
+        "ready"
     ]
 }

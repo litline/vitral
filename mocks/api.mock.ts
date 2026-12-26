@@ -11,7 +11,10 @@ export function getApi() {
     return {
         healthCheck: no(),
         me: no(),
-        files: { list: no(), delete: no(), download: no() },
+        files: { list: no(), update: no(), delete: no(), download: no() },
+        trash: { add: no(), restore: no(), empty: no() },
+        tags: { list: no(), create: no(), update: no(), delete: no() },
+        folders: { list: no(), create: no(), update: no(), delete: no() },
         uploads: { list: no(), create: no(), get: no(), complete: no(), cancel: no() },
         connections: { settings: no(), connect: no() },
         admin: { people: no(), setQuota: no(), storage: no(), setStorage: no(), access: no() },

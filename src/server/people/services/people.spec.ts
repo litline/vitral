@@ -17,7 +17,8 @@ describe('People and their space', () => {
         );
     const upload = (owner: string, size: number) =>
         database.query(
-            `insert into uploads (id, owner_id, name, size, part_size) values (gen_random_uuid(), $1, 'a', $2, 1)`,
+            `insert into uploads (id, owner_id, name, original_name, size, part_size)
+             values (gen_random_uuid(), $1, 'a', 'a', $2, 1)`,
             [owner, size],
         );
 

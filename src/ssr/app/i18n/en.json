@@ -9,6 +9,9 @@
     },
     "error": "It could not be done. Try again.",
     "saved": "Saved",
+    "save": "Save",
+    "cancel": "Cancel",
+    "undo": "Undo",
     "account": {
         "menu": "Account",
         "profile": "Your account",
@@ -40,21 +43,163 @@
         "more": "Show more",
         "space": "Your space",
         "empty": {
-            "title": "No files yet",
-            "text": "Drag them here, or press Upload."
-        },
-        "delete": {
-            "label": "Delete {{name}}",
-            "title": "Delete file",
-            "text": "“{{name}}” will be deleted for good. It can't be recovered.",
-            "confirm": "Delete",
-            "cancel": "Cancel"
+            "root": {
+                "title": "There are no files yet",
+                "text": "Drag them here, or press Upload."
+            },
+            "classified": {
+                "title": "Everything is classified",
+                "text": "Every file is in some folder."
+            },
+            "folder": {
+                "title": "Nothing for now",
+                "text": "Whatever meets its rule will show up here by itself."
+            },
+            "drafts": {
+                "title": "Nothing left to prepare",
+                "text": "What you upload without preparing will wait for you here."
+            },
+            "trash": {
+                "title": "The trash is empty",
+                "text": "What you delete will stay here for 30 days."
+            }
         },
         "unfinished": {
             "title": "Unfinished upload",
             "text": "Choose the same file again and it will go on where it stopped.",
             "cancel": "Discard",
             "choose": "Choose"
+        },
+        "path": "Where you are",
+        "places": "Other places",
+        "unclassified": "Unclassified",
+        "inside": "Files",
+        "selection": "With the selected ones",
+        "selected": "Selected: {{count}}",
+        "prepare": "Tag",
+        "clear": "Clear selection",
+        "all": "Select all",
+        "select": "Select {{name}}"
+    },
+    "places": {
+        "root": {
+            "title": "Files",
+            "text": "Your folders, and what is not in any of them yet."
+        },
+        "drafts": {
+            "title": "To prepare",
+            "text": "Uploaded without a name or tags. They are not in the folders until you prepare them."
+        },
+        "trash": {
+            "title": "Trash",
+            "text": "It is emptied by itself after 30 days. Until then, it still takes up your space."
+        }
+    },
+    "picker": {
+        "tags": "Find or create a tag",
+        "both": "Tag or folder",
+        "create": "Create “{{name}}”"
+    },
+    "editor": {
+        "one": "Prepare the file",
+        "many": "Prepare {{count}} files",
+        "uploading": "You can do it while it uploads. If you leave it for later, it will be in “To prepare”.",
+        "description": "Description",
+        "some": "Only in some",
+        "enter": "It will show up in {{names}}.",
+        "leave": "It will no longer be in {{names}}.",
+        "unclassified": "It will not be in any folder: you will see it in “Unclassified”.",
+        "later": "Later"
+    },
+    "folders": {
+        "new": "New folder",
+        "edit": "Edit the folder",
+        "place": "Inside of",
+        "narrow": "It will only choose from what that folder already has.",
+        "rule": {
+            "text": "Choose which files show up in it. New ones will come in by themselves.",
+            "any": "Has any of these",
+            "and": "and also",
+            "none": "Has none of these",
+            "add": "Add condition",
+            "remove": "Remove condition",
+            "except": "{{all}}, except {{none}}",
+            "everything_except": "Everything except {{none}}"
+        },
+        "missing": {
+            "title": "This folder no longer exists",
+            "text": "The files it showed are still in Vitral."
+        },
+        "inUse": "It can not be deleted: the rules of {{names}} use it.",
+        "delete": {
+            "title": "Delete the folder",
+            "text": "“{{name}}” will no longer exist. Its files are not deleted.",
+            "confirm": "Delete"
+        },
+        "deleteAll": {
+            "title": "Delete the folder",
+            "text": "“{{name}}” will no longer exist, nor the ones inside of it ({{count}}). Their files are not deleted.",
+            "confirm": "Delete"
+        }
+    },
+    "tags": {
+        "title": "Tags",
+        "text": "With them, folders know what to show.",
+        "new": "New tag",
+        "edit": "Edit the tag",
+        "editOne": "Edit {{name}}",
+        "color": "Color",
+        "files": "Files",
+        "folders": "Folders that use it",
+        "none": "There are no tags yet. You can also create them when you prepare a file.",
+        "inUse": "It can not be deleted: the rules of {{names}} use it.",
+        "delete": {
+            "label": "Delete {{name}}",
+            "title": "Delete the tag",
+            "text": "“{{name}}” will be taken off the files that have it ({{count}}). The files are not deleted.",
+            "confirm": "Delete"
+        },
+        "hues": {
+            "sky": "Sky",
+            "water": "Water",
+            "sage": "Sage",
+            "lime": "Lime",
+            "honey": "Honey",
+            "peach": "Peach",
+            "coral": "Coral",
+            "rose": "Rose",
+            "mauve": "Mauve",
+            "mist": "Mist"
+        }
+    },
+    "trash": {
+        "move": "To the trash",
+        "moveOne": "Move {{name}} to the trash",
+        "movedOne": "“{{name}}” is in the trash",
+        "movedMany": "{{count}} files in the trash",
+        "restore": "Restore",
+        "restoreOne": "Restore {{name}}",
+        "date": "Deleted",
+        "delete": {
+            "label": "Delete {{name}} for ever",
+            "title": "Delete for ever",
+            "text": "“{{name}}” can not be recovered.",
+            "confirm": "Delete"
+        },
+        "empty": {
+            "title": "Empty the trash",
+            "text": "Everything in it will be deleted for ever. It can not be recovered.",
+            "confirm": "Empty"
+        }
+    },
+    "library": {
+        "errors": {
+            "FOLDER_CYCLE": "That folder depends on this one. Choose another.",
+            "FOLDER_EXISTS": "There is already a folder with that name in the same place.",
+            "FOLDER_IN_USE": "It can not be deleted: another folder uses it.",
+            "RULE_TOO_LONG": "The rules depend on too many folders. Make them simpler.",
+            "TAG_EXISTS": "There is already a tag with that name.",
+            "TAG_IN_USE": "It can not be deleted: a folder uses it."
         }
     },
     "transfers": {

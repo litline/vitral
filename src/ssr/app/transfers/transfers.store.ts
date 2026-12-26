@@ -82,11 +82,12 @@ export class TransfersStore {
         PrivateStore.clean().catch(() => {});
     }
 
+    /** They start at once. What is returned knows its id of the API later, when its turn arrives */
     public upload(files: File[]) {
-        files.forEach((file) => {
+        return files.map((file) => {
             const { create, complete, cancel } = this.api.uploads;
 
-            this.add(
+            return this.add(
                 (onChange) =>
                     new UploadTransfer(file, { create, complete, cancel }, this.queue, onChange, (uploaded) =>
                         this.uploaded.next(uploaded),
@@ -182,13 +183,15 @@ export class TransfersStore {
         }
     }
 
-    private add(create: (onChange: (status: boolean) => void) => Transfer) {
+    private add<T extends Transfer>(create: (onChange: (status: boolean) => void) => T) {
         const transfer = create((status) => this.changed(status));
 
         this.entries.push({ transfer, speed: 0, measured: { at: Date.now(), bytes: 0 } });
         this.fresh.push(transfer);
         this.refresh();
         this.next();
+
+        return transfer;
     }
 
     private next() {

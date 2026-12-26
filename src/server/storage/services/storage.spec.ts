@@ -22,8 +22,8 @@ describe('Cleaning', () => {
     const pending = () => database.query('select blob_id as id from blob_deletions order by blob_id');
     const upload = async (days: number) => {
         await database.query(
-            `insert into uploads (id, owner_id, name, size, part_size, updated_at)
-             values ($1, $2, 'a', 2, 1, now() - make_interval(days => $3))`,
+            `insert into uploads (id, owner_id, name, original_name, size, part_size, updated_at)
+             values ($1, $2, 'a', 'a', 2, 1, now() - make_interval(days => $3))`,
             [UPLOAD, ADA, days],
         );
         await database.query(`insert into upload_parts values ($1, 0, 'of-upload', 'hash')`, [UPLOAD]);

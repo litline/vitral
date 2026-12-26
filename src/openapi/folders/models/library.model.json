@@ -1,0 +1,28 @@
+{
+    "type": "object",
+    "properties": {
+        "folders": {
+            "type": "array",
+            "items": {
+                "$ref": "./folder.model.json"
+            }
+        },
+        "unclassified": {
+            "type": "integer",
+            "description": "Files that are in no folder"
+        },
+        "drafts": {
+            "type": "integer",
+            "description": "Files that nobody has prepared since they were uploaded"
+        },
+        "trash": {
+            "type": "integer"
+        }
+    },
+    "required": [
+        "folders",
+        "unclassified",
+        "drafts",
+        "trash"
+    ]
+}

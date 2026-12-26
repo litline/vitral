@@ -25,6 +25,30 @@
                     "maximum": 200,
                     "default": 100
                 }
+            },
+            {
+                "name": "in",
+                "in": "query",
+                "required": false,
+                "schema": {
+                    "type": "string",
+                    "enum": [
+                        "unclassified",
+                        "drafts",
+                        "trash"
+                    ]
+                },
+                "description": "Only the ones of a place. Without it, all of them but drafts and trash"
+            },
+            {
+                "name": "folder",
+                "in": "query",
+                "required": false,
+                "schema": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "description": "Only the ones in this folder"
             }
         ],
         "responses": {
@@ -46,6 +70,46 @@
             },
             "403": {
                 "$ref": "../../common/responses/forbidden.response.json"
+            },
+            "404": {
+                "$ref": "../../common/responses/not-found.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            }
+        }
+    },
+    "patch": {
+        "tags": [
+            "Files"
+        ],
+        "operationId": "updateFiles",
+        "summary": "Changes files and leaves them prepared. They can be uploads that have not finished: the file will have the changes",
+        "requestBody": {
+            "required": true,
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "$ref": "../requests/files-update.request.json"
+                    }
+                }
+            }
+        },
+        "responses": {
+            "204": {
+                "description": "Done"
+            },
+            "400": {
+                "$ref": "../../common/responses/bad-request.response.json"
+            },
+            "401": {
+                "$ref": "../../common/responses/unauthorized.response.json"
+            },
+            "403": {
+                "$ref": "../../common/responses/forbidden.response.json"
+            },
+            "404": {
+                "$ref": "../../common/responses/not-found.response.json"
             },
             "500": {
                 "$ref": "../../common/responses/internal-server-error.response.json"

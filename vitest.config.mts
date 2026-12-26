@@ -11,7 +11,7 @@ export default defineConfig({
     test: {
         globals: true,
         environment: 'node',
-        include: ['src/{block-io,package,server,transfer}/**/*.spec.ts'],
+        include: ['src/{block-io,package,rules,server,transfer}/**/*.spec.ts'],
         mockReset: true,
         // Each file with a database starts a PostgreSQL of its own
         hookTimeout: 60_000,
@@ -25,7 +25,7 @@ export default defineConfig({
             },
             provider: 'v8',
             reporter: ['text', 'html', 'cobertura', 'clover'],
-            include: ['src/{block-io,package,server,transfer}/**/*.ts'],
+            include: ['src/{block-io,package,rules,server,transfer}/**/*.ts'],
             exclude: [
                 '**/*.spec.ts',
                 '**/*.interface.ts',

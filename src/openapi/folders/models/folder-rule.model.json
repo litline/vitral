@@ -1,0 +1,42 @@
+{
+    "type": "object",
+    "properties": {
+        "all": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "Every one has to be met",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "any": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "items": {
+                            "$ref": "./rule-item.model.json"
+                        },
+                        "description": "With one is enough"
+                    }
+                },
+                "required": [
+                    "any"
+                ],
+                "additionalProperties": false
+            }
+        },
+        "none": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+                "$ref": "./rule-item.model.json"
+            },
+            "description": "Whoever has one of these is out"
+        }
+    },
+    "required": [
+        "all",
+        "none"
+    ],
+    "additionalProperties": false,
+    "description": "Which files are in a folder. A subfolder also needs whatever its parent needs"
+}

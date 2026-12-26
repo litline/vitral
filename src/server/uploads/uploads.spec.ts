@@ -96,6 +96,25 @@ describe('Uploads', () => {
         expect(blockIo.join).toHaveBeenCalledTimes(1);
     });
 
+    it('should keep what was prepared meanwhile, and still recognise the file', async () => {
+        const { id } = await service.create(ADA, file);
+        await part(id, 0);
+        await database.query(
+            `update uploads set name = 'Playa', description = 'Una tarde', tag_ids = '{7}', ready = true where id = $1`,
+            [id],
+        );
+        await expect(service.create(ADA, file)).resolves.toMatchObject({ id, parts: [0] });
+        await part(id, 1);
+        await part(id, 2);
+
+        await expect(service.complete(ADA, id)).resolves.toMatchObject({
+            name: 'Playa',
+            description: 'Una tarde',
+            tagIds: [7],
+            ready: true,
+        });
+    });
+
     it('should keep everything when Block IO fails', async () => {
         const { id } = await service.create(ADA, file);
         await Promise.all([0, 1, 2].map((number) => part(id, number)));
@@ -116,6 +135,9 @@ describe('Uploads', () => {
         await expect(service.complete(ADA, id)).resolves.toStrictEqual({
             id,
             name: 'empty',
+            description: '',
+            tagIds: [],
+            ready: false,
             size: 0,
             type: '',
             createdAt: expect.any(String),

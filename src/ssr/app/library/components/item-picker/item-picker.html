@@ -1,0 +1,40 @@
+<lc-form-field>
+    <lc-label>{{ label() }}</lc-label>
+    <lc-icon lcPrefix>sell</lc-icon>
+    <input
+        #input
+        lcInput
+        autocomplete="off"
+        maxlength="100"
+        [placeholder]="(folders().length ? 'picker.both' : 'picker.tags') | transloco"
+        [lcAutocomplete]="options"
+        (input)="query.set(input.value)"
+    />
+</lc-form-field>
+<lc-autocomplete #options autoActiveFirstOption (optionSelected)="pick($any($event.option.value())); input.value = ''">
+    @for (tag of found().tags; track tag.id) {
+        <lc-option [value]="{ tag: tag.id }"
+            ><lc-tag size="sm" [hue]="tag.hue">{{ tag.name }}</lc-tag></lc-option
+        >
+    }
+    @for (folder of found().folders; track folder.id) {
+        <lc-option [value]="{ folder: folder.id }">
+            <lc-icon class="picker__folder" [size]="18">folder</lc-icon>{{ library.pathText(folder) }}
+        </lc-option>
+    }
+    @if (fresh()) {
+        <lc-option [value]="fresh()">{{ 'picker.create' | transloco: { name: fresh() } }}</lc-option>
+    }
+</lc-autocomplete>
+@if (items().length) {
+    <lc-tag-set>
+        @for (item of items(); track item) {
+            <lc-tag size="sm" removable [hue]="library.hue(item)" (removed)="remove(item)">
+                @if ('folder' in item) {
+                    <lc-icon class="picker__folder" [size]="16">folder</lc-icon>
+                }
+                {{ library.name(item) }}
+            </lc-tag>
+        }
+    </lc-tag-set>
+}

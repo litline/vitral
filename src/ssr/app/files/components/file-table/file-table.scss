@@ -1,0 +1,76 @@
+:host {
+    display: block;
+    margin-inline: -16px;
+}
+
+.file-table__bar {
+    position: sticky;
+    z-index: 2;
+    top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 16px 8px;
+    padding: 8px 8px 8px 18px;
+    border-radius: 24px;
+    background: color-mix(in oklab, var(--lc-surface-solid), var(--lc-primary) 12%);
+
+    span {
+        margin-inline-end: auto;
+    }
+}
+
+.file-table__select {
+    width: 24px;
+}
+
+.file-table__file {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    > div {
+        display: grid;
+        justify-items: start;
+        gap: 6px;
+        min-width: 0;
+    }
+}
+
+.file-table__name {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+button.file-table__name {
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.file-table__date,
+.file-table__size,
+.file-table__actions {
+    white-space: nowrap;
+}
+
+@media (max-width: 1199px) {
+    .file-table__date {
+        display: none;
+    }
+}
+
+@media (max-width: 699px) {
+    .file-table__size,
+    .file-table__file > lc-icon {
+        display: none;
+    }
+}

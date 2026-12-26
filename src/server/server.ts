@@ -29,9 +29,11 @@ import { captureConsole } from './crosscutting/common/functions/capture-console.
 import { databaseModule } from './crosscutting/database';
 import { healthCheckModule, HealthCheckTokens, IHealthCheckController } from './crosscutting/health-check';
 import { filesModule, FilesTokens } from './files';
+import { foldersModule, FoldersTokens } from './folders';
 import { peopleModule } from './people';
 import { startBackground } from './start-background.function';
 import { storageModule } from './storage';
+import { tagsModule, TagsTokens } from './tags';
 import { transfersModule, TransfersTokens } from './transfers';
 import { uploadsModule, UploadsTokens } from './uploads';
 
@@ -47,9 +49,11 @@ appContainer.load(
     commonModule,
     databaseModule,
     filesModule,
+    foldersModule,
     healthCheckModule,
     peopleModule,
     storageModule,
+    tagsModule,
     transfersModule,
     uploadsModule,
 );
@@ -79,6 +83,9 @@ const api: IHTTPController = {
     subControllers: [
         AuthTokens.IMeController,
         FilesTokens.IFilesController,
+        FilesTokens.ITrashController,
+        TagsTokens.ITagsController,
+        FoldersTokens.IFoldersController,
         UploadsTokens.IUploadsController,
         TransfersTokens.IConnectionsController,
         AdminTokens.IAdminController,

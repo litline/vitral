@@ -1,0 +1,16 @@
+{
+    "type": "string",
+    "enum": [
+        "sky",
+        "water",
+        "sage",
+        "lime",
+        "honey",
+        "peach",
+        "coral",
+        "rose",
+        "mauve",
+        "mist"
+    ],
+    "description": "Color of Lucernario"
+}

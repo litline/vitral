@@ -4,7 +4,7 @@
             "Files"
         ],
         "operationId": "deleteFile",
-        "summary": "Deletes a file, for ever",
+        "summary": "Deletes a file of the trash, for ever",
         "parameters": [
             {
                 "name": "id",

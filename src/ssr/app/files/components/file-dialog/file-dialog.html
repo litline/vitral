@@ -1,0 +1,55 @@
+<form #form="ngForm" (ngSubmit)="save()">
+    <lc-dialog-header>
+        <h2 lcDialogTitle>
+            {{ (single ? 'editor.one' : 'editor.many') | transloco: { count } }}
+        </h2>
+    </lc-dialog-header>
+    <lc-dialog-content>
+        @if (uploading) {
+            <p class="lc-body-sm vitral-muted">{{ 'editor.uploading' | transloco }}</p>
+        }
+        @if (failed()) {
+            <lc-alert color="error" icon="error">{{ 'error' | transloco }}</lc-alert>
+        }
+        @if (single) {
+            <lc-form-field>
+                <lc-label>{{ 'files.name' | transloco }}</lc-label>
+                <input lcInput name="name" required maxlength="1024" pattern=".*\S.*" [(ngModel)]="name" />
+            </lc-form-field>
+            <lc-form-field>
+                <lc-label>{{ 'editor.description' | transloco }}</lc-label>
+                <textarea lcInput name="description" rows="2" maxlength="4000" [(ngModel)]="description"></textarea>
+            </lc-form-field>
+        }
+        <app-item-picker [label]="'tags.title' | transloco" [(items)]="items" />
+        @if (some().length) {
+            <div class="file-dialog__some">
+                <p class="lc-caption vitral-muted">{{ 'editor.some' | transloco }}</p>
+                <lc-tag-set>
+                    @for (tag of library.tagsOf(some()); track tag.id) {
+                        <lc-tag size="sm" removable [hue]="tag.hue" (removed)="dropSome(tag.id)">{{ tag.name }}</lc-tag>
+                    }
+                </lc-tag-set>
+            </div>
+        }
+        <div class="lc-body-sm vitral-muted" aria-live="polite">
+            @if (result().enter; as names) {
+                <p>{{ 'editor.enter' | transloco: { names } }}</p>
+            }
+            @if (result().leave; as names) {
+                <p>{{ 'editor.leave' | transloco: { names } }}</p>
+            }
+            @if (result().unclassified) {
+                <p>{{ 'editor.unclassified' | transloco }}</p>
+            }
+        </div>
+    </lc-dialog-content>
+    <lc-dialog-actions>
+        <button lc-button="text" type="button" (click)="ref.close()">
+            {{ (uploading ? 'editor.later' : 'cancel') | transloco }}
+        </button>
+        <button lc-button="filled" type="submit" [disabled]="form.invalid || saving()">
+            {{ 'save' | transloco }}
+        </button>
+    </lc-dialog-actions>
+</form>

@@ -1,76 +1,131 @@
-<div class="files" lcDropTarget (filesDropped)="drop($event)">
+<div class="files" lcDropTarget [disabled]="kind() === 'trash'" (filesDropped)="drop($event)">
     <main class="vitral-main files__main">
         <section>
-            <header class="files__header">
-                <h1 class="lc-display-lg">{{ 'files.title' | transloco }}</h1>
-                <button lc-button="filled" type="button" (click)="input.click()">
-                    <lc-icon>upload</lc-icon> {{ 'files.upload' | transloco }}
-                </button>
-                <input #input type="file" multiple hidden (change)="choose($event)" />
-            </header>
-
-            @if (store.files().length) {
-                <div class="lc-table-container files__table">
-                    <table lc-table interactive [dataSource]="store.files()" [trackBy]="trackById">
-                        <ng-container lcColumnDef="name">
-                            <th lc-header-cell *lcHeaderCellDef>{{ 'files.name' | transloco }}</th>
-                            <td lc-cell *lcCellDef="let file">
-                                <span class="files__name">
-                                    <lc-icon>{{ icon(file) }}</lc-icon> {{ file.name }}
-                                </span>
-                            </td>
-                        </ng-container>
-                        <ng-container lcColumnDef="date">
-                            <th lc-header-cell *lcHeaderCellDef class="files__date">{{ 'files.date' | transloco }}</th>
-                            <td lc-cell *lcCellDef="let file" class="lc-cell--muted files__date">
-                                {{ file.createdAt | date: 'mediumDate' }}
-                            </td>
-                        </ng-container>
-                        <ng-container lcColumnDef="size">
-                            <th lc-header-cell *lcHeaderCellDef class="lc-cell--end">{{ 'files.size' | transloco }}</th>
-                            <td lc-cell *lcCellDef="let file" class="lc-cell--muted lc-cell--end files__size">
-                                {{ file.size | bytes }}
-                            </td>
-                        </ng-container>
-                        <ng-container lcColumnDef="actions">
-                            <th lc-header-cell *lcHeaderCellDef class="lc-cell--end">
-                                <span class="vitral-hidden">{{ 'files.actions' | transloco }}</span>
-                            </th>
-                            <td lc-cell *lcCellDef="let file" class="lc-cell--end files__actions">
-                                <button
-                                    lc-icon-button="text"
-                                    type="button"
-                                    [attr.aria-label]="'files.download' | transloco: { name: file.name }"
-                                    (click)="transfers.download(file)"
-                                >
-                                    <lc-icon>download</lc-icon>
-                                </button>
-                                <button
-                                    lc-icon-button="text"
-                                    type="button"
-                                    [attr.aria-label]="'files.delete.label' | transloco: { name: file.name }"
-                                    (click)="delete(file)"
-                                >
-                                    <lc-icon>delete</lc-icon>
-                                </button>
-                            </td>
-                        </ng-container>
-                        <tr lc-header-row *lcHeaderRowDef="columns"></tr>
-                        <tr lc-row *lcRowDef="let row; columns: columns"></tr>
-                    </table>
-                </div>
-                @if (store.more()) {
-                    <button lc-button type="button" class="files__more" [disabled]="loading()" (click)="more()">
-                        {{ 'files.more' | transloco }}
-                    </button>
-                }
-            } @else {
-                <div class="files__empty">
-                    <lc-icon [size]="40">cloud_upload</lc-icon>
-                    <p class="lc-title-md">{{ 'files.empty.title' | transloco }}</p>
-                    <p class="lc-body-md vitral-muted">{{ 'files.empty.text' | transloco }}</p>
-                </div>
+            @if (kind() !== 'root') {
+                <nav class="files__path lc-body-md" [attr.aria-label]="'files.path' | transloco">
+                    <a routerLink="/">{{ 'files.title' | transloco }}</a>
+                    @for (folder of above(); track folder.id) {
+                        <span aria-hidden="true">/</span>
+                        <a [routerLink]="['/folders', folder.id]">{{ folder.name }}</a>
+                    }
+                </nav>
             }
+            @if (kind() === 'folder' && !folder()) {
+                <h1 class="lc-headline-lg">{{ 'folders.missing.title' | transloco }}</h1>
+                <p class="lc-body-md vitral-muted">{{ 'folders.missing.text' | transloco }}</p>
+            } @else {
+                <header class="files__header">
+                    <div>
+                        <h1 class="lc-display-lg">
+                            {{ folder()?.name ?? ('places.' + kind() + '.title' | transloco) }}
+                        </h1>
+                        <p class="lc-body-md vitral-muted">
+                            @if (folder(); as folder) {
+                                {{ library.describe(folder.rule) }}
+                            } @else {
+                                {{ 'places.' + kind() + '.text' | transloco }}
+                            }
+                        </p>
+                    </div>
+                    <div class="files__buttons">
+                        @if (folder(); as folder) {
+                            <button
+                                lc-icon-button="text"
+                                type="button"
+                                [attr.aria-label]="'folders.edit' | transloco"
+                                (click)="openFolder({ folder })"
+                            >
+                                <lc-icon>edit</lc-icon>
+                            </button>
+                            <button
+                                lc-icon-button="text"
+                                type="button"
+                                [attr.aria-label]="'folders.delete.title' | transloco"
+                                (click)="deleteFolder(folder)"
+                            >
+                                <lc-icon>folder_delete</lc-icon>
+                            </button>
+                        }
+                        @if (kind() === 'trash') {
+                            @if (store.files().length) {
+                                <button lc-button type="button" (click)="empty()">
+                                    <lc-icon>delete_forever</lc-icon> {{ 'trash.empty.title' | transloco }}
+                                </button>
+                            }
+                        } @else {
+                            @if (kind() !== 'drafts') {
+                                <button lc-button type="button" (click)="openFolder({ parentId: id() ?? null })">
+                                    <lc-icon>create_new_folder</lc-icon> {{ 'folders.new' | transloco }}
+                                </button>
+                            }
+                            <button lc-button="filled" type="button" (click)="input.click()">
+                                <lc-icon>upload</lc-icon> {{ 'files.upload' | transloco }}
+                            </button>
+                        }
+                    </div>
+                </header>
+
+                @if (kind() === 'root') {
+                    <nav class="files__places" [attr.aria-label]="'files.places' | transloco">
+                        <a lc-button size="sm" routerLink="/drafts">
+                            <lc-icon>edit_note</lc-icon> {{ 'places.drafts.title' | transloco }}
+                            ({{ library.counts().drafts }})
+                        </a>
+                        <a lc-button size="sm" routerLink="/tags">
+                            <lc-icon>sell</lc-icon> {{ 'tags.title' | transloco }} ({{ library.tags().length }})
+                        </a>
+                        <a lc-button size="sm" routerLink="/trash">
+                            <lc-icon>delete</lc-icon> {{ 'places.trash.title' | transloco }}
+                            ({{ library.counts().trash }})
+                        </a>
+                    </nav>
+                }
+
+                @if (children().length) {
+                    <div class="files__folders">
+                        @for (folder of children(); track folder.id) {
+                            <a
+                                lc-folder
+                                [routerLink]="['/folders', folder.id]"
+                                [name]="folder.name"
+                                [count]="folder.files"
+                                [description]="library.describe(folder.rule)"
+                                [all]="library.drawing(folder.rule).all"
+                                [none]="library.drawing(folder.rule).none"
+                            ></a>
+                        }
+                    </div>
+                    <h2 class="lc-headline-md files__subtitle">
+                        {{ (kind() === 'root' ? 'files.unclassified' : 'files.inside') | transloco }}
+                    </h2>
+                }
+
+                @if (store.files().length) {
+                    <app-file-table
+                        class="files__table"
+                        [files]="store.files()"
+                        [trash]="kind() === 'trash'"
+                        (edited)="edit($event)"
+                        (trashed)="trash($event)"
+                        (restored)="restore($event)"
+                        (deleted)="delete($event)"
+                        (downloaded)="transfers.download($event)"
+                    />
+                    @if (store.more()) {
+                        <button lc-button type="button" class="files__more" [disabled]="loading()" (click)="more()">
+                            {{ 'files.more' | transloco }}
+                        </button>
+                    }
+                } @else {
+                    @let empty = kind() === 'root' && children().length ? 'classified' : kind();
+                    <div class="files__empty">
+                        <lc-icon [size]="40">{{ empty === 'root' ? 'cloud_upload' : 'check_circle' }}</lc-icon>
+                        <p class="lc-title-md">{{ 'files.empty.' + empty + '.title' | transloco }}</p>
+                        <p class="lc-body-md vitral-muted">{{ 'files.empty.' + empty + '.text' | transloco }}</p>
+                    </div>
+                }
+            }
+            <input #input type="file" multiple hidden (change)="choose($event)" />
         </section>
 
         <aside class="files__aside">

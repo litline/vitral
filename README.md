@@ -8,8 +8,10 @@ A stained glass window is made of coloured pieces, and the light makes the pictu
 - **Interrupted transfers go on** where they were: the network, the server or a part that fails.
 - **Accounts and permissions** are the ones of Ory, through [Bia](https://github.com/xutyxd/bia). The bytes live in
   Block IO.
+- **Folders keep nothing.** Changing the tags of a file changes the folders it is in, and what is deleted waits 30 days
+  in the trash.
 
-Tags and folders arrive in phase 2. The design, with what was measured to decide it, is in
+The design, with what was measured to decide it, is in
 [docs/diseno.md](docs/diseno.md), and how to deploy it in [docs/despliegue.md](docs/despliegue.md) (both in Spanish).
 
 ## Quick start
@@ -44,6 +46,7 @@ npm run start:transfer                    # in another terminal: without it noth
 | --------------- | ------------------------------------------------------------------- |
 | `src/openapi/`  | Contract of the API. The types are generated from it                |
 | `src/package/`  | Client of the API, the only place that knows it (`@package`)        |
+| `src/rules/`    | In which folders a file is. The server and the browser use it       |
 | `src/server/`   | Express + Inversify, one folder per module                          |
 | `src/transfer/` | `browser/`, `service/`, and the `protocol/` between them            |
 | `src/block-io/` | Client of Block IO                                                  |

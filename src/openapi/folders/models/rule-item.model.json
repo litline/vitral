@@ -1,0 +1,31 @@
+{
+    "description": "A tag, or whatever is in another folder",
+    "oneOf": [
+        {
+            "type": "object",
+            "properties": {
+                "tag": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "required": [
+                "tag"
+            ],
+            "additionalProperties": false
+        },
+        {
+            "type": "object",
+            "properties": {
+                "folder": {
+                    "type": "string",
+                    "format": "uuid"
+                }
+            },
+            "required": [
+                "folder"
+            ],
+            "additionalProperties": false
+        }
+    ]
+}

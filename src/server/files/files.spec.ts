@@ -1,17 +1,26 @@
 import { ADA, addPeople, BOB, getDatabase } from '@mocks/database.mock';
+import { getLoggerService } from '@mocks/logger-service.mock';
 import { getGuard, serve } from '@mocks/serve.mock';
 
 import { FilePage } from '../../package';
 import { readGrant } from '../../transfer/protocol/grant-token.function';
 
+import { FolderService } from '../folders/services/folder.service';
+import { TagService } from '../tags/services/tag.service';
+
 import { FilesController } from './controllers/files.controller';
+import { TrashController } from './controllers/trash.controller';
 import { FileService } from './services/file.service';
+import { TrashService } from './services/trash.service';
 
 const id = (number: number) => `dddddddd-0000-4000-8000-00000000000${number}`;
 
 describe('Files', () => {
     let database: Awaited<ReturnType<typeof getDatabase>>;
     let call: Awaited<ReturnType<typeof serve>>['call'];
+    let folders: FolderService;
+    let trash: TrashService;
+    const tags = { a: 0, b: 0, c: 0, bob: 0 };
     const deletions = { add: vi.fn(), run: vi.fn() };
 
     const add = (number: number, owner = ADA, created = '2026-12-25 10:00:00.123456+00') =>
@@ -24,13 +33,28 @@ describe('Files', () => {
     beforeAll(async () => {
         database = await getDatabase();
         await addPeople(database);
+        folders = new FolderService(database);
+        const service = new TagService(database);
+
+        for (const name of ['a', 'b', 'c'] as const) {
+            tags[name] = (await service.create(ADA, { name, hue: 'sky' })).id;
+        }
+
+        tags.bob = (await service.create(BOB, { name: 'a', hue: 'sky' })).id;
     });
     afterAll(() => database.close());
     beforeEach(async () => {
-        await database.query('truncate files');
-        ({ call } = await serve(
-            new FilesController(new FileService(database, deletions, { transferSecret: 'secret' }), getGuard()),
-        ));
+        await database.query('truncate files, uploads, upload_parts, folders');
+        const service = new FileService(database, folders, { transferSecret: 'secret' });
+        trash = new TrashService(database, deletions, getLoggerService());
+        ({ call } = await serve({
+            path: '',
+            routes: [],
+            subControllers: [
+                new FilesController(service, trash, getGuard()),
+                new TrashController(trash, getGuard()),
+            ],
+        }));
     });
 
     it('should return only the ones of the user, the newest first and by pages', async () => {
@@ -48,6 +72,9 @@ describe('Files', () => {
             size: 20,
             type: 'text/plain',
             createdAt: '2026-12-25T10:00:00.123Z',
+            description: '',
+            tagIds: [],
+            ready: true,
         });
 
         const second = (await call('GET', `/files?limit=2&after=${first.next}`)).body as FilePage;
@@ -59,12 +86,139 @@ describe('Files', () => {
         await expect(call('GET', `/files?${query}`)).resolves.toMatchObject({ status: 400 });
     });
 
-    it('should delete the row and note its blob', async () => {
-        await add(1);
+    describe('places', () => {
+        const ids = async (query: string) =>
+            ((await call('GET', `/files?${query}`)).body as FilePage).data.map((file) => file.id);
 
-        await expect(call('DELETE', `/files/${id(1)}`)).resolves.toMatchObject({ status: 204 });
-        expect(deletions.add).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['blob 1']);
-        await expect(call('DELETE', `/files/${id(1)}`)).resolves.toMatchObject({ status: 404 });
+        beforeEach(async () => {
+            await Promise.all([1, 2, 3, 4].map((number) => add(number)));
+            await database.query('update files set tag_ids = $1 where id = $2', [[tags.a], id(1)]);
+            await database.query('update files set ready = false, tag_ids = $1 where id = $2', [[tags.a], id(2)]);
+        });
+
+        it('should show each file only where it is', async () => {
+            const rule = { all: [{ any: [{ tag: tags.a }] }], none: [] };
+            const folder = await folders.create(ADA, { name: 'a', parentId: null, rule });
+            await call('POST', '/trash', { ids: [id(4)] });
+
+            await expect(ids(`folder=${folder.id}`)).resolves.toStrictEqual([id(1)]);
+            await expect(ids('in=unclassified')).resolves.toStrictEqual([id(3)]);
+            await expect(ids('in=drafts')).resolves.toStrictEqual([id(2)]);
+            await expect(ids('in=trash')).resolves.toStrictEqual([id(4)]);
+            await expect(ids('')).resolves.toStrictEqual([id(3), id(1)]);
+            await expect(call('GET', `/files?folder=${id(1)}`)).resolves.toMatchObject({ status: 404 });
+            await expect(call('GET', `/files?in=trash&folder=${folder.id}`)).resolves.toMatchObject({ status: 400 });
+        });
+
+        it('should give the pages of the trash by the date of the trash', async () => {
+            await call('POST', '/trash', { ids: [id(3)] });
+            await database.query(`update files set trashed_at = now() - interval '1 day' where id = $1`, [id(3)]);
+            await call('POST', '/trash', { ids: [id(1)] });
+
+            const { data, next } = (await call('GET', '/files?in=trash&limit=1')).body as FilePage;
+            expect(data[0]).toMatchObject({ id: id(1), trashedAt: expect.any(String) });
+            await expect(ids(`in=trash&limit=1&after=${next}`)).resolves.toStrictEqual([id(3)]);
+        });
+
+        it('should give back a file as it was, and not let it change meanwhile', async () => {
+            await call('POST', '/trash', { ids: [id(1), id(2)] });
+            await expect(call('PATCH', '/files', { ids: [id(1)] })).resolves.toMatchObject({ status: 404 });
+            await expect(call('POST', '/trash', { ids: [id(1)] })).resolves.toMatchObject({ status: 404 });
+
+            await expect(call('POST', '/trash/restore', { ids: [id(1), id(2)] })).resolves.toMatchObject({
+                status: 204,
+            });
+            const { data } = (await call('GET', '/files')).body as FilePage;
+            expect(data.find((file) => file.id === id(1))).toMatchObject({ tagIds: [tags.a] });
+            await expect(ids('in=drafts')).resolves.toStrictEqual([id(2)]);
+        });
+
+        it('should delete for ever only from the trash, and note its blob', async () => {
+            await expect(call('DELETE', `/files/${id(1)}`)).resolves.toMatchObject({ status: 404 });
+            await call('POST', '/trash', { ids: [id(1), id(2), id(3)] });
+
+            await expect(call('DELETE', `/files/${id(1)}`)).resolves.toMatchObject({ status: 204 });
+            expect(deletions.add).toHaveBeenLastCalledWith(expect.anything(), ['blob 1']);
+
+            await add(5, BOB);
+            await database.query('update files set trashed_at = now() where id = $1', [id(5)]);
+            await expect(call('DELETE', '/trash')).resolves.toMatchObject({ status: 204 });
+            expect(deletions.add.mock.lastCall![1].sort()).toStrictEqual(['blob 2', 'blob 3']);
+            await expect(database.query('select id from files order by id')).resolves.toStrictEqual([
+                { id: id(4) },
+                { id: id(5) },
+            ]);
+        });
+
+        it('should empty by itself what has been there for 30 days', async () => {
+            await call('POST', '/trash', { ids: [id(1), id(2)] });
+            await database.query(`update files set trashed_at = now() - interval '29 days' where id = $1`, [id(1)]);
+            await database.query(`update files set trashed_at = now() - interval '31 days' where id = $1`, [id(2)]);
+            await trash.expire();
+
+            expect(deletions.add).toHaveBeenLastCalledWith(expect.anything(), ['blob 2']);
+            await expect(ids('in=trash')).resolves.toStrictEqual([id(1)]);
+        });
+    });
+
+    describe('changes', () => {
+        const get = async (number: number) =>
+            ((await call('GET', '/files')).body as FilePage).data.find((file) => file.id === id(number));
+
+        it('should change one and leave it prepared', async () => {
+            await add(1);
+            await database.query('update files set ready = false');
+            const changes = { ids: [id(1)], name: ' Atardecer ', description: 'En la playa\n', addTags: [tags.b, tags.a] };
+
+            await expect(call('PATCH', '/files', changes)).resolves.toMatchObject({ status: 204 });
+            await expect(get(1)).resolves.toMatchObject({
+                name: 'Atardecer',
+                description: 'En la playa',
+                tagIds: [tags.a, tags.b],
+                ready: true,
+            });
+        });
+
+        it('should add and remove tags of many, without touching the rest', async () => {
+            await add(1);
+            await add(2);
+            await call('PATCH', '/files', { ids: [id(1)], addTags: [tags.a, tags.c], description: 'Una' });
+            await call('PATCH', '/files', { ids: [id(1), id(2)], addTags: [tags.b, tags.c], removeTags: [tags.a] });
+
+            await expect(get(1)).resolves.toMatchObject({ tagIds: [tags.b, tags.c], name: 'file 1', description: 'Una' });
+            await expect(get(2)).resolves.toMatchObject({ tagIds: [tags.b, tags.c] });
+        });
+
+        it('should also change one that is being uploaded', async () => {
+            await database.query(
+                `insert into uploads (id, owner_id, name, original_name, size, part_size)
+                 values ($1, $2, 'IMG_1.jpg', 'IMG_1.jpg', 1, 1)`,
+                [id(9), ADA],
+            );
+            await call('PATCH', '/files', { ids: [id(9)], name: 'Playa.jpg', addTags: [tags.a] });
+
+            await expect(
+                database.query('select name, original_name, tag_ids, ready from uploads'),
+            ).resolves.toStrictEqual([
+                { name: 'Playa.jpg', original_name: 'IMG_1.jpg', tag_ids: [tags.a], ready: true },
+            ]);
+        });
+
+        it('should refuse what makes no sense', async () => {
+            await add(1);
+            await add(2);
+            const both = [id(1), id(2)];
+
+            await expect(call('PATCH', '/files', { ids: both, name: 'x' })).resolves.toMatchObject({ status: 400 });
+            await expect(call('PATCH', '/files', { ids: [id(1)], name: ' ' })).resolves.toMatchObject({ status: 400 });
+            await expect(call('PATCH', '/files', { ids: [] })).resolves.toMatchObject({ status: 400 });
+            await expect(call('PATCH', '/files', { ids: both, addTags: [9999] })).resolves.toMatchObject({
+                status: 404,
+            });
+            await expect(call('PATCH', '/files', { ids: both, addTags: [tags.bob] })).resolves.toMatchObject({
+                status: 404,
+            });
+        });
     });
 
     it('should give permission to download it', async () => {
@@ -83,15 +237,19 @@ describe('Files', () => {
     it('should not know the files of someone else', async () => {
         await add(4, BOB);
 
+        await expect(call('PATCH', '/files', { ids: [id(4)] })).resolves.toMatchObject({ status: 404 });
+        await expect(call('POST', '/trash', { ids: [id(4)] })).resolves.toMatchObject({ status: 404 });
+        await database.query('update files set trashed_at = now()');
+        await expect(call('POST', '/trash/restore', { ids: [id(4)] })).resolves.toMatchObject({ status: 404 });
         await expect(call('DELETE', `/files/${id(4)}`)).resolves.toMatchObject({ status: 404 });
         await expect(call('POST', `/files/${id(4)}/download`)).resolves.toMatchObject({ status: 404 });
         await expect(call('DELETE', '/files/nothing')).resolves.toMatchObject({ status: 400 });
         await expect(database.query('select id from files')).resolves.toHaveLength(1);
-        expect(deletions.add).not.toHaveBeenCalled();
+        expect(deletions.add).not.toHaveBeenCalledWith(expect.anything(), ['blob 4']);
     });
 
     it('should need permission', async () => {
-        const closed = await serve(new FilesController({} as never, getGuard(['use'])));
+        const closed = await serve(new FilesController({} as never, {} as never, getGuard(['use'])));
 
         await expect(closed.call('GET', '/files')).resolves.toMatchObject({ status: 403 });
     });
