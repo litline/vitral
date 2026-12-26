@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { getLoggerService } from '@mocks/logger-service.mock';
 import { ADA } from '@mocks/database.mock';
 import { getGuard, serve } from '@mocks/serve.mock';
@@ -7,6 +9,7 @@ import { ValidateOrigin } from '../../crosscutting/common/middlewares/validate-o
 
 import { IOAuthService, ISessionService } from '../interfaces';
 import { Guard } from '../middlewares/guard.middleware';
+import { AppLoginService } from '../services/app-login.service';
 import { AuthController } from './auth.controller';
 import { MeController } from './me.controller';
 
@@ -39,6 +42,7 @@ describe('AuthController', () => {
             new AuthController(
                 oauthService,
                 sessionService,
+                new AppLoginService(),
                 peopleService,
                 { publicUrl: PUBLIC_URL },
                 new ValidateOrigin({ publicUrl: PUBLIC_URL, allowedOrigins: [] } as never),
@@ -66,6 +70,65 @@ describe('AuthController', () => {
             expect.stringMatching(/^vitral_login=;/),
             expect.stringMatching(/^vitral_session=token;.*HttpOnly; SameSite=Lax/),
         ]);
+    });
+
+    describe('from the app', () => {
+        const verifier = 'secret of the app';
+        const challenge = createHash('sha256').update(verifier).digest('base64url');
+        const redeem = (body: unknown, origin = PUBLIC_URL) => call('POST', '/auth/app', body, { origin });
+        const enter = async () => {
+            const start = await call('GET', `/auth/login?app=5000&challenge=${challenge}`);
+            const cookie = start.headers.get('set-cookie')!.split(';')[0];
+            const end = await call('GET', '/auth/callback?code=1&state=s', undefined, { cookie });
+            const url = new URL(end.headers.get('location')!);
+            expect(url.origin).toBe('http://127.0.0.1:5000');
+            // The browser does not enter
+            expect(end.headers.getSetCookie()).toStrictEqual([expect.stringMatching(/^vitral_login=;/)]);
+            expect(sessionService.create).not.toHaveBeenCalled();
+
+            return url.searchParams.get('code')!;
+        };
+
+        it('should give the session to the app that asked for it, one time', async () => {
+            const code = await enter();
+            expect((await redeem({ code, verifier }, 'http://evil.example')).status).toBe(403);
+
+            const entered = await redeem({ code, verifier });
+            expect(entered.status).toBe(204);
+            expect(entered.headers.get('set-cookie')).toMatch(/^vitral_session=token;.*HttpOnly/);
+            expect(sessionService.create).toHaveBeenCalledExactlyOnceWith(ada, { idToken: 'id' });
+            expect((await redeem({ code, verifier })).status).toBe(403);
+        });
+
+        it('should give nothing without the secret, or too late', async () => {
+            const code = await enter();
+            expect((await redeem({ code, verifier: 'another' })).status).toBe(403);
+            // Nobody can keep trying
+            expect((await redeem({ code, verifier })).status).toBe(403);
+            expect((await redeem({})).status).toBe(403);
+
+            const late = await enter();
+            vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+            expect((await redeem({ code: late, verifier })).status).toBe(403);
+            expect(sessionService.create).not.toHaveBeenCalled();
+        });
+
+        it.each([`app=80&challenge=${challenge}`, 'app=5000', `app=evil.example&challenge=${challenge}`])(
+            'should refuse %s',
+            async (query) => {
+                const { headers } = await call('GET', `/auth/login?${query}`);
+                expect(headers.get('location')).toBe('/?login=failed');
+            },
+        );
+
+        it('should leave the session of the browser alone when it is closed', async () => {
+            sessionService.delete.mockResolvedValue('id');
+            const headers = { cookie: 'vitral_session=token', origin: PUBLIC_URL };
+            const closed = await call('POST', '/auth/logout?app=true', undefined, headers);
+            expect(sessionService.delete).toHaveBeenCalledWith('token');
+            expect(closed.headers.get('location')).toBe('/');
+            expect(oauthService.logout).not.toHaveBeenCalled();
+        });
     });
 
     it('should go back to the start when something fails', async () => {

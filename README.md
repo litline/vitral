@@ -65,7 +65,8 @@ npm run start:transfer                    # in another terminal: without it noth
 ## The app
 
 It loads the web of Vitral, so it only has to be updated when its Rust changes. The page gets no paths: only names, sizes
-and an id for each file that the user chooses. Only the address of Vitral can use the commands of the app.
+and an id for each file that the user chooses. Only the address of Vitral can use the commands of the app, and anything
+else opens in the browser. Logging in too: the app never sees a password.
 
 ```bash
 npm run start:quic                                             # with the server running

@@ -28,6 +28,19 @@ describe('Layout', () => {
         expect(element.querySelector('app-account-menu button')).toBeNull();
     });
 
+    it.each([true, false])('should say that it goes on in the browser only in the app: %s', async (app) => {
+        vi.stubGlobal('isTauri', app);
+        api.me.mockRejectedValue({ status: 401 });
+        const element = await render('failed');
+        const enter = element.querySelector<HTMLAnchorElement>('a[href="/auth/login"]')!;
+        enter.addEventListener('click', (event) => event.preventDefault());
+        enter.click();
+
+        await vi.waitFor(() => expect(element.textContent!.includes('Sigue en tu navegador')).toBe(app));
+        expect(element.textContent!.includes('No se ha podido entrar')).toBe(!app);
+        vi.unstubAllGlobals();
+    });
+
     it('should explain that it has no permission, and let it log out', async () => {
         api.me.mockResolvedValue({ ...ADA_ME, permissions: { use: false, configure: false } });
         const element = await render();

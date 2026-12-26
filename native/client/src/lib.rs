@@ -2,6 +2,7 @@
 //! programs can use it
 
 mod files;
+mod login;
 
 use std::path::Path;
 use std::str::FromStr;
@@ -19,6 +20,7 @@ use tokio::sync::Mutex;
 use vitral_protocol::{ALPN, Answer, CHUNK, HASH, Request, builder, read_message, write_message};
 
 pub use files::{Files, Picked, Target};
+pub use login::Login;
 pub use vitral_protocol::{ErrorCode, Node};
 
 const CONNECTING: Duration = Duration::from_secs(15);

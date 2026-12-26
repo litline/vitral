@@ -22,7 +22,8 @@
     "welcome": {
         "text": "Tus ficheros, con etiquetas. Las carpetas son reglas que los eligen.",
         "enter": "Entrar",
-        "failed": "No se ha podido entrar. Vuelve a intentarlo."
+        "failed": "No se ha podido entrar. Vuelve a intentarlo.",
+        "browser": "Sigue en tu navegador: esta ventana entrará sola."
     },
     "forbidden": {
         "title": "Todavía no puedes entrar",

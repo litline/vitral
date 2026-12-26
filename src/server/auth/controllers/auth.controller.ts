@@ -10,7 +10,7 @@ import { AuthTokens } from '../auth.tokens';
 import { LOGIN_COOKIE, SESSION_COOKIE } from '../consts/cookies.const';
 import { cookie, readCookie } from '../functions/cookies.function';
 import { safePath } from '../functions/safe-path.function';
-import { ILogin, IOAuthService, ISessionService } from '../interfaces';
+import { IAppLogin, IAppLoginService, IEntered, ILogin, IOAuthService, ISessionService } from '../interfaces';
 import { SESSION_DAYS } from '../services/session.service';
 
 /** Ways in and out. The browser visits them: they answer with redirections */
@@ -25,6 +25,7 @@ export class AuthController implements IHTTPController {
     constructor(
         @inject(AuthTokens.IOAuthService) private readonly oauthService: IOAuthService,
         @inject(AuthTokens.ISessionService) private readonly sessionService: ISessionService,
+        @inject(AuthTokens.IAppLoginService) private readonly appLoginService: IAppLoginService,
         @inject(PeopleTokens.IPeopleService) private readonly peopleService: Pick<IPeopleService, 'save'>,
         @inject(CommonTokens.IEnvironmentService) private readonly environment: Pick<IEnvironmentService, 'publicUrl'>,
         @inject(CommonTokens.IValidateOrigin) validateOrigin: IHTTPMiddleware,
@@ -42,14 +43,29 @@ export class AuthController implements IHTTPController {
                 action: this.logout.bind(this),
                 middlewares: { before: [validateOrigin] },
             },
+            {
+                method: EHTTPMethod.POST,
+                path: '/app',
+                action: this.app.bind(this),
+                middlewares: { before: [validateOrigin] },
+            },
         ];
     }
 
     public async login({ query }: Request, response: Response) {
+        let app: IAppLogin | undefined;
+
+        try {
+            app = this.appLoginService.read(query);
+        } catch {
+            response.redirect(303, '/?login=failed');
+            return;
+        }
+
         const { url, login } = await this.oauthService.login();
         const { name, options } = this.loginCookie;
 
-        response.cookie(name, JSON.stringify({ ...login, back: safePath(query['back']) }), options);
+        response.cookie(name, JSON.stringify({ ...login, back: safePath(query['back']), app }), options);
         response.redirect(303, url);
     }
 
@@ -60,18 +76,21 @@ export class AuthController implements IHTTPController {
         response.clearCookie(name, { ...options, maxAge: undefined });
 
         try {
-            const { back, ...login } = JSON.parse(kept!) as ILogin & { back: string };
-            const { user, tokens } = await this.oauthService.callback(
+            const { back, app, ...login } = JSON.parse(kept!) as ILogin & { back: string; app?: IAppLogin };
+            const entered = await this.oauthService.callback(
                 new URL(originalUrl, this.environment.publicUrl),
                 login,
             );
 
-            await this.peopleService.save(user);
-            response.cookie(
-                this.sessionCookie.name,
-                await this.sessionService.create(user, tokens),
-                this.sessionCookie.options,
-            );
+            await this.peopleService.save(entered.user);
+
+            // The session is for the app, not for this browser
+            if (app) {
+                response.redirect(303, this.appLoginService.enter(app, entered));
+                return;
+            }
+
+            await this.open(response, entered);
             response.redirect(303, safePath(back));
         } catch (error) {
             // Cancelled, too slow, or an old link. The screen offers to try again
@@ -80,11 +99,31 @@ export class AuthController implements IHTTPController {
         }
     }
 
-    public async logout({ headers }: Request, response: Response) {
+    /** The app comes with what the browser gave it */
+    public async app({ body }: Request, response: Response) {
+        const entered = this.appLoginService.take(body?.code, body?.verifier);
+
+        if (!entered) {
+            response.sendStatus(403);
+            return;
+        }
+
+        await this.open(response, entered);
+        response.sendStatus(204);
+    }
+
+    public async logout({ headers, query }: Request, response: Response) {
         const { name, options } = this.sessionCookie;
         const idToken = await this.sessionService.delete(readCookie(headers.cookie, name));
 
         response.clearCookie(name, { ...options, maxAge: undefined });
-        response.redirect(303, await this.oauthService.logout(idToken));
+        // The session of Ory is the one of the browser: closing the app does not touch it
+        response.redirect(303, query['app'] ? '/' : await this.oauthService.logout(idToken));
+    }
+
+    private async open(response: Response, { user, tokens }: IEntered) {
+        const { name, options } = this.sessionCookie;
+
+        response.cookie(name, await this.sessionService.create(user, tokens), options);
     }
 }

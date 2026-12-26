@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+data-encoding = "2.9.0"
 iroh.workspace = true
 serde.workspace = true
 ring.workspace = true

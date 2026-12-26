@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod login;
 
 use tauri::ipc::CapabilityBuilder;
 use tauri::{DragDropEvent, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -11,6 +12,7 @@ use tauri::{DragDropEvent, Manager, Url, WebviewUrl, WebviewWindowBuilder, Windo
 use vitral_client::Files;
 
 use commands::App;
+use login::Browser;
 
 const WINDOW: &str = "main";
 /// Another one can be chosen when it is compiled, and in development also when it is opened
@@ -74,7 +76,7 @@ fn main() {
                 downloads,
             )));
 
-            // Only the page of Vitral. The one to log in is another, and has nothing
+            // Only the page of Vitral: the rest opens in the browser, and would have nothing
             let origin = url.origin().ascii_serialization();
             let mut capability = CapabilityBuilder::new("vitral")
                 .window(WINDOW)
@@ -87,10 +89,14 @@ fn main() {
 
             app.add_capability(capability)?;
 
+            app.manage(Browser::default());
+
+            let handle = app.handle().clone();
             let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App(format!("index.html?to={url}").into()))
                 .title("Vitral")
                 .inner_size(1200.0, 800.0)
                 .min_inner_size(360.0, 480.0)
+                .on_navigation(move |to| login::stays(&handle, &url, to))
                 .build()?;
             let handle = app.handle().clone();
 

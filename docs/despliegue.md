@@ -126,6 +126,7 @@ Si los publicas en alguna página, ponla en la variable `APP_URL` de `vitral`: s
 | `vitral` se reinicia | `kubectl -n vitral logs deploy/vitral`. Suele ser la base de datos del paso 4 |
 | "Todavía no puedes entrar" | El paso 5. Los permisos se recuerdan 30 segundos |
 | Las transferencias no empiezan | `kubectl -n vitral logs deploy/vitral-transfer`. Tiene que decir `Connected with the API` |
+| La aplicación abre el navegador para entrar, pero no entra | Que Vitral sea de una versión con ese login. La aplicación y la web tienen que ser las dos posteriores a la 1.3.0 |
 | La aplicación no transfiere, y la web sí | El contenedor `quic` del mismo pod, con la orden de arriba |
 | "Esta red no permite conectar" | Es la red del dispositivo. Prueba con otra |
 

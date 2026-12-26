@@ -9,6 +9,8 @@ import { LcDivider } from '@xutyxd/lucernario/divider';
 import { LcIcon } from '@xutyxd/lucernario/icon';
 import { LC_MENU } from '@xutyxd/lucernario/menu';
 
+import { isApp } from '../../../../../transfer/app/is-app.function';
+
 import { LEAVING } from '../../leaving.token';
 import { SessionStore } from '../../stores/session.store';
 import { SettingsDialog } from '../settings-dialog/settings-dialog';
@@ -72,6 +74,13 @@ export class AccountMenu {
             // It is not a reason to stay
             new Promise((resolve) => setTimeout(resolve, PATIENCE)),
         ]);
-        this.form()?.nativeElement.submit();
+
+        const form = this.form()?.nativeElement;
+
+        if (form && isApp()) {
+            form.action = '/auth/logout?app=true';
+        }
+
+        form?.submit();
     }
 }

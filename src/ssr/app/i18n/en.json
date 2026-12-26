@@ -22,7 +22,8 @@
     "welcome": {
         "text": "Your files, with tags. Folders are rules that pick them.",
         "enter": "Sign in",
-        "failed": "Signing in failed. Try again."
+        "failed": "Signing in failed. Try again.",
+        "browser": "Go on in your browser: this window will come in by itself."
     },
     "forbidden": {
         "title": "You can't come in yet",

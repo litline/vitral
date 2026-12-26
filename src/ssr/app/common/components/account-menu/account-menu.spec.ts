@@ -72,4 +72,16 @@ describe('AccountMenu', () => {
         expect(form.getAttribute('action')).toBe('/auth/logout');
         expect(form.method).toBe('post');
     });
+
+    it('should leave the session of the browser alone in the app', async () => {
+        vi.stubGlobal('isTauri', true);
+        const { element, menu } = await open();
+        const form = element.querySelector('form')!;
+        const submit = vi.spyOn(form, 'submit').mockReturnValue();
+        [...menu.querySelectorAll('button')].find((button) => button.textContent!.includes('Cerrar sesión'))!.click();
+
+        await vi.waitFor(() => expect(submit).toHaveBeenCalled());
+        expect(form.getAttribute('action')).toBe('/auth/logout?app=true');
+        vi.unstubAllGlobals();
+    });
 });

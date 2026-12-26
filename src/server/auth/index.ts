@@ -5,12 +5,14 @@ import { IHTTPController } from '../crosscutting/http-server/interfaces';
 import { AuthTokens } from './auth.tokens';
 import { AuthController } from './controllers/auth.controller';
 import { MeController } from './controllers/me.controller';
-import { ICurrentSession, IGuard, IOAuthService, ISessionService } from './interfaces';
+import { IAppLoginService, ICurrentSession, IGuard, IOAuthService, ISessionService } from './interfaces';
 import { Guard } from './middlewares/guard.middleware';
+import { AppLoginService } from './services/app-login.service';
 import { OAuthService } from './services/oauth.service';
 import { SessionService } from './services/session.service';
 
 const authModule = new ContainerModule(({ bind }) => {
+    bind<IAppLoginService>(AuthTokens.IAppLoginService).to(AppLoginService).inSingletonScope();
     bind<IOAuthService>(AuthTokens.IOAuthService).to(OAuthService).inSingletonScope();
     bind<ISessionService>(AuthTokens.ISessionService).to(SessionService).inSingletonScope();
     bind<IGuard>(AuthTokens.IGuard).to(Guard).inSingletonScope();

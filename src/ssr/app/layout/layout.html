@@ -9,10 +9,15 @@
                 <lc-sheets [all]="[['water'], ['honey'], ['coral']]" />
                 <h1 class="lc-display-lg">Vitral</h1>
                 <p class="lc-body-md vitral-muted">{{ 'welcome.text' | transloco }}</p>
-                @if (login() === 'failed') {
+                @if (login() === 'failed' && !waiting()) {
                     <lc-alert color="error" icon="error">{{ 'welcome.failed' | transloco }}</lc-alert>
                 }
-                <a lc-button="filled" href="/auth/login"><lc-icon>login</lc-icon> {{ 'welcome.enter' | transloco }}</a>
+                @if (waiting()) {
+                    <lc-alert color="tertiary" icon="info">{{ 'welcome.browser' | transloco }}</lc-alert>
+                }
+                <a lc-button="filled" href="/auth/login" (click)="enter()">
+                    <lc-icon>login</lc-icon> {{ 'welcome.enter' | transloco }}
+                </a>
             </main>
         }
         @case ('forbidden') {

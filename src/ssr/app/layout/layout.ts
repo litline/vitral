@@ -1,4 +1,4 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -12,6 +12,8 @@ import { AccountMenu } from '@common/components/account-menu/account-menu';
 import { AppFooter } from '@common/components/app-footer/app-footer';
 import { AppHeader } from '@common/components/app-header/app-header';
 import { SessionStore } from '@common/stores/session.store';
+
+import { isApp } from '../../../transfer/app/is-app.function';
 
 /** Around every screen. Whoever can not enter sees why, instead of the screen */
 @Component({
@@ -35,4 +37,10 @@ export class Layout {
     public readonly login = input<string>();
 
     protected readonly session = inject(SessionStore);
+    /** The app opens the browser of the user, and enters by itself when it ends there */
+    protected readonly waiting = signal(false);
+
+    protected enter() {
+        this.waiting.set(isApp());
+    }
 }

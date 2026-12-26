@@ -320,6 +320,11 @@ Una ventana (Tauri) que carga la web de siempre. Lo que cambia es quién mueve l
 - **No abre puertos:** UPnP va desactivado. Y las direcciones no se publican en el servicio de nombres de iroh: solo las da la API, a quien ha entrado.
 - **Cada dispositivo tiene su pase**, firmado por la API para su clave. El pase de otro no sirve.
 - **La página nunca ve rutas del disco**, solo un identificador de lo que eliges. Y solo la dirección de Vitral puede pedir algo a la aplicación.
+- **Se entra con tu navegador, no dentro de la aplicación** ([RFC 8252][rfc8252]). Ahí están tus contraseñas, tus passkeys y tu sesión, y la aplicación nunca ve una contraseña:
+  1. Abre `/auth/login` en el navegador, con un puerto suyo y la huella de un secreto que se guarda.
+  2. Al terminar, el navegador le entrega en ese puerto, que solo alcanza ese equipo, un código de un solo uso que dura un minuto.
+  3. La aplicación cambia el código y su secreto por su propia sesión. El código sin el secreto no sirve.
+- **Cerrar sesión en la aplicación** cierra solo la suya. La de Ory es del navegador.
 - **En Linux depende del servicio nuevo:** su ventana (WebKitGTK) no tiene WebRTC.
 
 **Los intermediarios (relays).** Hace falta uno para que los dos lados se pongan en contacto. Después los datos van directos y, solo si no se puede, pasan por él, cifrados. Por defecto se usan los públicos de iroh; `RELAY_URLS` pone otros. Un relay **tiene que poder alcanzarse desde fuera**, así que una Raspberry Pi en casa, sin puertos abiertos, no sirve: tendría que estar en otro sitio con un puerto abierto.
@@ -430,6 +435,7 @@ En su propio *namespace*, `vitral`. Los manifiestos y los pasos están en [despl
 [cf-video]: https://developers.cloudflare.com/fundamentals/reference/policies-compliances/delivering-videos-with-cloudflare/
 [punch]: https://arxiv.org/pdf/2510.27500v1
 [sockets]: https://developer.chrome.com/docs/iwa/direct-sockets
+[rfc8252]: https://www.rfc-editor.org/rfc/rfc8252
 [iroh]: https://github.com/n0-computer/iroh
 [iroh-web]: https://docs.iroh.computer/languages/wasm-browser.md
 [alerts]: https://developers.cloudflare.com/billing/manage/budget-alerts/
