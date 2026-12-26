@@ -1,6 +1,6 @@
 # Vitral: diseño de la v1
 
-Estado: **aprobado**, 2026-12-25. Fase 0 terminada, y la base del proyecto creada.
+Estado: **aprobado**, 2026-12-25. Fases 0 y 1 terminadas. Falta desplegar la versión de pruebas ([cómo](despliegue.md)).
 
 Lo marcado con 🔶, si aparece, es una propuesta pendiente de tu visto bueno. Lo demás está aceptado.
 
@@ -96,11 +96,15 @@ La marca es una columna, y no parte de `metadata`, porque la usan todas las cons
 ### Subida
 
 ```
-POST /uploads                  reserva cuota → id y tamaño de parte
-PUT  /uploads/{id}/parts/{n}   una parte, con su SHA-256
-GET  /uploads/{id}             qué partes han llegado (así se reanuda)
-POST /uploads/{id}/complete    une las partes en Block IO y borra las sueltas
+POST /api/uploads                  reserva cuota → id, tamaño de parte y permiso firmado
+POST /api/connections              abre una conexión directa con el servicio de transferencias
+     (conexión directa)            cada parte, con su SHA-256
+GET  /api/uploads/{id}             qué partes han llegado (así se reanuda)
+POST /api/uploads/{id}/complete    une las partes en Block IO y borra las sueltas
 ```
+
+**Las partes nunca van por HTTP**, ni existe una ruta para ellas: solo por la conexión directa de la [sección 5](#5-sacar-los-datos-del-túnel).
+Una parte se da por subida cuando está en Block IO y apuntada en la base de datos, no antes.
 
 - **Partes de 16 MiB.** Son la unidad para reintentar y reanudar, vayan por el camino que vayan.
 - **Varias a la vez**, y se ajusta según la velocidad. Block IO rinde bien con cuatro escribiendo.
@@ -123,6 +127,20 @@ En el portátil, sin red de por medio, 192 MiB de datos al azar en partes de 16 
 
 - Subir en partes apenas estropea la deduplicación: un 1,3 %.
 - Bajar en paralelo **no acelera el disco**. Solo ayuda cuando el límite es la red.
+
+### Prueba completa: 10 GB, 2026-12-26
+
+En el portátil, con Chrome y Vitral entero. Una sola pasada:
+
+| | Subida | Bajada |
+|---|---|---|
+| Duración, con los cortes incluidos | 8 min 40 s | 6 min |
+| Velocidad en marcha | unos 27 MB/s | unos 34 MB/s |
+
+- **Cortes, en cada sentido:** 45 segundos sin respuesta de los servidores, el servicio de transferencias matado y la API matada. Siguió sola las tres veces, y el SHA-256 final es el mismo.
+- **Copiar los 10 GB a Descargas** llevó otros 3 minutos. Eso lo hace el navegador.
+- **La velocidad es parecida al techo de WebRTC medido en este equipo** ([sección 5](#navegador-o-aplicación)). No dice cuánto dará tu fibra.
+- En Firefox se probó con 100 MB, por el almacén privado y por descarga normal: idénticos los dos.
 
 ### Guardar en el dispositivo
 
@@ -152,14 +170,12 @@ La entrega desde el almacén llegó intacta con 5 GB en Chrome y con 1 GB en Fir
 Lo que hay que respetar, visto en las pruebas:
 
 - **El almacén necesita el doble de espacio** mientras se entrega. Copiar 5 GB tardó entre 1 y 2 minutos, y la página no sabe cuándo acaba. No se puede borrar el original sin preguntar.
-- **Firefox solo deja 10 GB por sitio** si no se le concede almacenamiento permanente. Al llegar al tope **no da error: escribe de menos**. Hay que pedir el permiso y comprobar cada escritura.
+- **Firefox solo deja 10 GB por sitio** si no se le concede almacenamiento permanente. Al llegar al tope **no da error: escribe de menos**. Hay que comprobar cada escritura. El permiso solo se pide si no hay sitio, porque Firefox pregunta y se queda esperando la respuesta.
 - **Firefox corta la descarga normal a los 30-40 segundos** y deja un fichero incompleto que parece terminado. Se evita mandando una señal al *service worker* cada 5 segundos: así aguantó 10 minutos.
 - **El límite que anuncia Chrome no es fiable:** en escritorio decía entre 11 y 15 GB, y aceptó uno de 12. En Android decía 2 GB, y guardó uno de 5. No sirve para rechazar un fichero de antemano.
 - Primero se guarda la parte y después se apunta como hecha. Así un corte repite una parte, pero nunca la da por buena sin estarlo.
 
 **En Android, con Chrome 152, el almacén también funciona:** tras cerrar el navegador siguió con 171 de las 320 partes ya guardadas, y los 5 GB entregados en Descargas llegaron intactos. Las otras dos vías y Firefox para Android no están probados.
-
-La prueba está en `pruebas/ficheros-grandes`.
 
 ## 5. Sacar los datos del túnel
 
@@ -303,15 +319,29 @@ El diseño de Block IO la describe como una pieza aparte sin usuarios; habrá qu
 - **Cada fichero es de su dueño, y eso está en PostgreSQL.** Nada por fichero en Keto mientras no se comparta.
 - **La cuota cuenta lo que pesa el fichero**, no lo que ocupa tras deduplicar. Si no, dependería de lo que suban los demás.
 - Se reserva al empezar a subir, y cuentan la papelera y las subidas a medias. Hay además un límite total, menor que el disco.
+- **20 GB por persona y 80 GB entre todos**, para empezar. Se cambian en la pantalla de administración, también persona a persona.
+- **Cerrar sesión cierra también la de Ory.**
+
+### Administración
+
+La ve quien tenga `configure` sobre `Application:vitral`. No enseña los ficheros de nadie.
+
+| Apartado | Qué permite |
+|---|---|
+| Personas | Ver cuánto usa cada una y cambiar su espacio |
+| Espacio | Cambiar los límites, y ver si el disco se llenaría antes |
+| Acceso | Ver quién puede usar y administrar Vitral. Añadir y quitar, si además se administra Bia |
+
+**El servidor de Vitral solo lee los permisos.** Los cambios los hace el navegador llamando a Bia, con la sesión de quien está delante. Así, un fallo de Vitral no puede dar permisos a nadie.
 
 **Compartir, más adelante:** tu idea encaja como una etiqueta especial, "compartido con X", que nunca se pone sola.
 Así una etiqueta normal mal puesta no publica nada.
 
 ## 9. Código
 
-Mismo stack y organización que Bia: Angular con SSR y Shell 84, Express, Inversify, contrato OpenAPI con cliente tipado, y Vitest.
+Mismo stack y organización que Bia: Angular con SSR y Lucernario, Express, Inversify, contrato OpenAPI con cliente tipado, y Vitest.
 
-- Sin `express.json()` en las rutas de partes: el cuerpo es el fichero.
+- **Dos programas:** la web con su API, y el servicio de transferencias. Van en la misma imagen, para que siempre tengan la misma versión.
 - Traducir una regla a SQL es una función pura, y lo que más pruebas llevará.
 
 ## 10. Fases
@@ -319,20 +349,20 @@ Mismo stack y organización que Bia: Angular con SSR y Shell 84, Express, Invers
 | Fase | Resultado | Se da por buena cuando |
 |---|---|---|
 | 0 | Pruebas de riesgo: P2P real, y guardar ficheros grandes | ✅ Conexión directa del móvil con el clúster. ✅ 5 GB guardados en Chrome y Firefox de escritorio, y en Chrome para Android. **Terminada** |
-| 1 | Entrar, subir, bajar y cuotas | Un fichero de 10 GB va y vuelve idéntico, cortando la red a mitad |
+| 1 | Entrar, subir, bajar, cuotas, administración y despliegue de pruebas | ✅ Un fichero de 10 GB fue y volvió idéntico, con tres cortes en cada sentido. **Terminada**, a falta de desplegar |
 | 2 | Etiquetas, editor, carpetas, raíz y papelera | Las reglas de la sección 2 tienen sus pruebas |
-| 3 | Reanudar tras cerrar, subir carpetas, metadatos | Subir una carpeta de fotos y encontrarla ya clasificada |
+| 3 | Reanudar tras cerrar, subir carpetas, metadatos, quitar la ubicación de las fotos | Subir una carpeta de fotos y encontrarla ya clasificada |
 | 4 | Aplicación de escritorio, con QUIC | Va más rápido que la web en la misma red |
-| 5 | En el clúster | Lo usas tú a diario. **Con copias de seguridad antes de guardar algo único** |
+| 5 | En el clúster, de verdad | Lo usas tú a diario. **Con copias de seguridad antes de guardar algo único** |
 
-### Pendiente en el clúster
+### En el clúster
 
-En su propio *namespace*, `vitral`:
+En su propio *namespace*, `vitral`. Los manifiestos y los pasos están en [despliegue.md](despliegue.md).
 
-- El servicio de transferencias, con la red del nodo (`hostNetwork`). Desde el nodo ya se llega a Block IO.
-- Permitir que la API, y solo ella, llegue al puerto 8080 de Block IO, para borrar y limpiar. Hoy no puede ningún pod de la red normal.
-- Poner `ACCESS_TOKEN` en Block IO. Con un servicio en la red del nodo deja de ser opcional.
-- Crear el rol y la base de datos en PostgreSQL, y el cliente OAuth2 en Hydra.
+- El servicio de transferencias usa la red del nodo (`hostNetwork`). Desde ahí llega a Block IO y a un puerto interno de la API que ningún pod alcanza.
+- De los pods, solo la API llega a Block IO, para borrar y limpiar.
+- Block IO pide una clave (`ACCESS_TOKEN`). Con un servicio en la red del nodo dejó de ser opcional.
+- **Faltan las copias de seguridad**, de la base de datos y de Block IO. Hasta entonces, nada único.
 
 [cf-terms]: https://www.cloudflare.com/service-specific-terms-application-services/
 [cf-video]: https://developers.cloudflare.com/fundamentals/reference/policies-compliances/delivering-videos-with-cloudflare/

@@ -1,0 +1,64 @@
+{
+    "get": {
+        "tags": [
+            "Administration"
+        ],
+        "operationId": "getStorage",
+        "summary": "Space of everybody",
+        "responses": {
+            "200": {
+                "description": "Done",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "../models/storage.model.json"
+                        }
+                    }
+                }
+            },
+            "401": {
+                "$ref": "../../common/responses/unauthorized.response.json"
+            },
+            "403": {
+                "$ref": "../../common/responses/forbidden.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            }
+        }
+    },
+    "put": {
+        "tags": [
+            "Administration"
+        ],
+        "operationId": "updateStorage",
+        "summary": "Changes the limits. Without a field, that one stays the same",
+        "requestBody": {
+            "required": true,
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "$ref": "../requests/storage-update.request.json"
+                    }
+                }
+            }
+        },
+        "responses": {
+            "204": {
+                "description": "Done"
+            },
+            "400": {
+                "$ref": "../../common/responses/bad-request.response.json"
+            },
+            "401": {
+                "$ref": "../../common/responses/unauthorized.response.json"
+            },
+            "403": {
+                "$ref": "../../common/responses/forbidden.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            }
+        }
+    }
+}

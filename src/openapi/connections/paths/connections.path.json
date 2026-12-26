@@ -1,0 +1,74 @@
+{
+    "get": {
+        "tags": [
+            "Connections"
+        ],
+        "operationId": "getConnectionSettings",
+        "summary": "What the browser needs before connecting",
+        "responses": {
+            "200": {
+                "description": "Done",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "../models/connection-settings.model.json"
+                        }
+                    }
+                }
+            },
+            "401": {
+                "$ref": "../../common/responses/unauthorized.response.json"
+            },
+            "403": {
+                "$ref": "../../common/responses/forbidden.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            }
+        }
+    },
+    "post": {
+        "tags": [
+            "Connections"
+        ],
+        "operationId": "connect",
+        "summary": "Exchanges session descriptions with the transfer service (WebRTC)",
+        "requestBody": {
+            "required": true,
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "$ref": "../models/session-description.model.json"
+                    }
+                }
+            }
+        },
+        "responses": {
+            "200": {
+                "description": "Done",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "../models/session-description.model.json"
+                        }
+                    }
+                }
+            },
+            "400": {
+                "$ref": "../../common/responses/bad-request.response.json"
+            },
+            "401": {
+                "$ref": "../../common/responses/unauthorized.response.json"
+            },
+            "403": {
+                "$ref": "../../common/responses/forbidden.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            },
+            "503": {
+                "$ref": "../../common/responses/unavailable.response.json"
+            }
+        }
+    }
+}

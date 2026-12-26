@@ -1,0 +1,17 @@
+{
+    "type": "object",
+    "properties": {
+        "limit": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+        },
+        "defaultQuota": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+        }
+    },
+    "required": [],
+    "additionalProperties": false
+}

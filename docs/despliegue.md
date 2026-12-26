@@ -1,0 +1,108 @@
+# Desplegar Vitral en el clúster
+
+De pruebas: **sin copias de seguridad, así que no guardes aquí nada que no tengas en otro sitio.**
+
+Todo lo del clúster está en [`deploy/infra.patch`](../deploy/infra.patch), un parche para `xuty-lab/xuty-dev`.
+
+## Qué cambia
+
+| Dónde | Qué |
+|---|---|
+| `apps/vitral` | La web con su API, y el servicio de transferencias en la red del nodo |
+| `access` | El cliente de Hydra, y el que descarga la imagen |
+| `infrastructure/block-io` | Pide una clave (`ACCESS_TOKEN`), y deja entrar a la API de Vitral. **Se reinicia** |
+| `identity/bia` | Acepta peticiones desde Vitral, para dar permisos. **Se reinicia** |
+| `identity/keto`, `database` | Dejan entrar a Vitral |
+| `infrastructure/image-automation` | Flux sigue las versiones nuevas |
+
+Los 21 ficheros se pueden leer en el parche antes de aplicarlo. No abre ningún puerto en el router ni necesita tocar Cloudflare: `*.xuty.dev` ya llega.
+
+## 1. Publicar la imagen
+
+Al subir `main` a Forgejo, el flujo pasa las pruebas, crea la versión 1.0.0 y publica `registry.xuty.dev/vitral:1.0.0`. Espera a que termine antes de seguir.
+
+## 2. Crear los secretos
+
+En la raíz de `xuty-dev`. Los valores son al azar y no se enseñan:
+
+```bash
+umask 077
+SECRET="$(openssl rand -hex 32)"
+./sops-secret.sh -n hydra-client-pull-vitral -N identity -l CLIENT_ID=pull-vitral -l CLIENT_SECRET="$SECRET"
+printf '{"auths":{"registry.xuty.dev":{"auth":"%s"}}}' "$(printf 'pull-vitral:%s' "$SECRET" | base64 -w0)" > /tmp/config.json
+./sops-secret.sh -n registry-pull -N vitral -t docker-registry -f config.json=/tmp/config.json
+shred -u /tmp/config.json
+
+SECRET="$(openssl rand -hex 32)"; TOKEN="$(openssl rand -hex 32)"
+./sops-secret.sh -n hydra-client-vitral -N identity -l CLIENT_ID=vitral -l CLIENT_SECRET="$SECRET"
+./sops-secret.sh -n block-io-access -N block-io -l ACCESS_TOKEN="$TOKEN"
+./sops-secret.sh -n vitral -N vitral -l OAUTH_CLIENT_SECRET="$SECRET" -l BLOCK_IO_TOKEN="$TOKEN" \
+  -l DATABASE_PASSWORD="$(openssl rand -hex 32)" -l TRANSFER_SECRET="$(openssl rand -hex 32)"
+unset SECRET TOKEN
+```
+
+## 3. Aplicar el parche
+
+Cambia la ruta si tu copia de Vitral está en otro sitio:
+
+```bash
+git pull --rebase && git apply --3way ../../webs/vitral/deploy/infra.patch && git add secrets && git status --short
+```
+
+Revísalo, haz el commit y súbelo. Los secretos y los manifiestos van **en el mismo commit**: si falta uno, Flux no aplica esa capa.
+
+## 4. Crear la base de datos
+
+Una sola vez, cuando Flux ya haya creado el secreto. Hasta entonces Vitral se reinicia, y es normal.
+
+```bash
+PASSWORD="$(kubectl -n vitral get secret vitral -o jsonpath='{.data.DATABASE_PASSWORD}' | base64 -d)"
+printf "CREATE ROLE vitral LOGIN PASSWORD '%s';\nCREATE DATABASE vitral OWNER vitral;\n" "$PASSWORD" |
+  kubectl -n database exec -i postgres-0 -- psql -U postgres -v ON_ERROR_STOP=1
+unset PASSWORD
+```
+
+Las tablas las crea Vitral al arrancar.
+
+## 5. Darte permiso
+
+Solo para el primer administrador. A los demás se les da desde Vitral, en *Administrar → Acceso*. Eso lo puede hacer quien administre también Bia.
+
+En una terminal, y déjala abierta:
+
+```bash
+kubectl -n identity port-forward svc/kratos-admin 4434:80 & kubectl -n identity port-forward svc/keto-read 4466:80 & kubectl -n identity port-forward svc/keto-write 4467:80 & wait
+```
+
+En otra, en la raíz de Vitral, con tu usuario de Bia:
+
+```bash
+npm run grant-access -- xuty
+```
+
+## 6. Comprobar
+
+```bash
+kubectl -n vitral get pods
+```
+
+Los dos tienen que estar en `1/1`. El de transferencias solo lo está cuando ha conectado con la API.
+
+1. Entra en `https://vitral.xuty.dev`, sube un fichero grande y descárgalo.
+2. Repítelo desde el móvil con datos, que es donde la conexión directa puede fallar.
+
+## Si algo va mal
+
+| Se ve | Mira |
+|---|---|
+| `ImagePullBackOff` | Que la imagen exista. El permiso de descarga puede tardar 10 minutos en llegar a Keto |
+| `vitral` se reinicia | `kubectl -n vitral logs deploy/vitral`. Suele ser la base de datos del paso 4 |
+| "Todavía no puedes entrar" | El paso 5. Los permisos se recuerdan 30 segundos |
+| Las transferencias no empiezan | `kubectl -n vitral logs deploy/vitral-transfer`. Tiene que decir `Connected with the API` |
+| "Esta red no permite conectar" | Es la red del dispositivo. Prueba con otra |
+
+**Para quitarlo:** revierte el commit. Flux borra lo de Vitral, pero la base de datos y lo guardado en Block IO se quedan.
+
+## Límites
+
+20 GB por persona y 80 GB entre todos. Las variables `DEFAULT_QUOTA` y `STORAGE_LIMIT` solo cuentan en el primer arranque: después se cambian en *Administrar → Espacio*.

@@ -71,6 +71,8 @@ export class HTTPServer {
     public async close() {
         return new Promise((resolve) => {
             this.server.close(resolve);
+            // The ones that would stay open for ever, like the transfer service listening
+            this.server.closeAllConnections();
         });
     }
 }

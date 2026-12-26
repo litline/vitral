@@ -1,0 +1,15 @@
+{
+    "description": "Something of the request is wrong",
+    "content": {
+        "application/json": {
+            "schema": {
+                "$ref": "../models/error-response.model.json"
+            },
+            "example": {
+                "code": "BAD_REQUEST",
+                "message": "Something of the request is wrong",
+                "reason": "Something of the request is wrong"
+            }
+        }
+    }
+}

@@ -2,6 +2,8 @@ import { getLoggerService } from '@mocks/logger-service.mock';
 import { getRequest } from '@mocks/request.mock';
 import { getResponse } from '@mocks/response.mock';
 
+import { HTTPError } from '../errors/http-error';
+
 import { ErrorHandler } from './error-handler.middleware';
 
 describe('ErrorHandler', () => {
@@ -19,6 +21,22 @@ describe('ErrorHandler', () => {
 
         expect(response.sendStatus).toHaveBeenCalledWith(400);
         expect(logger.warn).toHaveBeenCalledOnce();
+    });
+
+    it('should answer what the code decided', () => {
+        const response = getResponse();
+
+        handler.handle(new HTTPError(409, 'QUOTA_EXCEEDED', 'No space'), getRequest(), response, vi.fn());
+
+        expect(response.status).toHaveBeenCalledWith(409);
+        expect(response.send).toHaveBeenCalledWith({ message: 'No space', code: 'QUOTA_EXCEEDED', reason: 'No space' });
+        expect(logger.error).not.toHaveBeenCalled();
+    });
+
+    it('should log it when it is our fault', () => {
+        handler.handle(new HTTPError(503, 'UNAVAILABLE', 'Block IO'), getRequest(), getResponse(), vi.fn());
+
+        expect(logger.error).toHaveBeenCalledOnce();
     });
 
     it('should log and hide any other error', () => {

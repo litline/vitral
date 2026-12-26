@@ -1,0 +1,623 @@
+diff --git a/README.md b/README.md
+index 17a2297..4b86018 100644
+--- a/README.md
++++ b/README.md
+@@ -344,9 +344,18 @@ done <<'EOF'
+ pull-xuty-dev xuty-dev
+ pull-identity identity
+ pull-block-io block-io
++pull-vitral vitral
+ pull-flux flux-system
+ EOF
+ shred -u /tmp/config.json; unset SECRET
++
++# Vitral: its Hydra client and the token of Block IO, each one in two Secrets
++SECRET="$(openssl rand -hex 32)"; TOKEN="$(openssl rand -hex 32)"
++./sops-secret.sh -n hydra-client-vitral -N identity -l CLIENT_ID=vitral -l CLIENT_SECRET="$SECRET"
++./sops-secret.sh -n block-io-access -N block-io -l ACCESS_TOKEN="$TOKEN"
++./sops-secret.sh -n vitral -N vitral -l OAUTH_CLIENT_SECRET="$SECRET" -l BLOCK_IO_TOKEN="$TOKEN" \
++  -l DATABASE_PASSWORD="$(openssl rand -hex 32)" -l TRANSFER_SECRET="$(openssl rand -hex 32)"
++unset SECRET TOKEN
+ ```
+ 
+ Secrets that come from an external service are better written to a temporary env file, so they do
+@@ -787,8 +796,9 @@ apply to `hostPath` volumes. The `spec` of a PVC is immutable: changing it means
+ (`infrastructure/block-io`). **On trial**: the nightly backup does not include it, so it cannot hold the only copy
+ of anything.
+ 
+-It has no users, so it has no address either: no pod can reach it, only the node. From another computer, through
+-an SSH tunnel (it is `http://localhost:8080` while the command runs):
++It has no users, so it has no address either: only the node and the API of Vitral can reach it, with its token
++(`secrets/block-io/block-io-access.yaml`, header `Authorization: Bearer ...`). From another computer, through an SSH
++tunnel (it is `http://localhost:8080` while the command runs):
+ 
+ ```bash
+ ssh -N -L 8080:10.43.0.80:8080 <user>@<node>
+@@ -841,6 +851,25 @@ fine keep the old volume, which is still intact. Then: `sudo lvremove ubuntu-vg/
+ If the disk is not mounted the folder `data` is missing and Block IO does not start. That is on purpose: on an
+ empty folder it would start as if it had never stored anything.
+ 
++## Vitral
++
++[Vitral](https://git.xuty.dev/xuty-lab/vitral) (`apps/vitral`, `https://vitral.xuty.dev`) keeps files in Block IO.
++**On trial**, like it, and without backups.
++
++The files do not go through the tunnel: each browser connects directly with `vitral-transfer`, which is in the network
++of the node (`hostNetwork`). No port has to be open in the router.
++
++Its database is created by hand, once, when its Secret is already in the cluster:
++
++```bash
++PASSWORD="$(kubectl -n vitral get secret vitral -o jsonpath='{.data.DATABASE_PASSWORD}' | base64 -d)"
++printf "CREATE ROLE vitral LOGIN PASSWORD '%s';\nCREATE DATABASE vitral OWNER vitral;\n" "$PASSWORD" |
++  kubectl -n database exec -i postgres-0 -- psql -U postgres -v ON_ERROR_STOP=1
++unset PASSWORD
++```
++
++Until then its pod restarts over and over. The first administrator: `docs/despliegue.md` of its repository.
++
+ ## Adding an app
+ 
+ Its image, if it is built here: [Adding an image](#adding-an-image).
+diff --git a/access/clients/kustomization.yaml b/access/clients/kustomization.yaml
+index c9cc626..8d23a24 100644
+--- a/access/clients/kustomization.yaml
++++ b/access/clients/kustomization.yaml
+@@ -7,3 +7,4 @@ resources:
+   - forgejo.yaml
+   - grafana.yaml
+   - registry.yaml
++  - vitral.yaml
+diff --git a/access/clients/registry.yaml b/access/clients/registry.yaml
+index 996cd34..9284ea6 100644
+--- a/access/clients/registry.yaml
++++ b/access/clients/registry.yaml
+@@ -101,6 +101,20 @@ spec:
+   tokenEndpointAuthMethod: client_secret_basic
+   secretName: hydra-client-pull-block-io
+ ---
++# imagePullSecret of the namespace vitral
++apiVersion: hydra.ory.sh/v1alpha1
++kind: OAuth2Client
++metadata:
++  name: pull-vitral
++  namespace: identity
++spec:
++  clientName: pull-vitral
++  grantTypes: [client_credentials]
++  responseTypes: [token]
++  scope: registry
++  tokenEndpointAuthMethod: client_secret_basic
++  secretName: hydra-client-pull-vitral
++---
+ # Flux: scans the tags of every image
+ apiVersion: hydra.ory.sh/v1alpha1
+ kind: OAuth2Client
+diff --git a/access/clients/vitral.yaml b/access/clients/vitral.yaml
+new file mode 100644
+index 0000000..d63b680
+--- /dev/null
++++ b/access/clients/vitral.yaml
+@@ -0,0 +1,25 @@
++# Hydra client of Vitral: people log in to vitral.<domain> with Ory (authorization code flow). Who can enter is
++# decided by Keto: `use` on Application:vitral.
++# Vitral reads the same secret from secrets/vitral/vitral.yaml.
++apiVersion: hydra.ory.sh/v1alpha1
++kind: OAuth2Client
++metadata:
++  name: vitral
++  namespace: identity
++spec:
++  clientName: Vitral
++  grantTypes:
++    - authorization_code
++    - refresh_token
++  responseTypes:
++    - code
++  scope: openid offline_access email profile
++  redirectUris:
++    - https://vitral.${BASE_DOMAIN}/auth/callback
++  postLogoutRedirectUris:
++    - https://vitral.${BASE_DOMAIN}/
++  tokenEndpointAuthMethod: client_secret_basic
++  # First-party application: Bia does not ask the user to grant consent.
++  skipConsent: true
++  skipLogoutConsent: true
++  secretName: hydra-client-vitral
+diff --git a/access/kustomization.yaml b/access/kustomization.yaml
+index ef0d576..5c5dbcd 100644
+--- a/access/kustomization.yaml
++++ b/access/kustomization.yaml
+@@ -10,6 +10,7 @@ resources:
+   # Secrets of the layer (encrypted with SOPS, decrypted by Flux)
+   - ../secrets/identity/hydra-client-forgejo.yaml # CLIENT_ID, CLIENT_SECRET of the Forgejo client
+   - ../secrets/identity/hydra-client-grafana.yaml
++  - ../secrets/identity/hydra-client-vitral.yaml
+   - ../secrets/identity/hydra-client-ci-xuty.dev.yaml
+   - ../secrets/identity/hydra-client-ci-bia.yaml
+   - ../secrets/identity/hydra-client-ci-block-io.yaml
+@@ -17,4 +18,5 @@ resources:
+   - ../secrets/identity/hydra-client-pull-xuty-dev.yaml
+   - ../secrets/identity/hydra-client-pull-identity.yaml
+   - ../secrets/identity/hydra-client-pull-block-io.yaml
++  - ../secrets/identity/hydra-client-pull-vitral.yaml
+   - ../secrets/identity/hydra-client-pull-flux.yaml
+diff --git a/access/registry/permissions/permissions.json b/access/registry/permissions/permissions.json
+index d32b565..f31480e 100644
+--- a/access/registry/permissions/permissions.json
++++ b/access/registry/permissions/permissions.json
+@@ -16,7 +16,8 @@
+       "viewers": ["pull-block-io"]
+     },
+     "vitral": {
+-      "owners": ["ci-vitral"]
++      "owners": ["ci-vitral"],
++      "viewers": ["pull-vitral"]
+     }
+   }
+ }
+diff --git a/apps/kustomization.yaml b/apps/kustomization.yaml
+index 52dd0a0..a3e3134 100644
+--- a/apps/kustomization.yaml
++++ b/apps/kustomization.yaml
+@@ -4,5 +4,8 @@ kind: Kustomization
+ # One folder per application. A folder that is not listed here is not deployed.
+ resources:
+   - xuty-dev
++  - vitral
+   # Secrets of the layer (encrypted with SOPS, decrypted by Flux)
+   - ../secrets/xuty-dev/registry-pull.yaml # Hydra client pull-xuty-dev (dockerconfigjson)
++  - ../secrets/vitral/registry-pull.yaml   # Hydra client pull-vitral (dockerconfigjson)
++  - ../secrets/vitral/vitral.yaml          # database, Hydra client, Block IO and transfer service
+diff --git a/apps/vitral/deployment.yaml b/apps/vitral/deployment.yaml
+new file mode 100644
+index 0000000..3b149a0
+--- /dev/null
++++ b/apps/vitral/deployment.yaml
+@@ -0,0 +1,109 @@
++# The web and its API. Never the files: they go directly between each device and the transfer service
++# (transfer.yaml). Source: https://git.xuty.dev/xuty-lab/vitral
++apiVersion: apps/v1
++kind: Deployment
++metadata:
++  name: vitral
++  namespace: vitral
++spec:
++  replicas: 1 # the transfer service is connected to one
++  strategy:
++    type: Recreate
++  selector:
++    matchLabels:
++      app.kubernetes.io/name: vitral
++  template:
++    metadata:
++      labels:
++        app.kubernetes.io/name: vitral # allowed by the NetworkPolicies of postgres, keto and block-io
++    spec:
++      automountServiceAccountToken: false
++      enableServiceLinks: false
++      imagePullSecrets:
++        - name: registry-pull # Hydra client pull-vitral (secrets/vitral)
++      securityContext:
++        runAsNonRoot: true
++        runAsUser: 1000 # "node" in the image; the kubelet cannot check a user name
++        runAsGroup: 1000
++        seccompProfile:
++          type: RuntimeDefault
++      containers:
++        - name: vitral
++          image: vitral # name and tag in kustomization.yaml, updated by Flux
++          ports:
++            - name: http
++              containerPort: 4300
++            - name: internal # only for the transfer service (networkpolicy.yaml)
++              containerPort: 4301
++          env:
++            - name: PUBLIC_URL
++              value: https://vitral.${BASE_DOMAIN}
++            # Angular answers 400 to any other Host
++            - name: NG_ALLOWED_HOSTS
++              value: localhost,vitral.${BASE_DOMAIN}
++            - name: DATABASE_PASSWORD
++              valueFrom:
++                secretKeyRef:
++                  name: vitral
++                  key: DATABASE_PASSWORD
++            - name: DATABASE_URL
++              value: postgres://vitral:$(DATABASE_PASSWORD)@postgres.database.svc.cluster.local:5432/vitral
++            # The public address: it has to be the one Hydra signs
++            - name: OAUTH_ISSUER_URL
++              value: https://oauth.${BASE_DOMAIN}/
++            - name: OAUTH_CLIENT_ID
++              value: vitral
++            - name: OAUTH_CLIENT_SECRET
++              valueFrom:
++                secretKeyRef:
++                  name: vitral
++                  key: OAUTH_CLIENT_SECRET
++            - name: KETO_READ_URL
++              value: http://keto-read.identity.svc.cluster.local
++            - name: AUTH_URL # Bia, in the browser: the account, and who gives the permissions
++              value: https://auth.${BASE_DOMAIN}
++            - name: BLOCK_IO_URL # to delete and to clean
++              value: http://block-io.block-io.svc.cluster.local:8080
++            - name: BLOCK_IO_TOKEN
++              valueFrom:
++                secretKeyRef:
++                  name: vitral
++                  key: BLOCK_IO_TOKEN
++            - name: TRANSFER_SECRET
++              valueFrom:
++                secretKeyRef:
++                  name: vitral
++                  key: TRANSFER_SECRET
++            # First values: after the first start they are changed in Vitral (Administration, Space)
++            - name: DEFAULT_QUOTA
++              value: 20GB
++            - name: STORAGE_LIMIT
++              value: 80GB
++          startupProbe: # the first start creates the tables
++            httpGet:
++              path: /health-check
++              port: http
++            periodSeconds: 5
++            failureThreshold: 24
++          readinessProbe:
++            httpGet:
++              path: /health-check
++              port: http
++            periodSeconds: 10
++          livenessProbe:
++            httpGet:
++              path: /health-check
++              port: http
++            periodSeconds: 30
++            timeoutSeconds: 5
++          securityContext:
++            allowPrivilegeEscalation: false
++            readOnlyRootFilesystem: true
++            capabilities:
++              drop: ["ALL"]
++          resources:
++            requests:
++              cpu: 50m
++              memory: 128Mi
++            limits:
++              memory: 512Mi
+diff --git a/apps/vitral/ingress.yaml b/apps/vitral/ingress.yaml
+new file mode 100644
+index 0000000..0f9b44e
+--- /dev/null
++++ b/apps/vitral/ingress.yaml
+@@ -0,0 +1,20 @@
++apiVersion: networking.k8s.io/v1
++kind: Ingress
++metadata:
++  name: vitral
++  namespace: vitral
++  annotations:
++    traefik.ingress.kubernetes.io/router.entrypoints: web # HTTP: Cloudflare terminates TLS
++spec:
++  ingressClassName: traefik
++  rules:
++    - host: vitral.${BASE_DOMAIN}
++      http:
++        paths:
++          - path: /
++            pathType: Prefix
++            backend:
++              service:
++                name: vitral
++                port:
++                  name: http
+diff --git a/apps/vitral/kustomization.yaml b/apps/vitral/kustomization.yaml
+new file mode 100644
+index 0000000..70d7c7c
+--- /dev/null
++++ b/apps/vitral/kustomization.yaml
+@@ -0,0 +1,16 @@
++apiVersion: kustomize.config.k8s.io/v1beta1
++kind: Kustomization
++namespace: vitral
++resources:
++  - namespace.yaml
++  - deployment.yaml
++  - transfer.yaml
++  - service.yaml
++  - ingress.yaml
++  - networkpolicy.yaml
++# Built by the pipeline of xuty-lab/vitral. Flux changes the tag when there is a new version
++# (infrastructure/image-automation).
++images:
++  - name: vitral
++    newName: registry.${BASE_DOMAIN}/vitral
++    newTag: 1.0.0 # {"$imagepolicy": "flux-system:vitral:tag"}
+diff --git a/apps/vitral/namespace.yaml b/apps/vitral/namespace.yaml
+new file mode 100644
+index 0000000..07c3abe
+--- /dev/null
++++ b/apps/vitral/namespace.yaml
+@@ -0,0 +1,4 @@
++apiVersion: v1
++kind: Namespace
++metadata:
++  name: vitral
+diff --git a/apps/vitral/networkpolicy.yaml b/apps/vitral/networkpolicy.yaml
+new file mode 100644
+index 0000000..2f7846c
+--- /dev/null
++++ b/apps/vitral/networkpolicy.yaml
+@@ -0,0 +1,21 @@
++# Only Traefik reaches the web, and no pod reaches the internal port (4301). The transfer service does because it
++# is in the network of the node, which k3s always lets in, like the probes.
++apiVersion: networking.k8s.io/v1
++kind: NetworkPolicy
++metadata:
++  name: vitral
++  namespace: vitral
++spec:
++  podSelector: {}
++  policyTypes: ["Ingress"]
++  ingress:
++    - from:
++        - namespaceSelector:
++            matchLabels:
++              kubernetes.io/metadata.name: kube-system
++          podSelector:
++            matchLabels:
++              app.kubernetes.io/name: traefik
++      ports:
++        - protocol: TCP
++          port: 4300
+diff --git a/apps/vitral/service.yaml b/apps/vitral/service.yaml
+new file mode 100644
+index 0000000..2f513bf
+--- /dev/null
++++ b/apps/vitral/service.yaml
+@@ -0,0 +1,15 @@
++apiVersion: v1
++kind: Service
++metadata:
++  name: vitral
++  namespace: vitral
++spec:
++  selector:
++    app.kubernetes.io/name: vitral
++  ports:
++    - name: http
++      port: 80
++      targetPort: http
++    - name: internal # the Ingress never points here
++      port: 4301
++      targetPort: internal
+diff --git a/apps/vitral/transfer.yaml b/apps/vitral/transfer.yaml
+new file mode 100644
+index 0000000..76eaa60
+--- /dev/null
++++ b/apps/vitral/transfer.yaml
+@@ -0,0 +1,81 @@
++# Transfer service: moves the files between Block IO and each device, through direct connections (WebRTC).
++#
++# It is in the network of the node because from the one of the pods nobody can be reached directly. No port is
++# open: it listens to nobody, it calls the API. The UDP ports of each connection only exist while it lasts, and
++# are encrypted. NetworkPolicies do not apply to it, so it has no database and no users: it only does what the
++# API signs.
++apiVersion: apps/v1
++kind: Deployment
++metadata:
++  name: vitral-transfer
++  namespace: vitral
++spec:
++  replicas: 1
++  strategy:
++    type: Recreate
++  selector:
++    matchLabels:
++      app.kubernetes.io/name: vitral-transfer
++  template:
++    metadata:
++      labels:
++        app.kubernetes.io/name: vitral-transfer
++    spec:
++      hostNetwork: true
++      dnsPolicy: ClusterFirstWithHostNet # without it, the names of the Services do not exist here
++      automountServiceAccountToken: false
++      enableServiceLinks: false
++      imagePullSecrets:
++        - name: registry-pull
++      securityContext:
++        runAsNonRoot: true
++        runAsUser: 1000
++        runAsGroup: 1000
++        seccompProfile:
++          type: RuntimeDefault
++      containers:
++        - name: transfer
++          image: vitral # the same one: both always have the same version
++          command: ["node", "dist/transfer/main.mjs"]
++          env:
++            - name: API_URL
++              value: http://vitral.vitral.svc.cluster.local:4301
++            - name: BLOCK_IO_URL
++              value: http://block-io.block-io.svc.cluster.local:8080
++            - name: BLOCK_IO_TOKEN
++              valueFrom:
++                secretKeyRef:
++                  name: vitral
++                  key: BLOCK_IO_TOKEN
++            - name: TRANSFER_SECRET
++              valueFrom:
++                secretKeyRef:
++                  name: vitral
++                  key: TRANSFER_SECRET
++            - name: ALIVE_FILE
++              value: /tmp/alive
++          # The file is written every 10 seconds while it is connected with the API. Not a liveness probe: when the
++          # API is down it connects again by itself, and a restart would cut the transfers
++          readinessProbe:
++            exec:
++              command: ["sh", "-c", "test $(( $(date +%s) - $(stat -c %Y /tmp/alive) )) -lt 40"]
++            periodSeconds: 10
++          securityContext:
++            allowPrivilegeEscalation: false
++            readOnlyRootFilesystem: true
++            capabilities:
++              drop: ["ALL"]
++          resources:
++            requests:
++              cpu: 100m
++              memory: 128Mi
++            limits:
++              memory: 1Gi
++          volumeMounts:
++            - name: tmp
++              mountPath: /tmp
++      volumes:
++        - name: tmp
++          emptyDir:
++            medium: Memory
++            sizeLimit: 1Mi
+diff --git a/database/networkpolicy.yaml b/database/networkpolicy.yaml
+index 466795b..92a796a 100644
+--- a/database/networkpolicy.yaml
++++ b/database/networkpolicy.yaml
+@@ -1,4 +1,4 @@
+-# Only the identity namespace (Ory) can reach Postgres.
++# Only the identity namespace (Ory) and Vitral can reach Postgres.
+ apiVersion: networking.k8s.io/v1
+ kind: NetworkPolicy
+ metadata:
+@@ -14,6 +14,12 @@ spec:
+         - namespaceSelector:
+             matchLabels:
+               kubernetes.io/metadata.name: identity
++        - namespaceSelector:
++            matchLabels:
++              kubernetes.io/metadata.name: vitral
++          podSelector:
++            matchLabels:
++              app.kubernetes.io/name: vitral
+         # Nightly dumps, and restores (backup/)
+         - namespaceSelector:
+             matchLabels:
+diff --git a/identity/bia/deployment.yaml b/identity/bia/deployment.yaml
+index c83249b..d8795fe 100644
+--- a/identity/bia/deployment.yaml
++++ b/identity/bia/deployment.yaml
+@@ -37,6 +37,9 @@ spec:
+             # Angular answers 400 to any other Host
+             - name: NG_ALLOWED_HOSTS
+               value: localhost,auth.${BASE_DOMAIN}
++            # Vitral gives its permissions from its own screens, as the administrator of Bia who is using it
++            - name: ALLOWED_ORIGINS
++              value: https://vitral.${BASE_DOMAIN}
+             - name: KRATOS_BROWSER_URL # where the forms of the browser are sent
+               value: https://api-auth.${BASE_DOMAIN}
+             - name: KRATOS_PUBLIC_URL
+diff --git a/identity/keto/networkpolicy.yaml b/identity/keto/networkpolicy.yaml
+index 2d950d0..0997645 100644
+--- a/identity/keto/networkpolicy.yaml
++++ b/identity/keto/networkpolicy.yaml
+@@ -34,6 +34,13 @@ spec:
+         - podSelector:
+             matchLabels:
+               app.kubernetes.io/name: registry-permissions
++        # Vitral: who can enter, and who administrates it. It never writes
++        - namespaceSelector:
++            matchLabels:
++              kubernetes.io/metadata.name: vitral
++          podSelector:
++            matchLabels:
++              app.kubernetes.io/name: vitral
+       ports:
+         - protocol: TCP
+           port: 4466
+diff --git a/infrastructure/block-io/networkpolicy.yaml b/infrastructure/block-io/networkpolicy.yaml
+index a026941..09ad305 100644
+--- a/infrastructure/block-io/networkpolicy.yaml
++++ b/infrastructure/block-io/networkpolicy.yaml
+@@ -1,5 +1,6 @@
+-# Block IO does not authenticate: whoever reaches port 8080 can read and delete everything. For now no pod can,
+-# only the node itself (README, "Block IO"). The S3 API will be the one to add here.
++# Block IO has no users: whoever reaches port 8080 with its token can read and delete everything. Of the pods, only
++# the API of Vitral can, to delete and to clean. The transfer service of Vitral reaches it from the node (README,
++# "Block IO"). The S3 API will be the next one to add here.
+ # It never starts a connection, so nothing goes out.
+ apiVersion: networking.k8s.io/v1
+ kind: NetworkPolicy
+@@ -10,6 +11,16 @@ spec:
+   podSelector: {}
+   policyTypes: ["Ingress", "Egress"]
+   ingress:
++    - from:
++        - namespaceSelector:
++            matchLabels:
++              kubernetes.io/metadata.name: vitral
++          podSelector:
++            matchLabels:
++              app.kubernetes.io/name: vitral
++      ports:
++        - protocol: TCP
++          port: 8080
+     # The metrics have their own port, without access to the files
+     - from:
+         - namespaceSelector:
+diff --git a/infrastructure/block-io/statefulset.yaml b/infrastructure/block-io/statefulset.yaml
+index 0e33e47..d7fedd7 100644
+--- a/infrastructure/block-io/statefulset.yaml
++++ b/infrastructure/block-io/statefulset.yaml
+@@ -35,6 +35,12 @@ spec:
+               containerPort: 8080
+             - name: metrics
+               containerPort: 9090
++          env:
++            - name: ACCESS_TOKEN # everything but /health-check asks for it
++              valueFrom:
++                secretKeyRef:
++                  name: block-io-access
++                  key: ACCESS_TOKEN
+           # After a power cut it reads again what was not in the index, and it does not answer until it ends.
+           # Up to 10 minutes.
+           startupProbe:
+diff --git a/infrastructure/image-automation/images.yaml b/infrastructure/image-automation/images.yaml
+index f11bb94..224d798 100644
+--- a/infrastructure/image-automation/images.yaml
++++ b/infrastructure/image-automation/images.yaml
+@@ -78,3 +78,27 @@ spec:
+   policy:
+     semver:
+       range: ">=1.0.0"
++---
++apiVersion: image.toolkit.fluxcd.io/v1
++kind: ImageRepository
++metadata:
++  name: vitral
++  namespace: flux-system
++spec:
++  image: registry.${BASE_DOMAIN}/vitral
++  interval: 1m
++  insecure: true
++  secretRef:
++    name: registry-pull
++---
++apiVersion: image.toolkit.fluxcd.io/v1
++kind: ImagePolicy
++metadata:
++  name: vitral
++  namespace: flux-system
++spec:
++  imageRepositoryRef:
++    name: vitral
++  policy:
++    semver:
++      range: ">=1.0.0"
+diff --git a/infrastructure/kustomization.yaml b/infrastructure/kustomization.yaml
+index 695a909..e563fb1 100644
+--- a/infrastructure/kustomization.yaml
++++ b/infrastructure/kustomization.yaml
+@@ -25,4 +25,5 @@ resources:
+   - ../secrets/forgejo-runner/runner-token.yaml
+   - ../secrets/flux-system/flux-bot.yaml                # same credentials as forgejo/flux-bot
+   - ../secrets/flux-system/registry-pull.yaml           # Hydra client pull-flux (dockerconfigjson)
++  - ../secrets/block-io/block-io-access.yaml            # the same token is in secrets/vitral/vitral.yaml
+   - ../secrets/block-io/registry-pull.yaml              # Hydra client pull-block-io (dockerconfigjson)

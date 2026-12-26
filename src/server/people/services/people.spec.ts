@@ -1,0 +1,99 @@
+import { ADA, addPeople, BOB, getDatabase } from '@mocks/database.mock';
+
+import { PeopleService } from './people.service';
+import { QuotaService } from './quota.service';
+
+describe('People and their space', () => {
+    let database: Awaited<ReturnType<typeof getDatabase>>;
+    let people: PeopleService;
+    let quota: QuotaService;
+
+    const reserve = (user: string, size: number) =>
+        database.transaction((transaction) => quota.reserve(transaction, user, size));
+    const file = (owner: string, size: number) =>
+        database.query(
+            `insert into files (id, owner_id, name, size, blob_id) values (gen_random_uuid(), $1, 'a', $2, 'b')`,
+            [owner, size],
+        );
+    const upload = (owner: string, size: number) =>
+        database.query(
+            `insert into uploads (id, owner_id, name, size, part_size) values (gen_random_uuid(), $1, 'a', $2, 1)`,
+            [owner, size],
+        );
+
+    beforeAll(async () => (database = await getDatabase()));
+    afterAll(() => database.close());
+    beforeEach(async () => {
+        await database.query('truncate users, settings cascade');
+        await addPeople(database);
+        people = new PeopleService(database);
+        quota = new QuotaService(database, { defaultQuota: 100, storageLimit: 150 });
+    });
+
+    it('should count files and uploads', async () => {
+        await file(ADA, 60);
+        await upload(ADA, 5);
+        await file(BOB, 20);
+
+        await expect(quota.of(ADA)).resolves.toStrictEqual({ limit: 100, used: 65 });
+        await expect(quota.used()).resolves.toBe(85);
+        await expect(people.list()).resolves.toMatchObject([
+            { id: ADA, name: 'Ada', email: 'ada@example.com', files: 1, used: 65, quota: null },
+            { id: BOB, name: 'Bob', files: 1, used: 20 },
+        ]);
+    });
+
+    it('should count more than what fits in 32 bits', async () => {
+        await file(ADA, 5_000_000_000_000);
+
+        await expect(quota.of(ADA)).resolves.toMatchObject({ used: 5_000_000_000_000 });
+    });
+
+    it('should let use the last byte, and no more', async () => {
+        await file(ADA, 60);
+
+        await expect(reserve(ADA, 40)).resolves.toBeUndefined();
+        await expect(reserve(ADA, 41)).rejects.toMatchObject({ status: 409, code: 'QUOTA_EXCEEDED' });
+    });
+
+    it('should stop when there is no space for anybody', async () => {
+        await file(ADA, 100);
+
+        await expect(reserve(BOB, 50)).resolves.toBeUndefined();
+        await expect(reserve(BOB, 51)).rejects.toMatchObject({ status: 409, code: 'STORAGE_FULL' });
+    });
+
+    it('should give someone a quota of its own, and take it back', async () => {
+        await people.setQuota(ADA, 7);
+        await expect(quota.of(ADA)).resolves.toStrictEqual({ limit: 7, used: 0 });
+
+        await people.setQuota(ADA, null);
+        await expect(quota.of(ADA)).resolves.toMatchObject({ limit: 100 });
+        await expect(people.setQuota('cccccccc-0000-4000-8000-000000000003', 7)).rejects.toMatchObject({
+            status: 404,
+        });
+    });
+
+    it('should prefer the limits of the administration to the ones of the environment', async () => {
+        await expect(quota.limits()).resolves.toStrictEqual({ limit: 150, defaultQuota: 100 });
+
+        await quota.setLimits({ defaultQuota: 10 });
+        await quota.setLimits({ defaultQuota: 20, limit: 30 });
+
+        await expect(quota.limits()).resolves.toStrictEqual({ limit: 30, defaultQuota: 20 });
+        await expect(quota.of(ADA)).resolves.toMatchObject({ limit: 20 });
+    });
+
+    it('should update the name of who enters again', async () => {
+        await people.setQuota(ADA, 7);
+        await people.save({ id: ADA, name: 'Ada L.' });
+
+        await expect(people.names()).resolves.toStrictEqual(
+            new Map([
+                [ADA, 'Ada L.'],
+                [BOB, 'Bob'],
+            ]),
+        );
+        await expect(quota.of(ADA)).resolves.toMatchObject({ limit: 7 });
+    });
+});

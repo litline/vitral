@@ -4,6 +4,7 @@ import { inject, injectable } from 'inversify';
 import { ErrorHTTPResponse } from '../../http-server/classes/responses/error-http-response.class';
 
 import { CommonTokens } from '../common.tokens';
+import { HTTPError } from '../errors/http-error';
 import { InternalServerError } from '../errors/internal-server-error';
 import { IErrorHandler } from '../interfaces/error-handler.interface';
 import { ILoggerService } from '../interfaces/logger.service.interface';
@@ -15,6 +16,18 @@ export class ErrorHandler implements IErrorHandler {
 
     // Express knows that it handles errors by its 4 parameters
     handle(error: unknown, { method, path }: Request, response: Response, next: NextFunction) {
+        if (error instanceof HTTPError && !response.headersSent) {
+            const answer = new ErrorHTTPResponse(error.toBody());
+            answer.code = error.status;
+
+            if (error.status >= 500) {
+                this.loggerService.error('Request failed', { method, path, status: error.status, error });
+            }
+
+            answer.reply(response);
+            return;
+        }
+
         const status = Number((error as { status?: unknown } | undefined)?.status);
 
         // Malformed requests: a body that is not JSON, too large...

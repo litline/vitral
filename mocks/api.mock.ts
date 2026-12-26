@@ -1,6 +1,28 @@
-import { VitralApiClient } from '@package';
+import { Mock } from 'vitest';
+
+import { Me, VitralApiClient } from '@package';
+
+type Mocked<T> = { [key in keyof T]: T[key] extends (...args: infer A) => infer R ? Mock<(...args: A) => R> : Mocked<T[key]> };
+
+const no = () => vi.fn().mockRejectedValue(new Error('Not prepared'));
 
 /** Client of the API where every call can be prepared */
 export function getApi() {
-    return { healthCheck: vi.fn<VitralApiClient['healthCheck']>().mockRejectedValue(new Error('Not prepared')) };
+    return {
+        healthCheck: no(),
+        me: no(),
+        files: { list: no(), delete: no(), download: no() },
+        uploads: { list: no(), create: no(), get: no(), complete: no(), cancel: no() },
+        connections: { settings: no(), connect: no() },
+        admin: { people: no(), setQuota: no(), storage: no(), setStorage: no(), access: no() },
+    } as unknown as Mocked<Pick<VitralApiClient, keyof VitralApiClient>>;
 }
+
+export const ADA_ME: Me = {
+    id: 'ada',
+    name: 'Ada',
+    email: 'ada@example.com',
+    permissions: { use: true, configure: true },
+    quota: { limit: 20_000_000_000, used: 5_000_000_000 },
+    authUrl: 'http://bia',
+};

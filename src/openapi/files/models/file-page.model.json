@@ -1,0 +1,18 @@
+{
+    "type": "object",
+    "properties": {
+        "data": {
+            "type": "array",
+            "items": {
+                "$ref": "./file.model.json"
+            }
+        },
+        "next": {
+            "type": "string",
+            "description": "To ask for the next page. Without it, this is the last one"
+        }
+    },
+    "required": [
+        "data"
+    ]
+}

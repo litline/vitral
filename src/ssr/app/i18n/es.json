@@ -7,13 +7,161 @@
             "en": "English"
         }
     },
-    "home": {
-        "text": "Tus ficheros, con etiquetas. Las carpetas son reglas que los eligen."
+    "error": "No se ha podido hacer. Vuelve a intentarlo.",
+    "saved": "Guardado",
+    "account": {
+        "menu": "Cuenta",
+        "profile": "Tu cuenta",
+        "admin": "Administrar",
+        "logout": "Cerrar sesión"
     },
-    "footer": {
-        "product": "VITRAL // FICHEROS"
+    "welcome": {
+        "text": "Tus ficheros, con etiquetas. Las carpetas son reglas que los eligen.",
+        "enter": "Entrar",
+        "failed": "No se ha podido entrar. Vuelve a intentarlo."
     },
-    "s84": {
+    "forbidden": {
+        "title": "Todavía no puedes entrar",
+        "text": "La cuenta {{name}} no tiene permiso para usar Vitral. Pídeselo a quien lo administra."
+    },
+    "broken": {
+        "title": "Vitral no responde",
+        "text": "Algo ha fallado por nuestra parte. Vuelve a intentarlo en un momento.",
+        "retry": "Reintentar"
+    },
+    "files": {
+        "title": "Ficheros",
+        "upload": "Subir",
+        "name": "Nombre",
+        "date": "Subido",
+        "size": "Tamaño",
+        "actions": "Acciones",
+        "download": "Descargar {{name}}",
+        "more": "Ver más",
+        "space": "Tu espacio",
+        "empty": {
+            "title": "Aún no hay ficheros",
+            "text": "Arrástralos aquí, o pulsa Subir."
+        },
+        "delete": {
+            "label": "Borrar {{name}}",
+            "title": "Borrar el fichero",
+            "text": "«{{name}}» se borrará para siempre. No se puede recuperar.",
+            "confirm": "Borrar",
+            "cancel": "Cancelar"
+        },
+        "unfinished": {
+            "title": "Subida sin terminar",
+            "text": "Elige otra vez el mismo fichero y seguirá donde se quedó.",
+            "cancel": "Descartar",
+            "choose": "Elegir"
+        }
+    },
+    "transfers": {
+        "upload": {
+            "waiting": "En espera",
+            "working": "Subiendo",
+            "finishing": "Terminando",
+            "choosing": "Subiendo",
+            "paused": "Subida en pausa",
+            "failed": "No se ha podido subir",
+            "done": "Subido"
+        },
+        "download": {
+            "waiting": "En espera",
+            "working": "Descargando",
+            "finishing": "Guardando",
+            "choosing": "Elige cómo guardarlo",
+            "paused": "Descarga en pausa",
+            "failed": "No se ha podido descargar",
+            "done": "Descargado"
+        },
+        "progress": "{{done}} de {{total}}",
+        "more": "Y {{count}} más",
+        "cancel": "Cancelar",
+        "pause": "Pausar",
+        "resume": "Continuar",
+        "retry": "Reintentar",
+        "copy": {
+            "text": "El navegador lo está copiando a tus descargas, y con ficheros grandes tarda. Cuando lo tengas, borra la copia temporal.",
+            "release": "Ya lo tengo, borrar la copia"
+        },
+        "choose": {
+            "disk": "No hay sitio para guardarlo de forma temporal. Se puede escribir directamente en tu disco, pero si cierras la página habrá que empezar de nuevo.",
+            "browser": "No hay sitio para guardarlo de forma temporal. Se puede descargar directamente, pero si se corta habrá que empezar de nuevo.",
+            "pick": "Elegir dónde",
+            "start": "Descargar"
+        },
+        "problems": {
+            "offline": "No hay conexión. Seguirá sola cuando vuelva.",
+            "unavailable": "El servicio que mueve los ficheros no responde. Se vuelve a intentar.",
+            "blocked": "Esta red no permite conectar directamente. Prueba con otra, por ejemplo con los datos del móvil."
+        },
+        "failures": {
+            "NOT_FOUND": "Ya no existe.",
+            "NO_SPACE": "El servidor se ha quedado sin sitio.",
+            "QUOTA_EXCEEDED": "No cabe en tu espacio.",
+            "STORAGE_FULL": "No queda sitio en Vitral. Avisa a quien lo administra.",
+            "NO_ACCESS": "Tu sesión ha terminado, o ya no tienes permiso. Vuelve a entrar.",
+            "UNREADABLE": "No se puede leer el fichero. Puede que se haya movido o cambiado.",
+            "NOT_SAVED": "No se ha podido guardar en este dispositivo.",
+            "UNKNOWN": "Ha fallado algo. Vuelve a intentarlo."
+        }
+    },
+    "admin": {
+        "title": "Administración",
+        "people": {
+            "tab": "Personas",
+            "name": "Persona",
+            "used": "Usado",
+            "quota": "Espacio",
+            "default": "(el de todos)",
+            "seen": "Última visita",
+            "change": "Cambiar el espacio de {{name}}"
+        },
+        "quota": {
+            "title": "Espacio de {{name}}",
+            "label": "Espacio",
+            "hint": "Si ya usa más, no se borra nada: solo deja de poder subir.",
+            "default": "El de todos ({{size}})",
+            "save": "Guardar"
+        },
+        "storage": {
+            "tab": "Espacio",
+            "used": "Entre todos",
+            "disk": "Ocupa {{stored}} en el disco, donde quedan {{free}} libres.",
+            "warning": "El disco se llenaría antes de llegar a este límite.",
+            "down": "El almacén no responde.",
+            "limit": "Límite entre todos",
+            "defaultQuota": "Espacio por persona",
+            "hint": "Para quien no tenga uno propio.",
+            "save": "Guardar"
+        },
+        "access": {
+            "tab": "Acceso",
+            "role": "Rol {{name}}",
+            "nobody": "Nadie todavía.",
+            "add": "Añadir a alguien",
+            "search": "Correo o nombre",
+            "readonly": "Solo puedes verlo. Los permisos los cambia un administrador de Bia.",
+            "use": {
+                "title": "Puede usar Vitral",
+                "text": "Sube y descarga sus propios ficheros."
+            },
+            "configure": {
+                "title": "Puede administrar",
+                "text": "Además, ve a las personas y cambia los límites. No ve los ficheros de nadie."
+            },
+            "revoke": {
+                "label": "Quitar a {{name}}",
+                "title": "Quitar el permiso",
+                "text": "{{name}} dejará de tenerlo en menos de un minuto. Sus ficheros no se borran.",
+                "confirm": "Quitar",
+                "cancel": "Cancelar"
+            }
+        }
+    },
+    "lc": {
         "close": "Cerrar",
         "dismiss": "Descartar",
         "copy": "Copiar",
@@ -46,6 +194,8 @@
         "today": "Hoy",
         "stepOptional": "Opcional",
         "stepCompleted": "Completado",
-        "stepError": "Error"
+        "stepError": "Error",
+        "removeTag": "Quitar etiqueta",
+        "partsLabel": "{{done}} de {{total}} partes"
     }
 }

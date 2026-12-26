@@ -1,0 +1,37 @@
+<div class="vitral-page">
+    <app-header><app-account-menu /></app-header>
+    @switch (session.state()) {
+        @case ('ready') {
+            <router-outlet />
+        }
+        @case ('anonymous') {
+            <main class="vitral-main layout__message">
+                <lc-sheets [all]="[['water'], ['honey'], ['coral']]" />
+                <h1 class="lc-display-lg">Vitral</h1>
+                <p class="lc-body-md vitral-muted">{{ 'welcome.text' | transloco }}</p>
+                @if (login() === 'failed') {
+                    <lc-alert color="error" icon="error">{{ 'welcome.failed' | transloco }}</lc-alert>
+                }
+                <a lc-button="filled" href="/auth/login"><lc-icon>login</lc-icon> {{ 'welcome.enter' | transloco }}</a>
+            </main>
+        }
+        @case ('forbidden') {
+            <main class="vitral-main layout__message">
+                <h1 class="lc-headline-lg">{{ 'forbidden.title' | transloco }}</h1>
+                <p class="lc-body-md vitral-muted">
+                    {{ 'forbidden.text' | transloco: { name: session.me()?.email ?? session.me()?.name } }}
+                </p>
+            </main>
+        }
+        @case ('error') {
+            <main class="vitral-main layout__message">
+                <h1 class="lc-headline-lg">{{ 'broken.title' | transloco }}</h1>
+                <p class="lc-body-md vitral-muted">{{ 'broken.text' | transloco }}</p>
+                <button lc-button type="button" (click)="session.refresh()">
+                    <lc-icon>refresh</lc-icon> {{ 'broken.retry' | transloco }}
+                </button>
+            </main>
+        }
+    }
+    <app-footer />
+</div>

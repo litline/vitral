@@ -1,0 +1,37 @@
+{
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "string",
+            "format": "uuid"
+        },
+        "name": {
+            "type": "string"
+        },
+        "size": {
+            "type": "integer",
+            "format": "int64"
+        },
+        "type": {
+            "type": "string",
+            "description": "Media type. Empty when the browser did not know it"
+        },
+        "createdAt": {
+            "type": "string",
+            "description": "When it was uploaded",
+            "format": "date-time"
+        },
+        "modifiedAt": {
+            "type": "string",
+            "description": "Last change of the original file",
+            "format": "date-time"
+        }
+    },
+    "required": [
+        "id",
+        "name",
+        "size",
+        "type",
+        "createdAt"
+    ]
+}

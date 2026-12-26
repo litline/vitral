@@ -7,13 +7,161 @@
             "en": "English"
         }
     },
-    "home": {
-        "text": "Your files, with tags. Folders are rules that choose them."
+    "error": "It could not be done. Try again.",
+    "saved": "Saved",
+    "account": {
+        "menu": "Account",
+        "profile": "Your account",
+        "admin": "Administration",
+        "logout": "Sign out"
     },
-    "footer": {
-        "product": "VITRAL // FILES"
+    "welcome": {
+        "text": "Your files, with tags. Folders are rules that pick them.",
+        "enter": "Sign in",
+        "failed": "Signing in failed. Try again."
     },
-    "s84": {
+    "forbidden": {
+        "title": "You can't come in yet",
+        "text": "The account {{name}} has no permission to use Vitral. Ask whoever manages it."
+    },
+    "broken": {
+        "title": "Vitral is not responding",
+        "text": "Something failed on our side. Try again in a moment.",
+        "retry": "Try again"
+    },
+    "files": {
+        "title": "Files",
+        "upload": "Upload",
+        "name": "Name",
+        "date": "Uploaded",
+        "size": "Size",
+        "actions": "Actions",
+        "download": "Download {{name}}",
+        "more": "Show more",
+        "space": "Your space",
+        "empty": {
+            "title": "No files yet",
+            "text": "Drag them here, or press Upload."
+        },
+        "delete": {
+            "label": "Delete {{name}}",
+            "title": "Delete file",
+            "text": "“{{name}}” will be deleted for good. It can't be recovered.",
+            "confirm": "Delete",
+            "cancel": "Cancel"
+        },
+        "unfinished": {
+            "title": "Unfinished upload",
+            "text": "Choose the same file again and it will go on where it stopped.",
+            "cancel": "Discard",
+            "choose": "Choose"
+        }
+    },
+    "transfers": {
+        "upload": {
+            "waiting": "Waiting",
+            "working": "Uploading",
+            "finishing": "Finishing",
+            "choosing": "Uploading",
+            "paused": "Upload paused",
+            "failed": "Upload failed",
+            "done": "Uploaded"
+        },
+        "download": {
+            "waiting": "Waiting",
+            "working": "Downloading",
+            "finishing": "Saving",
+            "choosing": "Choose how to save it",
+            "paused": "Download paused",
+            "failed": "Download failed",
+            "done": "Downloaded"
+        },
+        "progress": "{{done}} of {{total}}",
+        "more": "And {{count}} more",
+        "cancel": "Cancel",
+        "pause": "Pause",
+        "resume": "Resume",
+        "retry": "Try again",
+        "copy": {
+            "text": "The browser is copying it to your downloads, which takes a while with big files. Once you have it, delete the temporary copy.",
+            "release": "I have it, delete the copy"
+        },
+        "choose": {
+            "disk": "There is no room to keep it temporarily. It can be written straight to your disk, but if you close the page it will start over.",
+            "browser": "There is no room to keep it temporarily. It can be downloaded directly, but if it breaks it will start over.",
+            "pick": "Choose where",
+            "start": "Download"
+        },
+        "problems": {
+            "offline": "There is no connection. It will go on by itself when it is back.",
+            "unavailable": "The service that moves the files is not responding. Trying again.",
+            "blocked": "This network does not allow direct connections. Try another one, such as mobile data."
+        },
+        "failures": {
+            "NOT_FOUND": "It no longer exists.",
+            "NO_SPACE": "The server has run out of room.",
+            "QUOTA_EXCEEDED": "It does not fit in your space.",
+            "STORAGE_FULL": "There is no room left in Vitral. Tell whoever manages it.",
+            "NO_ACCESS": "Your session has ended, or you no longer have permission. Sign in again.",
+            "UNREADABLE": "The file can't be read. It may have been moved or changed.",
+            "NOT_SAVED": "It could not be saved on this device.",
+            "UNKNOWN": "Something failed. Try again."
+        }
+    },
+    "admin": {
+        "title": "Administration",
+        "people": {
+            "tab": "People",
+            "name": "Person",
+            "used": "Used",
+            "quota": "Space",
+            "default": "(everyone's)",
+            "seen": "Last visit",
+            "change": "Change the space of {{name}}"
+        },
+        "quota": {
+            "title": "Space of {{name}}",
+            "label": "Space",
+            "hint": "If they already use more, nothing is deleted: they just can't upload.",
+            "default": "Everyone's ({{size}})",
+            "save": "Save"
+        },
+        "storage": {
+            "tab": "Space",
+            "used": "All together",
+            "disk": "It takes {{stored}} on the disk, which has {{free}} left.",
+            "warning": "The disk would fill up before reaching this limit.",
+            "down": "The storage is not responding.",
+            "limit": "Limit for all together",
+            "defaultQuota": "Space per person",
+            "hint": "For whoever does not have their own.",
+            "save": "Save"
+        },
+        "access": {
+            "tab": "Access",
+            "role": "Role {{name}}",
+            "nobody": "Nobody yet.",
+            "add": "Add someone",
+            "search": "Email or name",
+            "readonly": "You can only see it. Permissions are changed by an administrator of Bia.",
+            "use": {
+                "title": "Can use Vitral",
+                "text": "Uploads and downloads their own files."
+            },
+            "configure": {
+                "title": "Can manage it",
+                "text": "Also sees people and changes the limits. Can't see anyone's files."
+            },
+            "revoke": {
+                "label": "Remove {{name}}",
+                "title": "Remove permission",
+                "text": "{{name}} will lose it in less than a minute. Their files are not deleted.",
+                "confirm": "Remove",
+                "cancel": "Cancel"
+            }
+        }
+    },
+    "lc": {
         "close": "Close",
         "dismiss": "Dismiss",
         "copy": "Copy",
@@ -46,6 +194,8 @@
         "today": "Today",
         "stepOptional": "Optional",
         "stepCompleted": "Completed",
-        "stepError": "Error"
+        "stepError": "Error",
+        "removeTag": "Remove tag",
+        "partsLabel": "{{done}} of {{total}} parts"
     }
 }

@@ -1,0 +1,43 @@
+{
+    "type": "object",
+    "properties": {
+        "application": {
+            "type": "string",
+            "description": "Object of `Application` in Keto"
+        },
+        "permissions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "enum": [
+                            "use",
+                            "configure"
+                        ]
+                    },
+                    "relation": {
+                        "type": "string",
+                        "description": "Relation of Keto that gives it"
+                    },
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "./access-role.model.json"
+                        }
+                    }
+                },
+                "required": [
+                    "name",
+                    "relation",
+                    "roles"
+                ]
+            }
+        }
+    },
+    "required": [
+        "application",
+        "permissions"
+    ]
+}

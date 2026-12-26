@@ -15,7 +15,7 @@ describe('EnvironmentService', () => {
         it('should set default value for server port', () => {
             const instance = new EnvironmentService();
 
-            expect(instance.serverPort).toBe('4200');
+            expect(instance.serverPort).toBe('4300');
         });
 
         it('should set value for server port', () => {
@@ -28,7 +28,7 @@ describe('EnvironmentService', () => {
         it('should set default value for ssr url', () => {
             const instance = new EnvironmentService();
 
-            expect(instance.ssrUrl).toBe('http://localhost:4200');
+            expect(instance.ssrUrl).toBe('http://localhost:4300');
         });
 
         it('should set default value for ssr url mixed with defined port', () => {
@@ -47,7 +47,7 @@ describe('EnvironmentService', () => {
         });
 
         it.each([
-            ['publicUrl', 'http://localhost:4200'],
+            ['publicUrl', 'http://localhost:4300'],
             ['logLevel', 'info'],
             ['logFormat', 'json'],
         ] as const)('should set default value for %s', (key, expected) => {
@@ -67,6 +67,12 @@ describe('EnvironmentService', () => {
             const instance = new EnvironmentService();
 
             expect(instance[key]).toBe('https://value');
+        });
+
+        it('should understand the limits', () => {
+            process.env['DEFAULT_QUOTA'] = '5GB';
+
+            expect(new EnvironmentService()).toMatchObject({ defaultQuota: 5e9, storageLimit: 80e9 });
         });
 
         it('should not allow other origins by default', () => {

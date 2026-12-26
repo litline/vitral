@@ -1,0 +1,18 @@
+{
+    "type": "object",
+    "properties": {
+        "quota": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "format": "int64",
+            "minimum": 0,
+            "description": "`null`: the default one"
+        }
+    },
+    "required": [
+        "quota"
+    ],
+    "additionalProperties": false
+}

@@ -1,0 +1,52 @@
+{
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "string",
+            "description": "The file has the same one when it finishes",
+            "format": "uuid"
+        },
+        "name": {
+            "type": "string"
+        },
+        "size": {
+            "type": "integer",
+            "format": "int64"
+        },
+        "partSize": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes of every part but the last one"
+        },
+        "parts": {
+            "type": "array",
+            "items": {
+                "type": "integer"
+            },
+            "description": "Numbers of the parts that already arrived, from 0"
+        },
+        "token": {
+            "type": "string",
+            "description": "Permission to send parts to the transfer service"
+        },
+        "expiresAt": {
+            "type": "string",
+            "description": "Of the token: ask for the upload again to get another one",
+            "format": "date-time"
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time"
+        }
+    },
+    "required": [
+        "id",
+        "name",
+        "size",
+        "partSize",
+        "parts",
+        "token",
+        "expiresAt",
+        "createdAt"
+    ]
+}

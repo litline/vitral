@@ -1,0 +1,27 @@
+{
+    "get": {
+        "tags": [
+            "Session"
+        ],
+        "operationId": "getMe",
+        "summary": "Who has the session, what it can do and its quota",
+        "responses": {
+            "200": {
+                "description": "Done",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "../models/me.model.json"
+                        }
+                    }
+                }
+            },
+            "401": {
+                "$ref": "../../common/responses/unauthorized.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            }
+        }
+    }
+}

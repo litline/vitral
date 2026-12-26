@@ -30,7 +30,7 @@ describe('APP_VERSION', () => {
 
         await vi.waitFor(async () => {
             await fixture.whenStable();
-            expect((fixture.nativeElement as HTMLElement).textContent).toContain('VITRAL v1.2.0');
+            expect((fixture.nativeElement as HTMLElement).textContent).toMatch(/Vitral\s+1\.2\.0/);
         });
     });
 

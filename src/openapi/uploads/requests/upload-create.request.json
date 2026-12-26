@@ -1,0 +1,29 @@
+{
+    "type": "object",
+    "properties": {
+        "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+        },
+        "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+        },
+        "type": {
+            "type": "string",
+            "maxLength": 255
+        },
+        "modifiedAt": {
+            "type": "string",
+            "description": "Last change of the file. With the same name, size and date, an upload that did not finish goes on",
+            "format": "date-time"
+        }
+    },
+    "required": [
+        "name",
+        "size"
+    ],
+    "additionalProperties": false
+}

@@ -1,0 +1,20 @@
+{
+    "type": "object",
+    "properties": {
+        "available": {
+            "type": "boolean",
+            "description": "There is a transfer service ready to answer"
+        },
+        "stunUrls": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "description": "Servers that say which address is seen from outside"
+        }
+    },
+    "required": [
+        "available",
+        "stunUrls"
+    ]
+}

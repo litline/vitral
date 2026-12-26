@@ -1,0 +1,45 @@
+{
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "string",
+            "description": "Identity of Ory",
+            "format": "uuid"
+        },
+        "name": {
+            "type": "string"
+        },
+        "email": {
+            "type": "string"
+        },
+        "quota": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "format": "int64",
+            "description": "Its own limit. `null`: the default one"
+        },
+        "used": {
+            "type": "integer",
+            "format": "int64"
+        },
+        "files": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many files it has"
+        },
+        "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+        }
+    },
+    "required": [
+        "id",
+        "name",
+        "quota",
+        "used",
+        "files",
+        "lastSeenAt"
+    ]
+}

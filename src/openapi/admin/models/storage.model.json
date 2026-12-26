@@ -1,0 +1,35 @@
+{
+    "type": "object",
+    "properties": {
+        "limit": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes everybody together can keep"
+        },
+        "defaultQuota": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes of whoever does not have its own limit"
+        },
+        "used": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes of every file and upload"
+        },
+        "stored": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What they take in Block IO, without what is repeated"
+        },
+        "free": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Free space of its disk"
+        }
+    },
+    "required": [
+        "limit",
+        "defaultQuota",
+        "used"
+    ]
+}

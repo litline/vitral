@@ -1,0 +1,15 @@
+{
+    "description": "It can not be done now: `code` says why",
+    "content": {
+        "application/json": {
+            "schema": {
+                "$ref": "../models/error-response.model.json"
+            },
+            "example": {
+                "code": "CONFLICT",
+                "message": "It can not be done now: `code` says why",
+                "reason": "It can not be done now: `code` says why"
+            }
+        }
+    }
+}

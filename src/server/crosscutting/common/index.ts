@@ -11,6 +11,7 @@ import { ErrorHandler } from './middlewares/error-handler.middleware';
 import { Language } from './middlewares/language.middleware';
 import { RequestId } from './middlewares/request-id.middleware';
 import { SecurityHeaders } from './middlewares/security-headers.middleware';
+import { ValidateOrigin } from './middlewares/validate-origin.middleware';
 import { EnvironmentService, LoggerService } from './services';
 
 const commonModule = new ContainerModule(({ bind }) => {
@@ -20,6 +21,7 @@ const commonModule = new ContainerModule(({ bind }) => {
     bind<IHTTPMiddleware>(CommonTokens.IRequestId).to(RequestId);
     bind<IHTTPMiddleware>(CommonTokens.ICORS).to(CORS);
     bind<IHTTPMiddleware>(CommonTokens.ISecurityHeaders).to(SecurityHeaders);
+    bind<IHTTPMiddleware>(CommonTokens.IValidateOrigin).to(ValidateOrigin);
     bind<IHTTPMiddleware>(CommonTokens.ILanguage).to(Language);
 });
 

@@ -1,0 +1,62 @@
+{
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "string",
+            "description": "Identity of Ory",
+            "format": "uuid"
+        },
+        "name": {
+            "type": "string"
+        },
+        "email": {
+            "type": "string"
+        },
+        "permissions": {
+            "type": "object",
+            "properties": {
+                "use": {
+                    "type": "boolean",
+                    "description": "Can enter in Vitral"
+                },
+                "configure": {
+                    "type": "boolean",
+                    "description": "Can administrate it"
+                }
+            },
+            "required": [
+                "use",
+                "configure"
+            ]
+        },
+        "quota": {
+            "type": "object",
+            "properties": {
+                "limit": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "Bytes this person can keep"
+                },
+                "used": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "Bytes of its files, and of the uploads that have not finished"
+                }
+            },
+            "required": [
+                "limit",
+                "used"
+            ]
+        },
+        "authUrl": {
+            "type": "string",
+            "description": "Where Bia is: account of the user, and changes of permissions"
+        }
+    },
+    "required": [
+        "id",
+        "name",
+        "permissions",
+        "quota"
+    ]
+}

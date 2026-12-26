@@ -1,0 +1,15 @@
+{
+    "description": "Without session",
+    "content": {
+        "application/json": {
+            "schema": {
+                "$ref": "../models/error-response.model.json"
+            },
+            "example": {
+                "code": "UNAUTHORIZED",
+                "message": "Without session",
+                "reason": "Without session"
+            }
+        }
+    }
+}

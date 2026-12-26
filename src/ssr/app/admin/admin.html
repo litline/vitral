@@ -1,0 +1,207 @@
+<main class="vitral-main admin">
+    <h1 class="lc-display-lg">{{ 'admin.title' | transloco }}</h1>
+
+    @switch (state()) {
+        @case ('loading') {
+            <lc-progress-bar mode="indeterminate" [attr.aria-label]="'lc.loading' | transloco" />
+        }
+        @case ('error') {
+            <lc-alert color="error" icon="error">
+                {{ 'broken.text' | transloco }}
+                <button lcAlertAction lc-button="text" type="button" (click)="load()">
+                    {{ 'broken.retry' | transloco }}
+                </button>
+            </lc-alert>
+        }
+        @case ('ready') {
+            <lc-tab-group>
+                <lc-tab [label]="'admin.people.tab' | transloco">
+                    <div class="lc-table-container admin__table">
+                        <table lc-table [dataSource]="store.people()">
+                            <ng-container lcColumnDef="name">
+                                <th lc-header-cell *lcHeaderCellDef>{{ 'admin.people.name' | transloco }}</th>
+                                <td lc-cell *lcCellDef="let person">
+                                    <div class="admin__break">{{ person.name }}</div>
+                                    @if (person.email && person.email !== person.name) {
+                                        <div class="lc-body-sm vitral-muted admin__break">{{ person.email }}</div>
+                                    }
+                                </td>
+                            </ng-container>
+                            <ng-container lcColumnDef="used">
+                                <th lc-header-cell *lcHeaderCellDef>{{ 'admin.people.used' | transloco }}</th>
+                                <td lc-cell *lcCellDef="let person" class="lc-cell--muted">
+                                    {{ person.used | bytes }}
+                                </td>
+                            </ng-container>
+                            <ng-container lcColumnDef="quota">
+                                <th lc-header-cell *lcHeaderCellDef>{{ 'admin.people.quota' | transloco }}</th>
+                                <td lc-cell *lcCellDef="let person" class="lc-cell--muted">
+                                    {{ person.quota ?? store.storage()!.defaultQuota | bytes }}
+                                    @if (person.quota === null) {
+                                        <span class="lc-body-sm admin__wide">{{ 'admin.people.default' | transloco }}</span>
+                                    }
+                                </td>
+                            </ng-container>
+                            <ng-container lcColumnDef="seen">
+                                <th lc-header-cell *lcHeaderCellDef class="admin__wide">
+                                    {{ 'admin.people.seen' | transloco }}
+                                </th>
+                                <td lc-cell *lcCellDef="let person" class="lc-cell--muted admin__wide">
+                                    {{ person.lastSeenAt | date: 'mediumDate' }}
+                                </td>
+                            </ng-container>
+                            <ng-container lcColumnDef="actions">
+                                <th lc-header-cell *lcHeaderCellDef class="lc-cell--end">
+                                    <span class="vitral-hidden">{{ 'files.actions' | transloco }}</span>
+                                </th>
+                                <td lc-cell *lcCellDef="let person" class="lc-cell--end">
+                                    <button
+                                        lc-icon-button="text"
+                                        type="button"
+                                        [attr.aria-label]="'admin.people.change' | transloco: { name: person.name }"
+                                        (click)="changeQuota(person)"
+                                    >
+                                        <lc-icon>edit</lc-icon>
+                                    </button>
+                                </td>
+                            </ng-container>
+                            <tr lc-header-row *lcHeaderRowDef="columns"></tr>
+                            <tr lc-row *lcRowDef="let row; columns: columns"></tr>
+                        </table>
+                    </div>
+                </lc-tab>
+
+                <lc-tab [label]="'admin.storage.tab' | transloco">
+                    @let storage = store.storage()!;
+                    <div class="admin__cards">
+                        <lc-card>
+                            <lc-card-content>
+                                <lc-meter
+                                    [segments]="24"
+                                    [value]="storage.limit ? (storage.used / storage.limit) * 24 : 24"
+                                    [label]="'admin.storage.used' | transloco"
+                                    [valueText]="
+                                        'transfers.progress'
+                                            | transloco: { done: storage.used | bytes, total: storage.limit | bytes }
+                                    "
+                                />
+                                @if (storage.free !== undefined) {
+                                    <p class="lc-body-sm vitral-muted">
+                                        {{
+                                            'admin.storage.disk'
+                                                | transloco
+                                                    : { stored: storage.stored ?? 0 | bytes, free: storage.free | bytes }
+                                        }}
+                                    </p>
+                                    @if (storage.limit - storage.used > storage.free) {
+                                        <lc-alert color="tertiary" icon="info">
+                                            {{ 'admin.storage.warning' | transloco }}
+                                        </lc-alert>
+                                    }
+                                } @else {
+                                    <lc-alert color="error" icon="error">{{ 'admin.storage.down' | transloco }}</lc-alert>
+                                }
+                            </lc-card-content>
+                        </lc-card>
+                        <lc-card>
+                            <form #form="ngForm" (ngSubmit)="saveStorage()">
+                                <lc-card-content>
+                                    <lc-form-field>
+                                        <lc-label>{{ 'admin.storage.limit' | transloco }}</lc-label>
+                                        <input
+                                            lcInput
+                                            type="number"
+                                            name="limit"
+                                            min="0"
+                                            step="any"
+                                            required
+                                            [(ngModel)]="limit"
+                                        />
+                                        <span lcSuffix>GB</span>
+                                    </lc-form-field>
+                                    <lc-form-field>
+                                        <lc-label>{{ 'admin.storage.defaultQuota' | transloco }}</lc-label>
+                                        <input
+                                            lcInput
+                                            type="number"
+                                            name="defaultQuota"
+                                            min="0"
+                                            step="any"
+                                            required
+                                            [(ngModel)]="defaultQuota"
+                                        />
+                                        <span lcSuffix>GB</span>
+                                        <lc-hint>{{ 'admin.storage.hint' | transloco }}</lc-hint>
+                                    </lc-form-field>
+                                </lc-card-content>
+                                <lc-card-actions>
+                                    <button lc-button="filled" type="submit" [disabled]="form.invalid">
+                                        {{ 'admin.storage.save' | transloco }}
+                                    </button>
+                                </lc-card-actions>
+                            </form>
+                        </lc-card>
+                    </div>
+                </lc-tab>
+
+                <lc-tab [label]="'admin.access.tab' | transloco">
+                    @if (!store.grants()) {
+                        <lc-alert class="admin__alert" color="tertiary" icon="info">
+                            {{ 'admin.access.readonly' | transloco }}
+                        </lc-alert>
+                    }
+                    <div class="admin__cards">
+                        @for (permission of store.access()!.permissions; track permission.name) {
+                            <lc-card>
+                                <lc-card-content>
+                                    <div>
+                                        <h2 class="lc-title-md">
+                                            {{ 'admin.access.' + permission.name + '.title' | transloco }}
+                                        </h2>
+                                        <p class="lc-body-sm vitral-muted">
+                                            {{ 'admin.access.' + permission.name + '.text' | transloco }}
+                                        </p>
+                                    </div>
+                                    @for (role of permission.roles; track role.name) {
+                                        <div>
+                                            <h3 class="lc-label-md vitral-muted">
+                                                {{ 'admin.access.role' | transloco: { name: role.name } }}
+                                            </h3>
+                                            <ul class="admin__members">
+                                                @for (member of role.members; track member.kind + member.id) {
+                                                    <li>
+                                                        <lc-icon>{{ member.kind === 'user' ? 'person' : 'group' }}</lc-icon>
+                                                        <span class="admin__break">{{ member.name ?? member.id }}</span>
+                                                        @if (store.grants() && member.kind === 'user') {
+                                                            <button
+                                                                lc-icon-button="text"
+                                                                size="sm"
+                                                                type="button"
+                                                                [attr.aria-label]="
+                                                                    'admin.access.revoke.label'
+                                                                        | transloco: { name: member.name ?? member.id }
+                                                                "
+                                                                (click)="revoke(role, member)"
+                                                            >
+                                                                <lc-icon>close</lc-icon>
+                                                            </button>
+                                                        }
+                                                    </li>
+                                                }
+                                            </ul>
+                                        </div>
+                                    } @empty {
+                                        <p class="lc-body-sm">{{ 'admin.access.nobody' | transloco }}</p>
+                                    }
+                                    @if (store.grants()) {
+                                        <app-person-picker (picked)="grant(permission, $event)" />
+                                    }
+                                </lc-card-content>
+                            </lc-card>
+                        }
+                    </div>
+                </lc-tab>
+            </lc-tab-group>
+        }
+    }
+</main>

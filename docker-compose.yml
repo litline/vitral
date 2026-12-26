@@ -1,0 +1,28 @@
+# What Vitral needs to run in this machine, besides Ory (README.md). Data lives in volumes: `docker compose down -v`
+# erases it
+name: vitral
+
+services:
+    postgres:
+        image: postgres:17.12-alpine
+        environment:
+            POSTGRES_USER: vitral
+            POSTGRES_PASSWORD: vitral
+        ports:
+            - '127.0.0.1:5433:5432'
+        volumes:
+            - postgres:/var/lib/postgresql/data
+
+    block-io:
+        image: block-io
+        build: ${BLOCK_IO_FOLDER:-../../packages/block-io}
+        environment:
+            LOG_FORMAT: text
+        ports:
+            - '127.0.0.1:8080:8080'
+        volumes:
+            - block-io:/data
+
+volumes:
+    postgres:
+    block-io:

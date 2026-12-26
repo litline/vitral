@@ -1,0 +1,27 @@
+{
+    "type": "object",
+    "properties": {
+        "file": {
+            "$ref": "./file.model.json"
+        },
+        "partSize": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes of every part but the last one"
+        },
+        "token": {
+            "type": "string",
+            "description": "Permission to ask the transfer service for parts of this file"
+        },
+        "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+        }
+    },
+    "required": [
+        "file",
+        "partSize",
+        "token",
+        "expiresAt"
+    ]
+}

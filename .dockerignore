@@ -1,0 +1,7 @@
+# The image only takes the build (see Dockerfile)
+*
+!healthcheck.mjs
+!package.json
+!package-lock.json
+!dist/vitral
+!dist/transfer

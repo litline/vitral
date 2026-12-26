@@ -5,5 +5,6 @@ export const CommonTokens = {
     ILanguage: Symbol.for('ILanguage'),
     ILoggerService: Symbol.for('ILoggerService'),
     IRequestId: Symbol.for('IRequestId'),
+    IValidateOrigin: Symbol.for('IValidateOrigin'),
     ISecurityHeaders: Symbol.for('ISecurityHeaders'),
 } as const;

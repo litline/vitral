@@ -11,8 +11,10 @@ export default defineConfig({
     test: {
         globals: true,
         environment: 'node',
-        include: ['src/{package,server}/**/*.spec.ts'],
+        include: ['src/{block-io,package,server,transfer}/**/*.spec.ts'],
         mockReset: true,
+        // Each file with a database starts a PostgreSQL of its own
+        hookTimeout: 60_000,
         coverage: {
             reportsDirectory: 'coverage/server',
             thresholds: {
@@ -23,7 +25,7 @@ export default defineConfig({
             },
             provider: 'v8',
             reporter: ['text', 'html', 'cobertura', 'clover'],
-            include: ['src/{package,server}/**/*.ts'],
+            include: ['src/{block-io,package,server,transfer}/**/*.ts'],
             exclude: [
                 '**/*.spec.ts',
                 '**/*.interface.ts',
@@ -34,6 +36,13 @@ export default defineConfig({
                 '**/index.ts',
                 '**/*main.server.ts',
                 '**/*server.ts',
+                // They only put pieces together
+                '**/main.ts',
+                '**/start-background.function.ts',
+                // Real connections: it is tried with a real browser
+                '**/peers.class.ts',
+                // Only browsers have what they use
+                '**/{give-file.function,memory-store.class,private-store.class,private-store.worker}.ts',
             ],
         },
     },

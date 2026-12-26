@@ -1,31 +1,26 @@
 .language-switch {
     display: flex;
-    gap: var(--s84-space-xs);
+    gap: var(--lc-space-xs);
 
     a {
-        padding: 2px var(--s84-space-xs);
-        border-radius: var(--s84-radius-xs);
-        color: var(--s84-on-surface-variant);
-        font: var(--s84-type-label-mono);
-        letter-spacing: var(--s84-type-label-mono-tracking);
+        padding: 4px 10px;
+        border-radius: var(--lc-radius-full);
+        color: var(--lc-on-surface-variant);
+        font-size: 13px;
         text-decoration: none;
         text-transform: uppercase;
 
         &:hover {
-            color: var(--s84-on-surface);
+            color: var(--lc-on-surface);
         }
 
         &:focus-visible {
-            outline: 2px solid var(--s84-focus);
-            outline-offset: 2px;
+            outline: 2px solid var(--lc-focus);
         }
 
         &[aria-current] {
-            color: var(--s84-on-surface);
-            text-decoration: underline;
-            text-decoration-color: var(--s84-primary);
-            text-decoration-thickness: 2px;
-            text-underline-offset: 6px;
+            background: var(--lc-soft);
+            color: var(--lc-on-surface);
         }
     }
 }

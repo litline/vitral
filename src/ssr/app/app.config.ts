@@ -4,12 +4,13 @@ import { provideRouter, withComponentInputBinding } from '@angular/router';
 
 import { provideTransloco } from '@jsverse/transloco';
 
-import { provideS84Theme } from '@xutyxd/shell-84/core';
+import { provideLcTheme } from '@xutyxd/lucernario/core';
 
 import { DEFAULT_LANGUAGE, LANGUAGES } from '@common/i18n/language.const';
 import { provideLanguage } from '@common/i18n/language.provider';
-import { provideS84IntlTranslations } from '@common/i18n/s84-intl.provider';
+import { provideLcIntlTranslations } from '@common/i18n/lc-intl.provider';
 import { provideApi } from '@common/providers/api.provider';
+import { provideStyleLoader } from '@common/providers/style-loader.provider';
 
 import { routes } from './app.routes';
 import { AppTranslocoLoader } from './transloco-loader';
@@ -21,7 +22,7 @@ export const appConfig: ApplicationConfig = {
         provideApi(),
         provideClientHydration(withEventReplay()),
         // Follows the operating system until the user picks a scheme in the toolbar
-        provideS84Theme({ defaultMode: 'system', storageKey: 'vitral-theme' }),
+        provideLcTheme({ defaultMode: 'system', storageKey: 'vitral-theme' }),
         provideTransloco({
             config: {
                 availableLangs: [...LANGUAGES],
@@ -31,6 +32,7 @@ export const appConfig: ApplicationConfig = {
             loader: AppTranslocoLoader,
         }),
         provideLanguage(),
-        provideS84IntlTranslations(),
+        provideLcIntlTranslations(),
+        provideStyleLoader(),
     ],
 };

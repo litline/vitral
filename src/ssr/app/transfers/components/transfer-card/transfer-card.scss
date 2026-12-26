@@ -1,0 +1,21 @@
+:host {
+    display: block;
+}
+
+h3,
+p {
+    margin: 0;
+}
+
+.transfer-card__name {
+    overflow-wrap: anywhere;
+}
+
+.transfer-card__error {
+    color: var(--lc-error-accent);
+}
+
+.transfer-card__line {
+    display: flex;
+    justify-content: space-between;
+}

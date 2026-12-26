@@ -1,0 +1,15 @@
+{
+    "description": "Another service does not answer",
+    "content": {
+        "application/json": {
+            "schema": {
+                "$ref": "../models/error-response.model.json"
+            },
+            "example": {
+                "code": "UNAVAILABLE",
+                "message": "Another service does not answer",
+                "reason": "Another service does not answer"
+            }
+        }
+    }
+}

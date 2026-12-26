@@ -2,10 +2,14 @@ import 'reflect-metadata';
 
 import { registerLocaleData } from '@angular/common';
 import localeEs from '@angular/common/locales/es';
+import { beforeEach, vi } from 'vitest';
 
 registerLocaleData(localeEs);
 
-// jsdom gaps used by @xutyxd/shell-84 (theme and overlays)
+// Calls are counted from the start in each test
+beforeEach(() => void vi.clearAllMocks());
+
+// jsdom gaps used by @xutyxd/lucernario (theme and overlays)
 if (!window.matchMedia) {
     Object.defineProperty(window, 'matchMedia', {
         writable: true,

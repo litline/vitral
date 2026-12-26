@@ -1,0 +1,15 @@
+{
+    "description": "Without the permission",
+    "content": {
+        "application/json": {
+            "schema": {
+                "$ref": "../models/error-response.model.json"
+            },
+            "example": {
+                "code": "FORBIDDEN",
+                "message": "Without the permission",
+                "reason": "Without the permission"
+            }
+        }
+    }
+}

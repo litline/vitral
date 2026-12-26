@@ -1,0 +1,116 @@
+<div class="files" lcDropTarget (filesDropped)="drop($event)">
+    <main class="vitral-main files__main">
+        <section>
+            <header class="files__header">
+                <h1 class="lc-display-lg">{{ 'files.title' | transloco }}</h1>
+                <button lc-button="filled" type="button" (click)="input.click()">
+                    <lc-icon>upload</lc-icon> {{ 'files.upload' | transloco }}
+                </button>
+                <input #input type="file" multiple hidden (change)="choose($event)" />
+            </header>
+
+            @if (store.files().length) {
+                <div class="lc-table-container files__table">
+                    <table lc-table interactive [dataSource]="store.files()" [trackBy]="trackById">
+                        <ng-container lcColumnDef="name">
+                            <th lc-header-cell *lcHeaderCellDef>{{ 'files.name' | transloco }}</th>
+                            <td lc-cell *lcCellDef="let file">
+                                <span class="files__name">
+                                    <lc-icon>{{ icon(file) }}</lc-icon> {{ file.name }}
+                                </span>
+                            </td>
+                        </ng-container>
+                        <ng-container lcColumnDef="date">
+                            <th lc-header-cell *lcHeaderCellDef class="files__date">{{ 'files.date' | transloco }}</th>
+                            <td lc-cell *lcCellDef="let file" class="lc-cell--muted files__date">
+                                {{ file.createdAt | date: 'mediumDate' }}
+                            </td>
+                        </ng-container>
+                        <ng-container lcColumnDef="size">
+                            <th lc-header-cell *lcHeaderCellDef class="lc-cell--end">{{ 'files.size' | transloco }}</th>
+                            <td lc-cell *lcCellDef="let file" class="lc-cell--muted lc-cell--end files__size">
+                                {{ file.size | bytes }}
+                            </td>
+                        </ng-container>
+                        <ng-container lcColumnDef="actions">
+                            <th lc-header-cell *lcHeaderCellDef class="lc-cell--end">
+                                <span class="vitral-hidden">{{ 'files.actions' | transloco }}</span>
+                            </th>
+                            <td lc-cell *lcCellDef="let file" class="lc-cell--end files__actions">
+                                <button
+                                    lc-icon-button="text"
+                                    type="button"
+                                    [attr.aria-label]="'files.download' | transloco: { name: file.name }"
+                                    (click)="transfers.download(file)"
+                                >
+                                    <lc-icon>download</lc-icon>
+                                </button>
+                                <button
+                                    lc-icon-button="text"
+                                    type="button"
+                                    [attr.aria-label]="'files.delete.label' | transloco: { name: file.name }"
+                                    (click)="delete(file)"
+                                >
+                                    <lc-icon>delete</lc-icon>
+                                </button>
+                            </td>
+                        </ng-container>
+                        <tr lc-header-row *lcHeaderRowDef="columns"></tr>
+                        <tr lc-row *lcRowDef="let row; columns: columns"></tr>
+                    </table>
+                </div>
+                @if (store.more()) {
+                    <button lc-button type="button" class="files__more" [disabled]="loading()" (click)="more()">
+                        {{ 'files.more' | transloco }}
+                    </button>
+                }
+            } @else {
+                <div class="files__empty">
+                    <lc-icon [size]="40">cloud_upload</lc-icon>
+                    <p class="lc-title-md">{{ 'files.empty.title' | transloco }}</p>
+                    <p class="lc-body-md vitral-muted">{{ 'files.empty.text' | transloco }}</p>
+                </div>
+            }
+        </section>
+
+        <aside class="files__aside">
+            @if (session.me(); as me) {
+                <lc-card>
+                    <lc-card-content>
+                        <lc-meter
+                            [segments]="24"
+                            [value]="me.quota.limit ? (me.quota.used / me.quota.limit) * 24 : 24"
+                            [label]="'files.space' | transloco"
+                            [valueText]="
+                                'transfers.progress'
+                                    | transloco: { done: me.quota.used | bytes, total: me.quota.limit | bytes }
+                            "
+                        />
+                    </lc-card-content>
+                </lc-card>
+            }
+
+            <app-transfer-list />
+
+            @for (upload of store.unfinished(); track upload.id) {
+                <lc-card>
+                    <lc-card-content>
+                        <div>
+                            <h3 class="lc-title-md">{{ 'files.unfinished.title' | transloco }}</h3>
+                            <p class="lc-body-sm vitral-muted files__break">{{ upload.name }}</p>
+                        </div>
+                        <p class="lc-body-sm">{{ 'files.unfinished.text' | transloco }}</p>
+                    </lc-card-content>
+                    <lc-card-actions>
+                        <button lc-button="text" type="button" (click)="cancelUpload(upload.id)">
+                            {{ 'files.unfinished.cancel' | transloco }}
+                        </button>
+                        <button lc-button type="button" (click)="input.click()">
+                            {{ 'files.unfinished.choose' | transloco }}
+                        </button>
+                    </lc-card-actions>
+                </lc-card>
+            }
+        </aside>
+    </main>
+</div>

@@ -1,27 +1,24 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, inject } from '@angular/core';
 
-import { TranslocoPipe } from '@jsverse/transloco';
-
-import { S84_TOOLBAR } from '@xutyxd/shell-84/toolbar';
+import { LC_TOOLBAR } from '@xutyxd/lucernario/toolbar';
 
 import { APP_VERSION } from '../../providers/app-version.provider';
+import { LanguageSwitch } from '../language-switch/language-switch';
+import { ThemeToggle } from '../theme-toggle/theme-toggle';
 
-/** Bottom strip of every screen: what it is and the version that runs */
+/** Bottom of every screen: the version that runs, language and scheme */
 @Component({
     selector: 'app-footer',
-    imports: [...S84_TOOLBAR, TranslocoPipe],
+    imports: [...LC_TOOLBAR, LanguageSwitch, ThemeToggle],
     template: `
-        <s84-toolbar position="bottom" [maxWidth]="maxWidth()">
-            <span class="s84-code-sm vitral-muted">{{ 'footer.product' | transloco }}</span>
-            <span s84ToolbarSpacer></span>
-            @if (version(); as version) {
-                <span class="s84-code-sm vitral-muted s84-tabular">VITRAL v{{ version }}</span>
-            }
-        </s84-toolbar>
+        <lc-toolbar position="bottom" maxWidth="1440px">
+            <span class="lc-caption vitral-muted">Vitral @if (version(); as version) { {{ version }} }</span>
+            <span lcToolbarSpacer></span>
+            <app-language-switch />
+            <app-theme-toggle />
+        </lc-toolbar>
     `,
 })
 export class AppFooter {
-    public readonly maxWidth = input('1040px');
-
     protected readonly version = inject(APP_VERSION);
 }
