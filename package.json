@@ -38,7 +38,7 @@
         "@angular/router": "^22.3.3",
         "@angular/ssr": "^22.3.1",
         "@jsverse/transloco": "^8.4.1",
-        "@litline/bia": "^1.11.0",
+        "@litline/bia": "^1.13.0",
         "@litline/design": "^1.1.0",
         "@tauri-apps/api": "^2.13.0",
         "ajv": "^8.20.0",
