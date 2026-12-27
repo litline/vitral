@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { LlIconButton } from '@litline/design/button';
+import { LlDialog } from '@litline/design/dialog';
 import { LlDivider } from '@litline/design/divider';
 import { LlIcon } from '@litline/design/icon';
 import { LL_MENU } from '@litline/design/menu';
@@ -13,6 +14,8 @@ import { isApp } from '../../../../../transfer/app/is-app.function';
 import { LEAVING } from '../../leaving.token';
 import { InstallersStore } from '../../stores/installers.store';
 import { SessionStore } from '../../stores/session.store';
+
+import { GetAppDialog } from '../get-app/get-app-dialog';
 
 const PATIENCE = 3000;
 
@@ -43,10 +46,10 @@ const PATIENCE = 3000;
                             ><ll-icon>settings</ll-icon> {{ 'account.settings' | transloco }}</a
                         >
                     }
-                    @if (!app && installers.recommended(); as one) {
-                        <a ll-menu-item [href]="one.url" download
-                            ><ll-icon>download</ll-icon> {{ 'installers.get' | transloco }}</a
-                        >
+                    @if (!app && installers.all().length) {
+                        <button ll-menu-item type="button" (triggered)="getApp()">
+                            <ll-icon>download</ll-icon> {{ 'installers.get' | transloco }}
+                        </button>
                     }
                     @if (me.permissions.configure) {
                         <a ll-menu-item routerLink="/admin"><ll-icon>tune</ll-icon> {{ 'account.admin' | transloco }}</a>
@@ -65,8 +68,14 @@ export class AccountMenu {
     protected readonly installers = inject(InstallersStore);
     protected readonly session = inject(SessionStore);
 
+    private readonly dialog = inject(LlDialog);
     private readonly leaving = inject(LEAVING);
     private readonly form = viewChild<ElementRef<HTMLFormElement>>('logout');
+
+    /** To choose: the one of this device is not always the one that is wanted */
+    protected getApp() {
+        this.dialog.open(GetAppDialog);
+    }
 
     /** What this browser has of the user goes away with the session */
     protected async leave() {

@@ -16,6 +16,7 @@
 </p>
 
 <p align="center">
+  <a href="https://litline.dev/en/vitral/"><b>Website</b></a> ·
   <a href="#quick-start"><b>Quick start</b></a> ·
   <a href="#how-it-fits"><b>How it fits</b></a> ·
   <a href="docs/development.md"><b>Development</b></a> ·
@@ -162,5 +163,5 @@ Ory is a name of its owner, used here only to say what Vitral works with.
 
 <p align="center">
   <img alt="" src="assets/logo-mark.svg" width="48"><br>
-  <sub>Built with <a href="https://github.com/litline/design">Litline</a>. Next to <a href="https://github.com/litline/bia">Bia</a> and <a href="https://github.com/litline/block-io">Block IO</a>.</sub>
+  <sub>Vitral is part of <a href="https://litline.dev/en/">Litline</a>. Built with <a href="https://github.com/litline/design">its components</a>. Next to <a href="https://github.com/litline/bia">Bia</a> and <a href="https://github.com/litline/block-io">Block IO</a>.</sub>
 </p>

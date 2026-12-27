@@ -20,13 +20,14 @@ import { InstallersStore } from '../../stores/installers.store';
             <p class="ll-caption ll-tabular">{{ one.version }} · {{ one.size | bytes }}</p>
         }
         @if (installers.others().length) {
-            <p class="ll-body-sm vitral-muted">
+            <p class="ll-body-sm vitral-muted others">
                 {{ (installers.recommended() ? 'installers.also' : 'installers.for') | transloco }}
-                @for (one of installers.others(); track one.format; let last = $last) {
-                    <a [href]="one.url">{{ 'installers.' + one.format | transloco }}</a
-                    >{{ last ? '' : ' · ' }}
-                }
             </p>
+            <div>
+                @for (one of installers.others(); track one.format) {
+                    <a ll-button="text" size="sm" [href]="one.url">{{ 'installers.' + one.format | transloco }}</a>
+                }
+            </div>
         }
     `,
     styles: `
@@ -38,6 +39,18 @@ import { InstallersStore } from '../../stores/installers.store';
 
         p {
             margin: 0;
+        }
+
+        .others:not(:first-child) {
+            margin-top: 8px;
+        }
+
+        div {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            /* The text of the first one, in line with the rest */
+            margin-inline-start: -7px;
         }
     `,
 })

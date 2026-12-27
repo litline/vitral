@@ -45,17 +45,17 @@ describe('Layout', () => {
             [...element.querySelectorAll(`app-get-app ${selector}`)].map((link) => link.getAttribute('href'));
 
         const windows = await render();
-        expect(links(windows, 'a[ll-button]')).toStrictEqual([EXE.url]);
+        expect(links(windows, '> a')).toStrictEqual([EXE.url]);
         expect(windows.querySelector('app-get-app')!.textContent).toMatch(/Windows.*1\.4\.0 · 5,6 MB.*También para/s);
-        expect(links(windows, 'p a')).toHaveLength(3);
-        expect(links(windows, 'p a')[0]).toBe(DEB.url);
+        expect(links(windows, 'div a')).toHaveLength(3);
+        expect(links(windows, 'div a')[0]).toBe(DEB.url);
 
         // There is none for it
         TestBed.resetTestingModule();
         agent.mockReturnValue(MAC);
         const mac = await render();
-        expect(links(mac, 'a[ll-button]')).toStrictEqual([]);
-        expect(links(mac, 'p a')).toHaveLength(4);
+        expect(links(mac, '> a')).toStrictEqual([]);
+        expect(links(mac, 'div a')).toHaveLength(4);
 
         TestBed.resetTestingModule();
         vi.stubGlobal('isTauri', true);

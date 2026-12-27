@@ -2,8 +2,10 @@ import { TestBed } from '@angular/core/testing';
 
 import { ADA_ME, getApi } from '@mocks/api.mock';
 import { provideAppTesting } from '@mocks/app-testing.mock';
+import { INSTALLERS } from '@mocks/installers.mock';
 
 import { LEAVING } from '../../leaving.token';
+import { InstallersStore } from '../../stores/installers.store';
 import { SessionStore } from '../../stores/session.store';
 
 import { AccountMenu } from './account-menu';
@@ -16,6 +18,7 @@ describe('AccountMenu', () => {
         api.me.mockResolvedValue(me);
         TestBed.configureTestingModule({ providers: [...provideAppTesting(api), { provide: LEAVING, useValue: leaving }] });
         await TestBed.inject(SessionStore).load();
+        await TestBed.inject(InstallersStore).load();
         const fixture = TestBed.createComponent(AccountMenu);
         await fixture.whenStable();
         const element = fixture.nativeElement as HTMLElement;
@@ -38,6 +41,32 @@ describe('AccountMenu', () => {
         const { menu } = await open({ ...ADA_ME, permissions: { use: true, configure: false } });
 
         expect(menu.querySelector('a[href="/admin"]')).toBeNull();
+    });
+
+    it('should let choose any of the installers, but not inside of the app', async () => {
+        const find = (menu: HTMLElement) =>
+            [...menu.querySelectorAll('button')].find((button) => button.textContent!.includes('Descargar la aplicación'));
+        api.installers.mockResolvedValue(INSTALLERS);
+        const { menu } = await open();
+        find(menu)!.click();
+
+        const dialog = await vi.waitFor(() => {
+            const found = document.querySelector('app-get-app-dialog');
+            expect(found).not.toBeNull();
+
+            return found!;
+        });
+        await vi.waitFor(() =>
+            expect([...dialog.querySelectorAll('a')].map(({ href }) => href).sort()).toStrictEqual(
+                INSTALLERS.map(({ url }) => url).sort(),
+            ),
+        );
+
+        TestBed.resetTestingModule();
+        vi.stubGlobal('isTauri', true);
+        expect(find((await open()).menu)).toBeUndefined();
+        vi.unstubAllGlobals();
+        api.installers.mockResolvedValue([]);
     });
 
     it('should close the session with a form', async () => {

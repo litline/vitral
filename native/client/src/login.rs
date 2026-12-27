@@ -1,7 +1,7 @@
 use std::io;
 use std::time::Duration;
 
-use data_encoding::BASE64URL_NOPAD;
+use data_encoding::{BASE64, BASE64URL_NOPAD};
 use ring::digest::{SHA256, digest};
 use ring::rand::{SecureRandom, SystemRandom};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -13,6 +13,8 @@ const PATIENCE: Duration = Duration::from_secs(15 * 60);
 const READING: Duration = Duration::from_secs(5);
 /// Longer than any request that a browser makes here
 const LONGEST: usize = 16 << 10;
+/// What the browser shows at the end. All in one: there is nobody here to ask for the rest
+const PAGE: &str = include_str!("entered.html");
 
 /// What the app keeps while the browser logs in: what comes back is of no use without it
 /// (`src/server/auth/services/app-login.service.ts`)
@@ -54,13 +56,16 @@ impl Secret {
 /// It gives back a code to a port that only this device reaches
 pub struct Login {
     listener: TcpListener,
+    font: &'static [u8],
     pub secret: Secret,
 }
 
 impl Login {
-    pub async fn new() -> io::Result<Self> {
+    /// The font is the one of the app, in woff2
+    pub async fn new(font: &'static [u8]) -> io::Result<Self> {
         Ok(Self {
             listener: TcpListener::bind(("127.0.0.1", 0)).await?,
+            font,
             secret: Secret::new()?,
         })
     }
@@ -78,7 +83,7 @@ impl Login {
             loop {
                 tokio::select! {
                     Ok((stream, _)) = self.listener.accept() => {
-                        attending.spawn(tokio::time::timeout(READING, attend(stream)));
+                        attending.spawn(tokio::time::timeout(READING, attend(stream, self.font)));
                     }
                     Some(Ok(Ok(Some(code)))) = attending.join_next() => return code,
                     // The system has no room for another connection
@@ -92,7 +97,7 @@ impl Login {
 }
 
 /// Browsers also ask for other things, like the icon
-async fn attend(mut stream: TcpStream) -> Option<String> {
+async fn attend(mut stream: TcpStream, font: &[u8]) -> Option<String> {
     let mut request = Vec::new();
 
     while !request.windows(4).any(|end| end == b"\r\n\r\n") {
@@ -104,7 +109,7 @@ async fn attend(mut stream: TcpStream) -> Option<String> {
     let request = String::from_utf8_lossy(&request);
     let code = read_code(&request);
     let (status, body) = match &code {
-        Some(_) => ("200 OK", page(&request)),
+        Some(_) => ("200 OK", page(&request, font)),
         None => ("404 Not Found", String::new()),
     };
     let answer = format!(
@@ -125,7 +130,7 @@ fn read_code(request: &str) -> Option<String> {
     Secret::is_code(code).then(|| code.to_owned())
 }
 
-fn page(request: &str) -> String {
+fn page(request: &str, font: &[u8]) -> String {
     let spanish = request
         .lines()
         .find_map(|line| {
@@ -148,12 +153,10 @@ fn page(request: &str) -> String {
         )
     };
 
-    format!(
-        "<!doctype html><html lang=\"{language}\"><meta charset=\"utf-8\"><meta name=\"viewport\" \
-         content=\"width=device-width\"><title>Vitral</title><style>:root{{color-scheme:light dark}}body{{display:grid;\
-         place-content:center;min-height:90vh;margin:0 24px;text-align:center;font-family:system-ui,sans-serif}}\
-         </style><h1>{title}</h1><p>{text}</p></html>"
-    )
+    PAGE.replace("{language}", language)
+        .replace("{title}", title)
+        .replace("{text}", text)
+        .replace("{font}", &BASE64.encode(font))
 }
 
 #[cfg(test)]
@@ -175,7 +178,7 @@ mod tests {
 
     #[tokio::test]
     async fn waits_for_the_code_of_the_browser() {
-        let login = Login::new().await.unwrap();
+        let login = Login::new(b"font").await.unwrap();
         let sent = "a-_4".repeat(11)[..43].to_owned();
         let _silent = TcpStream::connect(login.listener.local_addr().unwrap()).await.unwrap();
         let browser = async {
@@ -187,12 +190,15 @@ mod tests {
         let (code, page) = tokio::join!(login.code(), browser);
 
         assert_eq!(code.unwrap(), sent);
-        assert!(page.contains("Ya estás dentro"));
+        assert!(page.contains("<html lang=\"es\">"));
+        assert!(page.contains("<h1>Ya estás dentro</h1>"));
+        assert!(page.contains("base64,Zm9udA=="));
+        assert!(page.trim_end().ends_with("</html>"));
     }
 
     #[tokio::test]
     async fn tells_the_server_only_the_digest_of_its_secret() {
-        let login = Login::new().await.unwrap();
+        let login = Login::new(b"font").await.unwrap();
         let query = login.query().unwrap();
         let (_, challenge) = query.split_once("&challenge=").unwrap();
 

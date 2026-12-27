@@ -65,7 +65,7 @@ describe('Settings', () => {
 
     it('should offer the app only in a browser', async () => {
         const screen = await open();
-        expect(screen.all('app-get-app a[ll-button]').map((link) => link.getAttribute('href'))).toStrictEqual([EXE.url]);
+        expect(screen.all('app-get-app > a').map((link) => link.getAttribute('href'))).toStrictEqual([EXE.url]);
         expect(screen.all(`app-get-app a[href="${APK.url}"]`)).toHaveLength(1);
 
         document.body.replaceChildren();

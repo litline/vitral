@@ -331,7 +331,7 @@ Una ventana (Tauri) que carga la web de siempre. Lo que cambia es quién mueve l
 - **La aplicación entera, sin distancia:** 76 MB/s de subida y 64 de bajada, con un portátil de 2017 haciendo de los dos extremos. El límite era su procesador. Guardando en su disco, 39.
 - **No abre puertos:** UPnP va desactivado. Y las direcciones no se publican en el servicio de nombres de iroh: solo las da la API, a quien ha entrado.
 - **Cada dispositivo tiene su pase**, firmado por la API para su clave. El pase de otro no sirve.
-- **Vitral reparte sus instaladores**, en la portada, en los ajustes y en el menú de la cuenta. Primero el del dispositivo, según su navegador, y después el resto. En un Mac o un iPhone no se recomienda ninguno, porque no hay.
+- **Vitral reparte sus instaladores**, en la portada, en los ajustes y en el menú de la cuenta. Primero el del dispositivo, según su navegador, y después el resto. En un Mac o un iPhone no se recomienda ninguno, porque no hay. Siempre se puede elegir cualquiera: el menú abre la lista, no descarga.
   - Están en las releases de GitHub, y se descargan de allí. Vitral solo pregunta cuáles hay, cada 10 minutos como mucho. Por el túnel de Cloudflare no pasa ninguno: no es para repartir ficheros.
 - **La página nunca ve rutas del disco**, solo un identificador de lo que eliges. Y solo la dirección de Vitral puede pedir algo a la aplicación.
 - **Se entra con tu navegador, no dentro de la aplicación** ([RFC 8252][rfc8252]). Ahí están tus contraseñas, tus passkeys y tu sesión, y la aplicación nunca ve una contraseña:

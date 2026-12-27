@@ -8,6 +8,8 @@ use vitral_client::Login;
 
 use crate::{WINDOW, enter, tell};
 
+const FONT: &[u8] = include_bytes!("../ui/saira.woff2");
+
 /// The login that is waiting for the browser. A new one takes its place
 #[derive(Default)]
 pub struct Waiting(Mutex<Option<JoinHandle<()>>>);
@@ -26,7 +28,7 @@ pub fn start(handle: &AppHandle, vitral: Url) {
 }
 
 async fn ask(app: &AppHandle, vitral: Url) -> Option<()> {
-    let login = Login::new().await.ok()?;
+    let login = Login::new(FONT).await.ok()?;
     let mut page = vitral.join("/auth/login").ok()?;
 
     page.set_query(Some(&login.query().ok()?));

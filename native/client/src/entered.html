@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="{language}">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{title} · Vitral</title>
+        <link
+            rel="icon"
+            href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23161717'/%3E%3Cg transform='translate(24 24) scale(.76) translate(-24 -24)' fill='none' stroke-linecap='round'%3E%3Cpath d='M6.97 19.23L25.13 8.75M41.03 28.77L22.87 39.25' stroke='%23e8e6df' stroke-width='4.01'/%3E%3Cpath d='M6.81 33.93L41.19 14.07' stroke='%2346bdf5' stroke-width='6.02'/%3E%3C/g%3E%3C/svg%3E"
+        />
+        <style>
+            /* The same as the screen where Vitral asks to enter: src/ssr/app/layout/layout.scss */
+            @font-face {
+                font-family: Saira;
+                font-weight: 300 600;
+                font-stretch: 100% 125%;
+                src: url('data:font/woff2;base64,{font}') format('woff2');
+            }
+
+            :root {
+                color-scheme: light dark;
+                background: light-dark(#eceae5, #161717);
+                color: light-dark(#191a19, #e8e6df);
+                font: 400 16px/25px Saira, system-ui, sans-serif;
+            }
+
+            body {
+                display: grid;
+                grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+                min-height: 100vh;
+                margin: 0;
+            }
+
+            header,
+            main {
+                display: grid;
+                align-content: center;
+            }
+
+            header {
+                justify-items: center;
+                gap: 20px;
+                border-inline-end: 1px solid light-dark(#c9c7bf, #313433);
+                font: 300 30px/36px Saira, system-ui, sans-serif;
+                font-stretch: 125%;
+            }
+
+            main {
+                gap: 16px;
+                max-width: 540px;
+                padding: 24px 48px;
+            }
+
+            h1,
+            p {
+                margin: 0;
+            }
+
+            h1 {
+                font: 300 36px/44px Saira, system-ui, sans-serif;
+                font-stretch: 112%;
+            }
+
+            p {
+                color: light-dark(#5c5e58, #9c9e97);
+            }
+
+            svg {
+                width: 132px;
+                fill: none;
+                stroke: currentColor;
+                stroke-linecap: round;
+                stroke-width: 3.4;
+            }
+
+            .light {
+                stroke: light-dark(#1787c4, #46bdf5);
+                stroke-dasharray: 1;
+                stroke-width: 5.1;
+                animation: draw 900ms cubic-bezier(0.4, 0, 0.2, 1) 150ms backwards;
+            }
+
+            @keyframes draw {
+                from {
+                    stroke-dashoffset: 1;
+                    opacity: 0;
+                }
+                15% {
+                    opacity: 1;
+                }
+            }
+
+            @media (max-width: 899px) {
+                body {
+                    grid-template-columns: minmax(0, 1fr);
+                    grid-template-rows: auto 1fr;
+                }
+
+                header {
+                    padding: 96px 0 24px;
+                    border: 0;
+                }
+
+                main {
+                    align-content: start;
+                    justify-self: center;
+                    text-align: center;
+                }
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                .light {
+                    animation: none;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M6.97 19.23L25.13 8.75M41.03 28.77L22.87 39.25" />
+                <path class="light" d="M6.81 33.93L41.19 14.07" pathLength="1" />
+            </svg>
+            Vitral
+        </header>
+        <main>
+            <h1>{title}</h1>
+            <p>{text}</p>
+        </main>
+    </body>
+</html>
