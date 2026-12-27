@@ -21,7 +21,7 @@ const WINDOW: &str = "main";
 /// Another one can be chosen when it is compiled, and in development also when it is opened
 const URL: &str = match option_env!("VITRAL_URL") {
     Some(url) => url,
-    None => "https://vitral.xuty.dev",
+    None => "https://vitral.litline.dev",
 };
 
 /// What the bar of the window does, when the page draws it

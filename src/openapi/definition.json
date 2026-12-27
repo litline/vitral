@@ -45,6 +45,10 @@
             "description": "Direct connection with the transfer service. The bytes of the files never go through this API"
         },
         {
+            "name": "Installers",
+            "description": "The app for each system"
+        },
+        {
             "name": "Administration",
             "description": "Needs `configure`"
         }
@@ -104,6 +108,12 @@
         "/api/connections/node": {
             "$ref": "./connections/paths/connections-node.path.json"
         },
+        "/api/installers": {
+            "$ref": "./installers/paths/installers.path.json"
+        },
+        "/api/installers/{name}": {
+            "$ref": "./installers/paths/installer.path.json"
+        },
         "/api/admin/people": {
             "$ref": "./admin/paths/people.path.json"
         },
@@ -123,6 +133,11 @@
                 "type": "apiKey",
                 "in": "cookie",
                 "name": "vitral_session"
+            },
+            "client": {
+                "type": "http",
+                "scheme": "basic",
+                "description": "Client of Hydra with the scope `vitral.publish`"
             }
         }
     },

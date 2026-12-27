@@ -1,0 +1,53 @@
+{
+    "type": "object",
+    "properties": {
+        "name": {
+            "type": "string"
+        },
+        "system": {
+            "type": "string",
+            "enum": [
+                "windows",
+                "linux",
+                "android"
+            ]
+        },
+        "format": {
+            "type": "string",
+            "enum": [
+                "exe",
+                "deb",
+                "AppImage",
+                "apk"
+            ]
+        },
+        "version": {
+            "type": "string"
+        },
+        "size": {
+            "type": "integer",
+            "description": "Bytes"
+        },
+        "sha256": {
+            "type": "string"
+        },
+        "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "url": {
+            "type": "string",
+            "description": "Where to download it, in this server"
+        }
+    },
+    "required": [
+        "name",
+        "system",
+        "format",
+        "version",
+        "size",
+        "sha256",
+        "publishedAt",
+        "url"
+    ]
+}

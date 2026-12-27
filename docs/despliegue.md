@@ -88,7 +88,7 @@ kubectl -n vitral get pods
 
 Los dos tienen que estar listos. El de transferencias solo lo está cuando ha conectado con la API.
 
-1. Entra en `https://vitral.xuty.dev`, sube un fichero grande y descárgalo.
+1. Entra en `https://vitral.litline.dev`, sube un fichero grande y descárgalo.
 2. Repítelo desde el móvil con datos, que es donde la conexión directa puede fallar.
 
 ## El servicio de la aplicación
@@ -110,13 +110,13 @@ kubectl -n vitral logs deploy/vitral-transfer -c quic
 
 Tiene que decir `Connected with the API`. No hay que crear secretos ni abrir puertos.
 
-**Los instaladores** se hacen en tu equipo, con Docker, y quedan en `dist/app`:
+**Los instaladores** los hace [el pipeline](#publicar-los-instaladores). También se pueden hacer en tu equipo, con Docker, y quedan en `dist/app`:
 
 ```bash
 npm run build:app
 ```
 
-**El de Android** se firma con una clave que solo tienes tú. Créala una vez:
+**El de Android** se firma con una clave. Créala una vez:
 
 ```bash
 sh scripts/android-key.sh
@@ -131,7 +131,30 @@ sh scripts/android-key.sh
 [verificacion]: https://android-developers.googleblog.com/2026/03/android-developer-verification.html
 [verificacion-2]: https://android-developers.googleblog.com/2026/06/android-developer-verification.html
 
-Si los publicas en alguna página, ponla en la variable `APP_URL` de `vitral`: se ofrecerá a quien esté en una red donde el navegador no puede conectar.
+## Publicar los instaladores
+
+Vitral los ofrece en la portada, en los ajustes y en el menú de la cuenta. Cada uno sustituye al anterior de su formato.
+
+**No hay que hacer nada.** Al subir a `main`, cuando la versión nueva está desplegada, el trabajo `app` del pipeline compila y publica los tres sistemas, uno detrás de otro. Solo lo hace si `native/` ha cambiado desde los que ofrece Vitral: la aplicación carga la web, así que lo demás no le afecta. Si falla, se repite desde Forgejo, o solo con la siguiente versión.
+
+**La primera vez tarda bastante**, porque prepara las herramientas.
+
+Lo que necesita está en `xuty-dev`:
+
+- El cliente de Hydra que ya sube la imagen, `ci-vitral`, tiene también el permiso `vitral.publish`.
+- La clave que firma Android va en el secreto `actions-vitral`. Se pone una vez, en la raíz de `xuty-dev`. Después, commit y push:
+
+```bash
+SOPS_AGE_KEY_FILE="$PWD/age.key" ./sops-secret.sh -n actions-vitral -N forgejo --edit \
+  -l ANDROID_KEYSTORE="$(base64 -w0 ~/.config/vitral/android.jks)" \
+  -l ANDROID_KEYSTORE_PASSWORD="$(cat ~/.config/vitral/android.pass)"
+```
+
+Forgejo la recibe en unos 10 minutos. Mientras no la tenga, el pipeline publica Windows y Linux, y avisa de que falta Android.
+
+- **`xuty-dev` es público**, así que la clave queda a la vista de todos, cifrada. Los demás secretos se pueden cambiar si algún día se escapa `age.key`; esta no, porque los móviles solo aceptan la misma. Cuida `age.key` como si fuera ella.
+- Cloudflare no deja subir más de 100 MB de una vez. El mayor es el AppImage, con unos 88.
+- **Los hechos hasta la 1.4.0 no sirven:** van a `vitral.xuty.dev`, que ya no existe. Hay que instalar los nuevos.
 
 ## Si algo va mal
 
@@ -145,6 +168,7 @@ Si los publicas en alguna página, ponla en la variable `APP_URL` de `vitral`: s
 | La de Android abre el navegador, entras, y no vuelve | Que Vitral sea de una versión que conozca la de Android: la posterior a la 1.3.1 |
 | La aplicación tiene el borde del sistema, y no el suyo | Que la web y la aplicación sean las dos de una versión con la ventana propia. Una aplicación nueva con una web antigua lo recupera a los cinco segundos |
 | La aplicación no transfiere, y la web sí | El contenedor `quic` del mismo pod, con la orden de arriba |
+| El trabajo `app` responde 401 | El permiso `vitral.publish` de `ci-vitral` en Hydra, o su secreto |
 | "Esta red no permite conectar" | Es la red del dispositivo. Prueba con otra |
 
 **Para quitarlo:** revierte el commit. Flux borra lo de Vitral, pero la base de datos y lo guardado en Block IO se quedan.

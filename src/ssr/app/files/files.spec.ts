@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of } from 'rxjs';
@@ -15,7 +16,7 @@ import { SessionStore } from '@common/stores/session.store';
 import { NativeApp } from '../../../transfer/app/native-app.class';
 import { Patch } from '../../../metadata/patch.type';
 import { UploadTransfer } from '../../../transfer/browser/upload-transfer.class';
-import { TransfersStore } from '../transfers/transfers.store';
+import { ITransferItem, TransfersStore } from '../transfers/transfers.store';
 
 import { Files } from './files';
 import { filesResolver } from './files.resolver';
@@ -497,10 +498,50 @@ describe('Files', () => {
 
         it('should download', async () => {
             const screen = await open();
-            const download = vi.spyOn(TestBed.inject(TransfersStore), 'download').mockReturnValue();
+            const download = vi.spyOn(TestBed.inject(TransfersStore), 'download').mockReturnValue(true);
             await screen.press('Descargar a.pdf');
 
             expect(download).toHaveBeenCalledWith(getFile('a', { tagIds: [2] }));
+            expect(screen.text()).toContain('Descargando «a.pdf»');
+        });
+
+        it('should say in the button how the download goes', async () => {
+            const state = signal<ReturnType<TransfersStore['downloadOf']>>(undefined);
+            const download = vi.spyOn(TransfersStore.prototype, 'download').mockReturnValue(false);
+            const ask = vi.spyOn(TransfersStore.prototype, 'downloadOf').mockImplementation(() => state());
+            const screen = await open();
+            const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+            const show = async (status: ITransferItem['status'], bytes = 0) => {
+                state.set({ status, bytes, size: 200 } as ITransferItem);
+                await screen.settle();
+            };
+
+            await show('waiting');
+            expect(screen.button('Descargando a.pdf: 0 %').ariaBusy).toBe('true');
+
+            await show('working', 100);
+            const moving = screen.button('Descargando a.pdf: 50 %');
+            expect(moving.ariaBusy).toBeNull();
+            expect(moving.style.getPropertyValue('--ll-line')).toBe('0.5');
+            await screen.press('Descargando a.pdf');
+            expect(screen.all('ll-simple-snack-bar')).toHaveLength(0);
+
+            await show('paused', 100);
+            download.mockReturnValue(true);
+            await screen.press('Continuar la descarga de a.pdf');
+            expect(download).toHaveBeenCalledTimes(2);
+
+            await show('choosing');
+            navigate.mockClear();
+            await screen.press('Elegir cómo guardar a.pdf');
+            expect(navigate).toHaveBeenCalledWith(['/transfers']);
+            expect(download).toHaveBeenCalledTimes(2);
+
+            state.set('ended');
+            await screen.settle();
+            expect(screen.button('Descargado: a.pdf').textContent).toContain('check');
+            ask.mockRestore();
+            download.mockRestore();
         });
     });
 
@@ -729,7 +770,7 @@ describe('Files', () => {
 
         it('should download it', async () => {
             const screen = await open();
-            const download = vi.spyOn(TestBed.inject(TransfersStore), 'download').mockReturnValue();
+            const download = vi.spyOn(TestBed.inject(TransfersStore), 'download').mockReturnValue(true);
             await screen.press('a.pdf');
             screen
                 .all('app-file-details button')

@@ -11,10 +11,6 @@
                 "type": "string"
             },
             "description": "Servers that say which address is seen from outside"
-        },
-        "appUrl": {
-            "type": "string",
-            "description": "Where the app is, for the networks in which a browser can not connect"
         }
     },
     "required": [

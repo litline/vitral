@@ -103,14 +103,7 @@
                         <ll-icon>delete_forever</ll-icon>
                     </button>
                 } @else {
-                    <button
-                        ll-icon-button="text"
-                        type="button"
-                        [attr.aria-label]="'files.download' | transloco: { name: file.name }"
-                        (click)="downloaded.emit(file)"
-                    >
-                        <ll-icon>download</ll-icon>
-                    </button>
+                    <app-download-button [file]="file" />
                     <button
                         ll-icon-button="text"
                         type="button"

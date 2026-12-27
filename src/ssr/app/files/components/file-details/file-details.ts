@@ -18,14 +18,26 @@ import { BytesPipe } from '@common/pipes/bytes.pipe';
 import { FeedbackService } from '@common/services/feedback.service';
 
 import { LibraryStore } from '../../../library/library.store';
-import { TransfersStore } from '../../../transfers/transfers.store';
 
 import { FilesStore } from '../../files.store';
+
+import { DownloadButton } from '../download-button/download-button';
 
 /** Everything that is known of a file, next to the list where it is */
 @Component({
     selector: 'app-file-details',
-    imports: [BytesPipe, DatePipe, LlButton, LlIcon, LlIconButton, LlTag, LlTagSet, RouterLink, TranslocoPipe],
+    imports: [
+        BytesPipe,
+        DatePipe,
+        DownloadButton,
+        LlButton,
+        LlIcon,
+        LlIconButton,
+        LlTag,
+        LlTagSet,
+        RouterLink,
+        TranslocoPipe,
+    ],
     templateUrl: './file-details.html',
     styleUrl: './file-details.scss',
     host: { role: 'complementary', tabindex: '-1', '[attr.aria-label]': 'file().name' },
@@ -42,7 +54,6 @@ export class FileDetails {
     public readonly trashed = output<void>();
 
     protected readonly library = inject(LibraryStore);
-    protected readonly transfers = inject(TransfersStore);
     protected readonly working = signal(false);
     protected readonly icon = fileIcon;
 

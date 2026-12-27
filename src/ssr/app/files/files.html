@@ -103,7 +103,6 @@
                 (trashed)="trash($event)"
                 (restored)="restore($event)"
                 (deleted)="delete($event)"
-                (downloaded)="transfers.download($event)"
             />
             @if (store.more()) {
                 <button ll-button type="button" class="files__more" [disabled]="loading()" (click)="more()">

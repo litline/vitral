@@ -7,6 +7,7 @@ vi.mock('openid-client', async (original) => ({
     discovery: vi.fn(),
     authorizationCodeGrant: vi.fn(),
     refreshTokenGrant: vi.fn(),
+    clientCredentialsGrant: vi.fn(),
 }));
 
 describe('OAuthService', () => {
@@ -67,6 +68,29 @@ describe('OAuthService', () => {
             pkceCodeVerifier: 'v',
             idTokenExpected: true,
         });
+    });
+
+    it('should know what a client can do, and tell a refusal from a problem', async () => {
+        const grant = vi.mocked(oauth.clientCredentialsGrant);
+        const refused = (status: number) =>
+            new oauth.ResponseBodyError('refused', {
+                cause: { error: 'invalid_scope' },
+                response: new Response(null, { status }),
+            } as never);
+
+        grant.mockResolvedValueOnce({ access_token: 'token', scope: 'vitral.publish' } as never);
+        await expect(service.allows('ci', 'secret', 'vitral.publish')).resolves.toBe(true);
+        expect(grant.mock.lastCall![0].clientMetadata().client_id).toBe('ci');
+        expect(grant.mock.lastCall![1]).toStrictEqual({ scope: 'vitral.publish' });
+
+        grant.mockResolvedValueOnce({ access_token: 'token', scope: 'registry' } as never);
+        await expect(service.allows('ci', 'secret', 'vitral.publish')).resolves.toBe(false);
+
+        grant.mockRejectedValueOnce(refused(400));
+        await expect(service.allows('ci', 'other', 'vitral.publish')).resolves.toBe(false);
+
+        grant.mockRejectedValueOnce(refused(500));
+        await expect(service.allows('ci', 'secret', 'vitral.publish')).rejects.toThrow('refused');
     });
 
     it('should tell a session that is over from a problem', async () => {

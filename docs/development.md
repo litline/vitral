@@ -11,7 +11,7 @@ To start it locally, see [Quick start](../README.md#quick-start).
 | `start`                     | Dev server with `.env`                                                      |
 | `start:transfer`            | Builds and runs the transfer service                                        |
 | `start:quic`                | Compiles and runs the transfer service of the app. Needs Rust               |
-| `dev:up` / `dev:setup`      | PostgreSQL and Block IO, and the OAuth2 client of Vitral                    |
+| `dev:up` / `dev:setup`      | PostgreSQL and Block IO, and the OAuth2 clients of Vitral                   |
 | `grant-access -- <account>` | That account can enter and administrate                                     |
 | `build`                     | Contract, `dist/vitral` (browser and server) and `dist/transfer`            |
 | `build:app`                 | Installers of the app in `dist/app`. Needs Docker                           |
@@ -45,7 +45,7 @@ anything else opens in the browser. Logging in too: the app never sees a passwor
 ```bash
 npm run start:quic                                   # with the server running
 VITRAL_URL=http://localhost:4300 npm run build:app   # for this machine
-npm run build:app                                    # for vitral.xuty.dev
+npm run build:app                                    # for vitral.litline.dev
 npm run build:app -- android                         # only one of them: linux, windows or android
 ```
 
@@ -63,5 +63,12 @@ desktop.
 ## Release
 
 Pushing to `main` in Forgejo runs the tests, and releases a version and its image from the commits
-([Conventional Commits](https://www.conventionalcommits.org)). The installers of the app are built by hand, with
-`npm run build:app`.
+([Conventional Commits](https://www.conventionalcommits.org)). When it is deployed and
+`native/` has changed, the job `app` builds the installers with the same script as here, `scripts/build-app.sh`, and
+publishes them in Vitral, which offers them to everybody.
+
+To publish them locally, with the server running:
+
+```bash
+VITRAL_URL=http://localhost:4300 node --env-file=.env scripts/publish-app.mjs dist/app/Vitral_1.4.0_*
+```

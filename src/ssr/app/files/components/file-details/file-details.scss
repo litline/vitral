@@ -48,8 +48,13 @@ dd {
     align-items: center;
     gap: 10px;
 
-    [ll-button] {
-        flex: 1;
+    > [ll-button],
+    > app-download-button {
+        flex: 1 1 auto;
+    }
+
+    > app-download-button {
+        display: grid;
     }
 }
 

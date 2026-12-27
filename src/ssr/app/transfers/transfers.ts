@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { afterNextRender, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { TranslocoPipe } from '@jsverse/transloco';
 
@@ -11,6 +12,7 @@ import { LlProgressBar } from '@litline/design/progress-bar';
 import { formatDuration } from '@common/functions/format-duration.function';
 import { BytesPipe } from '@common/pipes/bytes.pipe';
 import { FeedbackService } from '@common/services/feedback.service';
+import { InstallersStore } from '@common/stores/installers.store';
 
 import { isPhoneApp } from '../../../transfer/app/is-app.function';
 
@@ -36,6 +38,7 @@ const MAX_ROWS = 50;
         LlIcon,
         LlIconButton,
         LlProgressBar,
+        RouterLink,
         TransferCard,
         TransferRow,
         TranslocoPipe,
@@ -47,6 +50,7 @@ export class Transfers {
     private readonly feedback = inject(FeedbackService);
 
     protected readonly files = inject(FilesStore);
+    protected readonly installers = inject(InstallersStore);
     protected readonly transfers = inject(TransfersStore);
     protected readonly uploads = inject(UploadsService);
     protected readonly phone = isPhoneApp();

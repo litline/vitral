@@ -19,7 +19,6 @@ import { FolderDialog, IFolderDialogData } from '../library/components/folder-di
 import { errorKey } from '../library/functions/error-key.function';
 import { plain } from '../library/functions/plain.function';
 import { LibraryStore } from '../library/library.store';
-import { TransfersStore } from '../transfers/transfers.store';
 
 import { FileDetails } from './components/file-details/file-details';
 import { FileDialog, IFileDialogData } from './components/file-dialog/file-dialog';
@@ -61,7 +60,6 @@ export class Files {
 
     protected readonly library = inject(LibraryStore);
     protected readonly store = inject(FilesStore);
-    protected readonly transfers = inject(TransfersStore);
     protected readonly uploads = inject(UploadsService);
     protected readonly loading = signal(false);
     protected readonly icons: Record<string, string> = {

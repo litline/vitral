@@ -16,6 +16,8 @@ import { BytesPipe } from '@common/pipes/bytes.pipe';
 
 import { LibraryStore } from '../../../library/library.store';
 
+import { DownloadButton } from '../download-button/download-button';
+
 /** Files with their tags. What is chosen can be changed at once */
 @Component({
     selector: 'app-file-table',
@@ -23,6 +25,7 @@ import { LibraryStore } from '../../../library/library.store';
         ...LL_TABLE,
         BytesPipe,
         DatePipe,
+        DownloadButton,
         LlButton,
         LlCheckbox,
         LlIcon,
@@ -47,7 +50,6 @@ export class FileTable {
     public readonly trashed = output<VitralFile[]>();
     public readonly restored = output<VitralFile[]>();
     public readonly deleted = output<VitralFile>();
-    public readonly downloaded = output<VitralFile>();
 
     protected readonly library = inject(LibraryStore);
     protected readonly columns = ['select', 'name', 'date', 'size', 'actions'];

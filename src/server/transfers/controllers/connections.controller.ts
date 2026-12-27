@@ -36,7 +36,7 @@ export class ConnectionsController implements IHTTPController {
 
     constructor(
         @inject(TransfersTokens.IConnectionService) private readonly connectionService: IConnectionService,
-        @inject(CommonTokens.IEnvironmentService) private readonly environment: Pick<IEnvironmentService, 'stunUrls' | 'appUrl'>,
+        @inject(CommonTokens.IEnvironmentService) private readonly environment: Pick<IEnvironmentService, 'stunUrls'>,
         @inject(AuthTokens.IGuard) guard: IGuard,
     ) {
         this.middlewares = { before: [guard.use] };
@@ -60,7 +60,6 @@ export class ConnectionsController implements IHTTPController {
         const settings: ConnectionSettings = {
             available: this.connectionService.available,
             stunUrls: this.environment.stunUrls,
-            appUrl: this.environment.appUrl,
         };
 
         await new HTTPResponse(settings, {}).reply(response);

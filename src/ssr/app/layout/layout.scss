@@ -133,6 +133,25 @@
     }
 }
 
+.gate__app {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    width: 100%;
+    margin-top: var(--ll-space-lg);
+    padding-top: var(--ll-space-lg);
+    border-top: 1px solid var(--ll-seam);
+
+    h2,
+    > p {
+        margin: 0;
+    }
+
+    app-get-app {
+        margin-top: 8px;
+    }
+}
+
 .gate__foot {
     @include ll.caption;
     padding: var(--ll-space-md) 48px;
@@ -164,6 +183,11 @@
         margin-inline: auto;
         padding: var(--ll-space-md) var(--ll-space-lg) var(--ll-space-xl);
         text-align: center;
+    }
+
+    .gate__app,
+    .gate__app app-get-app {
+        justify-items: center;
     }
 
     .gate__foot {

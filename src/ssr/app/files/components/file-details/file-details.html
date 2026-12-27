@@ -42,9 +42,7 @@
     }
 </div>
 <div class="file-details__buttons">
-    <button ll-button="filled" type="button" (click)="transfers.download(file())">
-        <ll-icon>download</ll-icon> {{ 'details.download' | transloco }}
-    </button>
+    <app-download-button wide [file]="file()" />
     <button ll-button type="button" (click)="edited.emit()">
         <ll-icon>edit</ll-icon> {{ 'details.edit' | transloco }}
     </button>

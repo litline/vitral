@@ -11,6 +11,7 @@ import { LL_MENU } from '@litline/design/menu';
 import { isApp } from '../../../../../transfer/app/is-app.function';
 
 import { LEAVING } from '../../leaving.token';
+import { InstallersStore } from '../../stores/installers.store';
 import { SessionStore } from '../../stores/session.store';
 
 const PATIENCE = 3000;
@@ -42,6 +43,11 @@ const PATIENCE = 3000;
                             ><ll-icon>settings</ll-icon> {{ 'account.settings' | transloco }}</a
                         >
                     }
+                    @if (!app && installers.recommended(); as one) {
+                        <a ll-menu-item [href]="one.url" download
+                            ><ll-icon>download</ll-icon> {{ 'installers.get' | transloco }}</a
+                        >
+                    }
                     @if (me.permissions.configure) {
                         <a ll-menu-item routerLink="/admin"><ll-icon>tune</ll-icon> {{ 'account.admin' | transloco }}</a>
                     }
@@ -55,6 +61,8 @@ const PATIENCE = 3000;
     `,
 })
 export class AccountMenu {
+    protected readonly app = isApp();
+    protected readonly installers = inject(InstallersStore);
     protected readonly session = inject(SessionStore);
 
     private readonly leaving = inject(LEAVING);
@@ -70,7 +78,7 @@ export class AccountMenu {
 
         const form = this.form()?.nativeElement;
 
-        if (form && isApp()) {
+        if (form && this.app) {
             form.action = '/auth/logout?app=true';
         }
 

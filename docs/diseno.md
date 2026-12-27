@@ -309,7 +309,7 @@ Medido en el portátil con una red simulada, sin límite de ancho de banda. Desc
 - **iroh** es una librería en Rust, como Block IO, con licencia MIT o Apache. Hace el *hole punching* y cifra. También se usa desde Node. En el navegador [solo funciona con intermediario][iroh-web], por eso la web necesita WebRTC.
 - **La aplicación es Tauri:** la misma web de Angular en una ventana, con un núcleo en Rust. Sirve para escritorio y móvil. Electron también valdría, pero pesa más.
 - **Sin intermediario de pago.** El TURN de Cloudflare da 1.000 GB gratis al mes, pero después [no se corta: cobra 0,05 $ por GB][turn], y solo ofrece [avisos por correo][alerts]. Queda descartado.
-- **Si no hay conexión directa, se dice claro:** "esta red no permite conectar con Vitral, prueba con otra wifi o con datos". Si `APP_URL` dice dónde está la aplicación, se ofrece también.
+- **Si no hay conexión directa, se dice claro:** "esta red no permite conectar con Vitral, prueba con otra wifi o con datos". Si hay instaladores publicados, se ofrece también la aplicación.
 - **La aplicación ayuda, pero no lo garantiza:** choca con la misma red. Su ventaja es que iroh tiene [intermediarios públicos gratuitos, con velocidad limitada][iroh-relay]. Los datos pasan cifrados.
 - **Primero la web, después la aplicación.** El código de transferencias pide "la parte 7 del fichero X" y no sabe por qué camino llega.
 
@@ -331,6 +331,10 @@ Una ventana (Tauri) que carga la web de siempre. Lo que cambia es quién mueve l
 - **La aplicación entera, sin distancia:** 76 MB/s de subida y 64 de bajada, con un portátil de 2017 haciendo de los dos extremos. El límite era su procesador. Guardando en su disco, 39.
 - **No abre puertos:** UPnP va desactivado. Y las direcciones no se publican en el servicio de nombres de iroh: solo las da la API, a quien ha entrado.
 - **Cada dispositivo tiene su pase**, firmado por la API para su clave. El pase de otro no sirve.
+- **Vitral reparte sus instaladores**, en la portada, en los ajustes y en el menú de la cuenta. Primero el del dispositivo, según su navegador, y después el resto. En un Mac o un iPhone no se recomienda ninguno, porque no hay.
+  - Están en Block IO, y la tabla `installers` guarda el último de cada formato. No son de nadie ni ocupan espacio de nadie.
+  - Se bajan por HTTP, a través del túnel, sin sesión: son públicos y pequeños. Los ficheros de las personas siguen sin pasar por ahí.
+  - Los publica una máquina, no una persona: el cliente de Hydra del pipeline (`ci-vitral`), con el permiso `vitral.publish`. Bia no interviene.
 - **La página nunca ve rutas del disco**, solo un identificador de lo que eliges. Y solo la dirección de Vitral puede pedir algo a la aplicación.
 - **Se entra con tu navegador, no dentro de la aplicación** ([RFC 8252][rfc8252]). Ahí están tus contraseñas, tus passkeys y tu sesión, y la aplicación nunca ve una contraseña:
   1. Abre `/auth/login` en el navegador, con un puerto suyo y la huella de un secreto que se guarda.

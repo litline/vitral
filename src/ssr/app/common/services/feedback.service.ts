@@ -32,6 +32,14 @@ export class FeedbackService {
         this.snackBar.open(this.text(key, params), undefined, { color: 'error' });
     }
 
+    /** What has just begun. It goes away by itself */
+    public started(key: string, params: Params, see: () => void, action: string) {
+        this.snackBar
+            .open(this.text(key, params), this.text(action), { duration: 4000 })
+            .onAction()
+            .subscribe(() => see());
+    }
+
     /** With a way back, or something else to do */
     public done(key: string, params: Params, undo: () => void, action = 'undo') {
         this.snackBar

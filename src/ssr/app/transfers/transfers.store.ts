@@ -37,6 +37,8 @@ import { createPrivateWorker } from './create-private-worker.function';
 export interface ITransferItem extends ITransferView {
     /** Bytes per second */
     speed: number;
+    /** The one of Vitral, in a download */
+    file?: string;
 }
 
 /** What has already ended in this visit */
@@ -62,6 +64,9 @@ const ASK = 100;
 
 /** Of what has ended */
 const HISTORY = 200;
+
+/** How long it is seen that a download has ended. A small one would be over before anybody notices it */
+const JUST_NOW = 3000;
 
 const RUNNING: ITransferView['status'][] = ['waiting', 'working', 'finishing'];
 
@@ -101,6 +106,8 @@ export class TransfersStore {
 
     private readonly relay = signal(false);
     private readonly ended = signal<IFinished[]>([]);
+    /** Files whose download has just ended */
+    private readonly recent = signal<ReadonlySet<string>>(new Set());
     /** Bytes of what has ended since there was nothing to do: without them the total would go backwards */
     private readonly behind = signal(0);
 
@@ -146,6 +153,10 @@ export class TransfersStore {
     public readonly needed = computed(
         () => this.items().filter(({ status }) => ['choosing', 'done', 'failed'].includes(status)).length,
     );
+    /** How the download of each file goes, by its id */
+    private readonly downloads = computed(
+        () => new Map(this.items().flatMap((item) => (item.file ? [[item.file, item] as const] : []))),
+    );
     /** The last ones first */
     public readonly history = this.ended.asReadonly();
     public readonly uploaded = new Subject<VitralFile>();
@@ -159,8 +170,6 @@ export class TransfersStore {
     public readonly given = signal<IPicked | undefined>(undefined);
     /** There is no direct way, and it goes slowly through someone else */
     public readonly relayed = this.relay.asReadonly();
-    /** Where the app is: it can connect in networks where a browser can not */
-    public readonly appUrl = signal<string | undefined>(undefined);
     /** It changes when files say something about themselves */
     public readonly found = this.reads.asReadonly();
 
@@ -366,7 +375,35 @@ export class TransfersStore {
         await (await this.app)?.clean([]).catch(() => {});
     }
 
+    /** Of a file, while there is something to say about it */
+    public downloadOf(fileId: string): ITransferItem | 'ended' | undefined {
+        return this.downloads().get(fileId) ?? (this.recent().has(fileId) ? 'ended' : undefined);
+    }
+
+    /**
+     * The same file does not come down twice at once: if it had stopped, it goes on. Returns whether something has
+     * started
+     */
     public download(file: VitralFile) {
+        const known = this.entries.find(
+            ({ transfer }) => transfer instanceof DownloadTransfer && transfer.file.id === file.id,
+        )?.transfer;
+
+        if (known) {
+            const stopped = known.current === 'paused' || known.current === 'failed';
+
+            if (stopped) {
+                this.goOnWith([known]);
+            }
+
+            return stopped;
+        }
+
+        // Pressed again by mistake: there it is
+        if (this.recent().has(file.id)) {
+            return false;
+        }
+
         this.add(
             (onChange) =>
                 new DownloadTransfer(
@@ -379,6 +416,8 @@ export class TransfersStore {
         );
         this.refresh();
         this.next();
+
+        return true;
     }
 
     /** Ids of the API of the uploads that are here */
@@ -418,11 +457,6 @@ export class TransfersStore {
 
     public clearHistory() {
         this.ended.set([]);
-    }
-
-    /** Finds out where the app is, without waiting for the first transfer */
-    public async askSettings() {
-        await this.settings().catch(() => {});
     }
 
     /** Also what had already arrived */
@@ -533,8 +567,25 @@ export class TransfersStore {
         const { id, kind, name, size } = transfer;
         const target = isApp() && transfer instanceof DownloadTransfer ? transfer.target : undefined;
 
+        if (transfer instanceof DownloadTransfer) {
+            this.notice(transfer.file.id);
+        }
+
         this.behind.update((bytes) => bytes + size);
         this.ended.update((ended) => [{ id, kind, name, size, at: Date.now(), target }, ...ended].slice(0, HISTORY));
+    }
+
+    private notice(fileId: string) {
+        const change = (work: (ids: Set<string>) => void) =>
+            this.recent.update((ids) => {
+                const next = new Set(ids);
+                work(next);
+
+                return next;
+            });
+
+        change((ids) => ids.add(fileId));
+        setTimeout(() => change((ids) => ids.delete(fileId)), JUST_NOW);
     }
 
     private touch(transfers: UploadTransfer[]) {
@@ -719,7 +770,9 @@ export class TransfersStore {
         this.refreshing = undefined;
         this.views.set(
             this.entries.map((entry) => {
-                const { view } = entry.transfer;
+                const { transfer } = entry;
+                const { view } = transfer;
+                const file = transfer instanceof DownloadTransfer ? transfer.file.id : undefined;
                 const seconds = (now - entry.measured.at) / 1000;
 
                 if (view.status !== 'working') {
@@ -734,7 +787,7 @@ export class TransfersStore {
                     entry.measured = { at: now, bytes: view.bytes };
                 }
 
-                return { ...view, speed: entry.speed };
+                return { ...view, speed: entry.speed, file };
             }),
         );
 
@@ -805,11 +858,7 @@ export class TransfersStore {
     private settings() {
         return (this.stunUrls ??= this.api.connections
             .settings()
-            .then(({ stunUrls, appUrl }) => {
-                this.appUrl.set(appUrl);
-
-                return stunUrls;
-            })
+            .then(({ stunUrls }) => stunUrls)
             .catch((error) => {
                 this.stunUrls = undefined;
                 throw error;

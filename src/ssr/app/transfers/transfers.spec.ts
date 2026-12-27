@@ -2,10 +2,12 @@ import { TestBed } from '@angular/core/testing';
 
 import { ADA_ME, getApi } from '@mocks/api.mock';
 import { provideAppTesting } from '@mocks/app-testing.mock';
+import { INSTALLERS } from '@mocks/installers.mock';
 import { getScreen } from '@mocks/screen.mock';
 
 import { Download, Upload, VitralFile } from '@package';
 
+import { InstallersStore } from '@common/stores/installers.store';
 import { SessionStore } from '@common/stores/session.store';
 
 import { LlTheme } from '@litline/design/core';
@@ -104,19 +106,18 @@ describe('Transfers', () => {
     });
 
     it('should offer the app where a browser can not connect', async () => {
-        api.connections.settings.mockResolvedValue({ available: true, stunUrls: [], appUrl: 'https://app/' });
+        api.installers.mockResolvedValue(INSTALLERS);
+        await TestBed.inject(InstallersStore).load();
         vi.mocked(RtcConnection.open).mockRejectedValue(new ConnectionBlockedError());
         const { element, stable } = await render();
         const link = () => element.querySelector('ll-alert a');
         store.upload([toSource(new File(['a'], 'a.txt'))]);
-        await vi.waitFor(() => expect(store.appUrl()).toBe('https://app/'));
         await stable();
         expect(link()).toBeNull();
 
         vi.spyOn(store, 'state').mockReturnValue('blocked');
-        store.appUrl.set('https://app/new');
         const blocked = await render();
-        expect(blocked.element.querySelector('ll-alert a')!.getAttribute('href')).toBe('https://app/new');
+        expect(blocked.element.querySelector('ll-alert a')!.getAttribute('href')).toBe('/settings');
     });
 
     describe('in the app', () => {
@@ -601,6 +602,35 @@ describe('Transfers', () => {
             await vi.waitFor(() => expect(click).toHaveBeenCalled());
             expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('a.txt');
             await vi.waitFor(() => expect(store.items()).toHaveLength(0));
+        });
+
+        it('should not download the same file twice at once, and say when it has just ended', async () => {
+            vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue();
+            URL.createObjectURL = vi.fn(() => 'blob:a');
+
+            expect(store.downloadOf('file')).toBeUndefined();
+            expect(store.download(small)).toBe(true);
+            expect(store.download(small)).toBe(false);
+            expect(store.items()).toHaveLength(1);
+            expect(store.downloadOf('file')).toMatchObject({ name: 'a.txt' });
+
+            await vi.waitFor(() => expect(store.downloadOf('file')).toBe('ended'));
+            expect(store.download(small)).toBe(false);
+            expect(api.files.download).toHaveBeenCalledTimes(1);
+            // Later it may be wanted again
+            await vi.waitFor(() => expect(store.downloadOf('file')).toBeUndefined(), { timeout: 4000 });
+            expect(store.download(small)).toBe(true);
+        });
+
+        it('should go on with the one that had stopped instead of starting another', async () => {
+            store.download(big);
+            store.pause(store.items()[0].id);
+            await vi.waitFor(() => expect(store.items()[0].status).toBe('paused'));
+
+            expect(store.download(big)).toBe(true);
+            expect(store.items()).toHaveLength(1);
+            await vi.waitFor(() => expect(store.items()[0].status).toBe('choosing'));
+            expect(store.download(big)).toBe(false);
         });
 
         it('should let choose where to write a big one when there is no private storage', async () => {

@@ -1,0 +1,27 @@
+@if (wide()) {
+    <button
+        ll-button="filled"
+        type="button"
+        [loading]="busy()"
+        [style.--ll-line]="line()"
+        (click)="press()"
+    >
+        <ll-icon>{{ look().icon }}</ll-icon> {{ look().text | transloco }}
+        @if (line() !== null) {
+            <span class="ll-tabular">{{ percent() }} %</span>
+        }
+    </button>
+} @else {
+    <button
+        ll-icon-button="text"
+        type="button"
+        [color]="item() ? 'app' : null"
+        [class.download-button--moving]="line() !== null"
+        [loading]="busy()"
+        [style.--ll-line]="line()"
+        [attr.aria-label]="look().label | transloco: { name: file().name, percent: percent() }"
+        (click)="press()"
+    >
+        <ll-icon>{{ look().icon }}</ll-icon>
+    </button>
+}

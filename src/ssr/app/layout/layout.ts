@@ -11,6 +11,7 @@ import { LlToolbarSpacer } from '@litline/design/toolbar';
 
 import { AccountMenu } from '@common/components/account-menu/account-menu';
 import { AppHeader } from '@common/components/app-header/app-header';
+import { GetApp } from '@common/components/get-app/get-app';
 import { LanguageSwitch } from '@common/components/language-switch/language-switch';
 import { LivingLogo } from '@common/components/living-logo/living-logo';
 import { ThemeToggle } from '@common/components/theme-toggle/theme-toggle';
@@ -18,6 +19,7 @@ import { WindowControls } from '@common/components/window-controls/window-contro
 import { currentUrl } from '@common/functions/current-url.function';
 import { APP_VERSION } from '@common/providers/app-version.provider';
 import { AppWindow } from '@common/services/app-window.service';
+import { InstallersStore } from '@common/stores/installers.store';
 import { SessionStore } from '@common/stores/session.store';
 
 import { isApp } from '../../../transfer/app/is-app.function';
@@ -34,6 +36,7 @@ import { AppNav } from './components/app-nav/app-nav';
         AccountMenu,
         AppHeader,
         AppNav,
+        GetApp,
         LanguageSwitch,
         LivingLogo,
         LlAlert,
@@ -59,10 +62,12 @@ export class Layout {
     private readonly content = viewChild<ElementRef<HTMLElement>>('content');
 
     protected readonly frame = inject(AppWindow);
+    protected readonly installers = inject(InstallersStore);
     protected readonly session = inject(SessionStore);
     protected readonly uploads = inject(UploadsService);
     protected readonly url = currentUrl();
     protected readonly version = inject(APP_VERSION);
+    protected readonly app = isApp();
     /** The app opens the browser of the user, and enters by itself when it ends there */
     protected readonly waiting = signal(false);
     /** The logo draws itself when the page is ready */
@@ -81,6 +86,6 @@ export class Layout {
     }
 
     protected enter() {
-        this.waiting.set(isApp());
+        this.waiting.set(this.app);
     }
 }

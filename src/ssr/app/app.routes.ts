@@ -1,5 +1,6 @@
 import { Routes, RunGuardsAndResolvers } from '@angular/router';
 
+import { installersResolver } from '@common/resolvers/installers.resolver';
 import { sessionResolver } from '@common/resolvers/session.resolver';
 import { translationResolver } from '@common/resolvers/translation-resolver';
 
@@ -9,7 +10,7 @@ import { Layout } from './layout/layout';
 export const routes: Routes = [
     {
         path: '',
-        resolve: { translation: translationResolver, session: sessionResolver },
+        resolve: { translation: translationResolver, session: sessionResolver, installers: installersResolver },
         children: [
             {
                 path: '',

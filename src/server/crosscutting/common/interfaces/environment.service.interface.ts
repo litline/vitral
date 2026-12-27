@@ -29,8 +29,6 @@ export interface IEnvironmentService {
     readonly transferSecret: string;
     /** They tell each side the address it has outside */
     readonly stunUrls: string[];
-    /** Page where the app is. Without it, nobody hears about the app */
-    readonly appUrl?: string;
     /** Bytes each person can keep, until another limit is set in the administration */
     readonly defaultQuota: number;
     /** Bytes everybody together can keep, the same way */

@@ -1,0 +1,22 @@
+/* The line of Litline, which here says how much has arrived */
+.download-button--moving {
+    position: relative;
+
+    &::after {
+        position: absolute;
+        bottom: 0;
+        height: 2px;
+        background: var(--ll-c-line);
+        content: '';
+        inset-inline: 0;
+        transform: scaleX(var(--ll-line, 0));
+        transform-origin: left;
+        transition: transform var(--ll-motion-line);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .download-button--moving::after {
+        transition: none;
+    }
+}

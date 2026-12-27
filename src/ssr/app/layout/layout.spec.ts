@@ -4,8 +4,10 @@ import { LlDialog } from '@litline/design/dialog';
 
 import { ADA_ME, getApi } from '@mocks/api.mock';
 import { provideAppTesting } from '@mocks/app-testing.mock';
+import { DEB, EXE, INSTALLERS, MAC, WINDOWS } from '@mocks/installers.mock';
 import { getLibrary } from '@mocks/library.mock';
 
+import { InstallersStore } from '@common/stores/installers.store';
 import { SessionStore } from '@common/stores/session.store';
 
 import { LibraryStore } from '../library/library.store';
@@ -18,6 +20,7 @@ describe('Layout', () => {
     const render = async (login?: string) => {
         TestBed.configureTestingModule({ providers: provideAppTesting(api) });
         await TestBed.inject(SessionStore).load();
+        await TestBed.inject(InstallersStore).load();
         const fixture = TestBed.createComponent(Layout);
         fixture.componentRef.setInput('login', login);
         await fixture.whenStable();
@@ -32,6 +35,41 @@ describe('Layout', () => {
         expect(element.querySelector('a[href="/auth/login"]')).not.toBeNull();
         expect(element.textContent).toContain('No se ha podido entrar');
         expect(element.querySelector('app-account-menu button')).toBeNull();
+    });
+
+    it('should offer the app before entering, first the one of the device', async () => {
+        api.me.mockRejectedValue({ status: 401 });
+        api.installers.mockResolvedValue(INSTALLERS);
+        const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(WINDOWS);
+        const links = (element: HTMLElement, selector: string) =>
+            [...element.querySelectorAll(`app-get-app ${selector}`)].map((link) => link.getAttribute('href'));
+
+        const windows = await render();
+        expect(links(windows, 'a[ll-button]')).toStrictEqual([EXE.url]);
+        expect(windows.querySelector('app-get-app')!.textContent).toMatch(/Windows.*1\.4\.0 · 5,6 MB.*También para/s);
+        expect(links(windows, 'p a')).toHaveLength(3);
+        expect(links(windows, 'p a')[0]).toBe(DEB.url);
+
+        // There is none for it
+        TestBed.resetTestingModule();
+        agent.mockReturnValue(MAC);
+        const mac = await render();
+        expect(links(mac, 'a[ll-button]')).toStrictEqual([]);
+        expect(links(mac, 'p a')).toHaveLength(4);
+
+        TestBed.resetTestingModule();
+        vi.stubGlobal('isTauri', true);
+        expect((await render()).querySelector('app-get-app')).toBeNull();
+        vi.unstubAllGlobals();
+
+        // Enter is what matters
+        TestBed.resetTestingModule();
+        api.installers.mockRejectedValue(new Error('down'));
+        const down = await render();
+        expect(down.querySelector('app-get-app')).toBeNull();
+        expect(down.querySelector('a[href="/auth/login"]')).not.toBeNull();
+        agent.mockRestore();
+        api.installers.mockResolvedValue([]);
     });
 
     it.each([true, false])('should say that it goes on in the browser only in the app: %s', async (app) => {

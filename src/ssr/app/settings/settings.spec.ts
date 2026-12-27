@@ -4,8 +4,10 @@ import { LlTheme } from '@litline/design/core';
 
 import { ADA_ME, getApi } from '@mocks/api.mock';
 import { provideAppTesting } from '@mocks/app-testing.mock';
+import { APK, EXE, INSTALLERS, WINDOWS } from '@mocks/installers.mock';
 import { getScreen } from '@mocks/screen.mock';
 
+import { InstallersStore } from '@common/stores/installers.store';
 import { SessionStore } from '@common/stores/session.store';
 
 import { Settings } from './settings';
@@ -14,9 +16,11 @@ describe('Settings', () => {
     const api = getApi();
     const open = async () => {
         api.me.mockResolvedValue(ADA_ME);
-        api.connections.settings.mockResolvedValue({ available: true, stunUrls: [], appUrl: 'https://app/' });
+        api.installers.mockResolvedValue(INSTALLERS);
+        vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(WINDOWS);
         TestBed.configureTestingModule({ providers: provideAppTesting(api) });
         await TestBed.inject(SessionStore).load();
+        await TestBed.inject(InstallersStore).load();
         const fixture = TestBed.createComponent(Settings);
         document.body.append(fixture.nativeElement);
         await fixture.whenStable();
@@ -61,13 +65,14 @@ describe('Settings', () => {
 
     it('should offer the app only in a browser', async () => {
         const screen = await open();
-        expect(screen.all('a[href="https://app/"]')).toHaveLength(1);
+        expect(screen.all('app-get-app a[ll-button]').map((link) => link.getAttribute('href'))).toStrictEqual([EXE.url]);
+        expect(screen.all(`app-get-app a[href="${APK.url}"]`)).toHaveLength(1);
 
         document.body.replaceChildren();
         TestBed.resetTestingModule();
         vi.stubGlobal('isTauri', true);
         const app = await open();
-        expect(app.all('a[href="https://app/"]')).toHaveLength(0);
+        expect(app.all('app-get-app')).toHaveLength(0);
         expect(app.text()).toContain('Ya la estás usando');
     });
 });

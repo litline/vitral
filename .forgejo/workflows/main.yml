@@ -1,5 +1,5 @@
 # Build and tests and, in main, the version (tag and release notes, semantic-release) and the image of the cluster,
-# registry.xuty.dev/vitral, which Flux deploys.
+# registry.xuty.dev/vitral, which Flux deploys. When `native/` changes, the installers of the app too, published in Vitral.
 #
 # Run by hand (workflow_dispatch) it builds the image of the last version again, e.g. for an empty registry after a
 # clean install.
@@ -30,7 +30,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:coverage
 
-  # The transfer service of the app, and what both share. The app itself needs a desktop: scripts/build-app.sh
+  # The transfer service of the app, and what both share. The app itself is built after the release
   native:
     if: github.event_name != 'workflow_dispatch'
     runs-on: docker
@@ -71,6 +71,33 @@ jobs:
           semantic-release --repository-url "https://git.xuty.dev/$GITHUB_REPOSITORY.git"
         env:
           GITHUB_TOKEN: ${{ github.token }}
+
+  # Most of the times it ends at once: the app only changes with `native/`
+  app:
+    if: github.event_name == 'push'
+    needs: [release]
+    runs-on: docker
+    container:
+      image: node:24.24.0-bookworm
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the tags, to know what changed since the installers that Vitral offers
+      - uses: https://git.xuty.dev/xuty-lab/xuty-dev/actions/buildkit@main
+        with:
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+      - name: Build and publish
+        run: |
+          git checkout --quiet "$(git describe --tags --abbrev=0 --match 'v*')"
+          node scripts/release-app.mjs
+        env:
+          BUILDX: buildx
+          # The client of the registry, with one more scope (access/clients/registry.yaml in xuty-dev)
+          PUBLISH_CLIENT_ID: ${{ secrets.REGISTRY_USERNAME }}
+          PUBLISH_CLIENT_SECRET: ${{ secrets.REGISTRY_PASSWORD }}
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
 
   rebuild:
     if: github.event_name == 'workflow_dispatch'

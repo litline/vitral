@@ -71,6 +71,13 @@
                         <a ll-button="filled" size="lg" href="/auth/login" (click)="enter()">
                             <ll-icon>login</ll-icon> {{ 'welcome.enter' | transloco }}
                         </a>
+                        @if (!app && installers.all().length) {
+                            <section class="gate__app">
+                                <h2 class="ll-title-md">{{ 'installers.title' | transloco }}</h2>
+                                <p class="ll-body-sm vitral-muted">{{ 'installers.text' | transloco }}</p>
+                                <app-get-app />
+                            </section>
+                        }
                     }
                     @case ('forbidden') {
                         <h1 class="ll-headline-lg">{{ 'forbidden.title' | transloco }}</h1>

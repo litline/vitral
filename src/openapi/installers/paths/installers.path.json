@@ -1,0 +1,28 @@
+{
+    "get": {
+        "tags": [
+            "Installers"
+        ],
+        "operationId": "getInstallers",
+        "summary": "The last installer of each format",
+        "security": [],
+        "responses": {
+            "200": {
+                "description": "Done",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "../models/installer.model.json"
+                            }
+                        }
+                    }
+                }
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            }
+        }
+    }
+}

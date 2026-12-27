@@ -19,6 +19,7 @@ export type { FolderRule } from './types/folder-rule.type';
 export type { FolderUpdate } from './types/folder-update.type';
 export type { HealthCheck } from './types/health-check.type';
 export type { Hue } from './types/hue.type';
+export type { Installer } from './types/installer.type';
 export type { Library } from './types/library.type';
 export type { Me } from './types/me.type';
 export type { MeUpdate } from './types/me-update.type';

@@ -104,7 +104,11 @@
         "prepare": "Etiquetar",
         "clear": "Quitar selección",
         "all": "Seleccionar todos",
-        "select": "Seleccionar {{name}}"
+        "select": "Seleccionar {{name}}",
+        "downloading": "Descargando {{name}}: {{percent}} %",
+        "choosing": "Elegir cómo guardar {{name}}",
+        "downloaded": "Descargado: {{name}}",
+        "goOn": "Continuar la descarga de {{name}}"
     },
     "places": {
         "root": {
@@ -199,10 +203,7 @@
             "light": "Claro",
             "dark": "Oscuro"
         },
-        "app": "Aplicación",
-        "appText": "Conecta en más redes, va más rápido y sigue con lo que quedó a medias.",
-        "inApp": "Ya la estás usando.",
-        "getApp": "Descargar"
+        "inApp": "Ya la estás usando."
     },
     "folders": {
         "new": "Nueva carpeta",
@@ -370,7 +371,8 @@
         "empty": {
             "title": "Nada en marcha",
             "text": "Lo que subas o descargues aparecerá aquí."
-        }
+        },
+        "started": "Descargando «{{name}}»."
     },
     "admin": {
         "title": "Administración",
@@ -471,5 +473,16 @@
         "maximize": "Maximizar",
         "restore": "Restaurar el tamaño",
         "close": "Cerrar la ventana"
+    },
+    "installers": {
+        "title": "La aplicación",
+        "text": "Conecta en más redes, va más rápido y sigue con lo que quedó a medias.",
+        "get": "Descargar la aplicación",
+        "also": "También para",
+        "for": "Para",
+        "exe": "Windows",
+        "deb": "Linux (.deb)",
+        "AppImage": "Linux (AppImage)",
+        "apk": "Android"
     }
 }

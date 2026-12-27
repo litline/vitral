@@ -13,7 +13,6 @@ import { LinkController } from './controllers/link.controller';
 import { ConnectionService } from './services/connection.service';
 
 const stunUrls = ['stun:example.com'];
-const appUrl = 'https://example.com/app';
 const part = { number: 0, blob: 'a'.repeat(32), size: 1, sha256: 'b'.repeat(64) };
 const upload = 'cccccccc-0000-4000-8000-000000000001';
 
@@ -25,7 +24,7 @@ describe('Connections', () => {
 
     beforeEach(async () => {
         connections = new ConnectionService({ stunUrls, transferSecret: 'secret' });
-        browser = await serve(new ConnectionsController(connections, { stunUrls, appUrl }, getGuard()));
+        browser = await serve(new ConnectionsController(connections, { stunUrls }, getGuard()));
         internal = await serve(
             new LinkController(connections, { addPart }, { transferSecret: 'secret' }, getLoggerService()),
         );
@@ -35,7 +34,7 @@ describe('Connections', () => {
         const link = new ApiLink(internal.url, 'secret', 5);
         const onOffer = vi.fn(async () => 'answer' as string | undefined);
         await expect(browser.call('GET', '/connections')).resolves.toMatchObject({
-            body: { available: false, stunUrls, appUrl },
+            body: { available: false, stunUrls },
         });
 
         const listening = link.listen({ onOffer, onConnected: () => {}, onLost: () => {} });

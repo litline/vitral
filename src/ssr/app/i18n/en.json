@@ -104,7 +104,11 @@
         "prepare": "Tag",
         "clear": "Clear selection",
         "all": "Select all",
-        "select": "Select {{name}}"
+        "select": "Select {{name}}",
+        "downloading": "Downloading {{name}}: {{percent}}%",
+        "choosing": "Choose how to save {{name}}",
+        "downloaded": "Downloaded: {{name}}",
+        "goOn": "Resume downloading {{name}}"
     },
     "places": {
         "root": {
@@ -199,10 +203,7 @@
             "light": "Light",
             "dark": "Dark"
         },
-        "app": "App",
-        "appText": "It connects in more networks, it is faster, and it goes on with what was left halfway.",
-        "inApp": "You are already using it.",
-        "getApp": "Download"
+        "inApp": "You are already using it."
     },
     "folders": {
         "new": "New folder",
@@ -370,7 +371,8 @@
         "empty": {
             "title": "Nothing in progress",
             "text": "What you upload or download will show up here."
-        }
+        },
+        "started": "Downloading “{{name}}”."
     },
     "admin": {
         "title": "Administration",
@@ -471,5 +473,16 @@
         "maximize": "Maximize",
         "restore": "Restore size",
         "close": "Close window"
+    },
+    "installers": {
+        "title": "The app",
+        "text": "It connects in more networks, it is faster, and it goes on with what was left halfway.",
+        "get": "Download the app",
+        "also": "Also for",
+        "for": "For",
+        "exe": "Windows",
+        "deb": "Linux (.deb)",
+        "AppImage": "Linux (AppImage)",
+        "apk": "Android"
     }
 }

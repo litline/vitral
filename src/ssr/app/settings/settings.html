@@ -51,16 +51,14 @@
         </div>
     </section>
 
-    @if (app || transfers.appUrl()) {
+    @if (app || installers.all().length) {
         <section class="settings__section">
             <div>
-                <h2 class="ll-title-md">{{ 'settings.app' | transloco }}</h2>
-                <p class="ll-body-sm vitral-muted">{{ (app ? 'settings.inApp' : 'settings.appText') | transloco }}</p>
+                <h2 class="ll-title-md">{{ 'installers.title' | transloco }}</h2>
+                <p class="ll-body-sm vitral-muted">{{ (app ? 'settings.inApp' : 'installers.text') | transloco }}</p>
             </div>
             @if (!app) {
-                <a ll-button [href]="transfers.appUrl()" target="_blank" rel="noopener">
-                    <ll-icon>download</ll-icon> {{ 'settings.getApp' | transloco }}
-                </a>
+                <app-get-app />
             }
         </section>
     }

@@ -30,6 +30,7 @@ import { databaseModule } from './crosscutting/database';
 import { healthCheckModule, HealthCheckTokens, IHealthCheckController } from './crosscutting/health-check';
 import { filesModule, FilesTokens } from './files';
 import { foldersModule, FoldersTokens } from './folders';
+import { installersModule, InstallersTokens } from './installers';
 import { peopleModule } from './people';
 import { startBackground } from './start-background.function';
 import { storageModule } from './storage';
@@ -51,6 +52,7 @@ appContainer.load(
     filesModule,
     foldersModule,
     healthCheckModule,
+    installersModule,
     peopleModule,
     storageModule,
     tagsModule,
@@ -88,6 +90,7 @@ const api: IHTTPController = {
         FoldersTokens.IFoldersController,
         UploadsTokens.IUploadsController,
         TransfersTokens.IConnectionsController,
+        InstallersTokens.IInstallersController,
         AdminTokens.IAdminController,
     ].map((token) => appContainer.get<IHTTPController>(token)),
 };

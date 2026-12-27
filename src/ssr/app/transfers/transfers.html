@@ -44,8 +44,8 @@
     @if (problem(); as problem) {
         <ll-alert class="transfers__problem" color="warning" icon="info">
             {{ 'transfers.problems.' + problem | transloco }}
-            @if (problem === 'blocked' && transfers.appUrl(); as appUrl) {
-                <a [href]="appUrl" target="_blank" rel="noopener">{{ 'transfers.app' | transloco }}</a>
+            @if (problem === 'blocked' && !transfers.app && installers.all().length) {
+                <a routerLink="/settings">{{ 'transfers.app' | transloco }}</a>
             }
         </ll-alert>
     }

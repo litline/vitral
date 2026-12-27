@@ -13,6 +13,7 @@ import type { Folder } from '../types/folder.type';
 import type { FolderCreate } from '../types/folder-create.type';
 import type { FolderUpdate } from '../types/folder-update.type';
 import type { HealthCheck } from '../types/health-check.type';
+import type { Installer } from '../types/installer.type';
 import type { Library } from '../types/library.type';
 import type { Me } from '../types/me.type';
 import type { MeUpdate } from '../types/me-update.type';
@@ -121,6 +122,11 @@ export class VitralApiClient {
         node: (endpoint: string): Promise<NodeAccess> =>
             this.answer(this.client.POST('/api/connections/node', { body: { endpoint } })),
     };
+
+    /** The app, for whoever wants to install it. Also without a session */
+    public installers(): Promise<Installer[]> {
+        return this.answer(this.client.GET('/api/installers'));
+    }
 
     /** Needs the permission `configure` */
     public readonly admin = {
