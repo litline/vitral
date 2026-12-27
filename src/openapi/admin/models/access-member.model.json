@@ -12,10 +12,6 @@
                 "group",
                 "role"
             ]
-        },
-        "name": {
-            "type": "string",
-            "description": "Only of who has entered in Vitral some time"
         }
     },
     "required": [

@@ -18,18 +18,18 @@ const DELAY = 300;
     imports: [...LL_AUTOCOMPLETE, ...LL_FORM_FIELD_DIRECTIVES, LlIcon, LlInput, LlOption, TranslocoPipe],
     template: `
         <ll-form-field>
-            <ll-label>{{ 'admin.access.add' | transloco }}</ll-label>
+            <ll-label>{{ 'admin.people.add' | transloco }}</ll-label>
             <ll-icon llPrefix>person_add</ll-icon>
             <input
                 #input
                 llInput
                 autocomplete="off"
-                [placeholder]="'admin.access.search' | transloco"
+                [placeholder]="'admin.people.search' | transloco"
                 [llAutocomplete]="people"
                 (input)="search(input.value)"
             />
         </ll-form-field>
-        <ll-autocomplete #people (optionSelected)="picked.emit($any($event.option.value())); input.value = ''">
+        <ll-autocomplete #people (optionSelected)="pick($any($event.option.value())); input.value = ''">
             @for (person of found(); track person.id) {
                 <ll-option [value]="person.id">{{ person.name ?? person.id }}</ll-option>
             }
@@ -37,13 +37,17 @@ const DELAY = 300;
     `,
 })
 export class PersonPicker {
-    /** Its identity */
-    public readonly picked = output<string>();
+    public readonly picked = output<{ id: string; name?: string }>();
 
     protected readonly found = signal<{ id: string; name?: string }[]>([]);
 
     private readonly store = inject(AdminStore);
     private waiting?: ReturnType<typeof setTimeout>;
+
+    protected pick(identity: string) {
+        this.picked.emit(this.found().find(({ id }) => id === identity)!);
+        this.found.set([]);
+    }
 
     protected search(text: string) {
         clearTimeout(this.waiting);

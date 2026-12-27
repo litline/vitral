@@ -1,0 +1,45 @@
+:host {
+    display: block;
+    margin-top: 22px;
+}
+
+.links__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    ll-icon {
+        flex: none;
+        color: var(--ll-ink-soft);
+    }
+}
+
+.links__none {
+    margin: 0;
+}
+
+.links__line {
+    white-space: nowrap;
+}
+
+/* What does not fit in a column of its own */
+.links__narrow {
+    display: none;
+    margin-top: 2px;
+}
+
+@media (max-width: 1199px) {
+    .links__widest {
+        display: none;
+    }
+}
+
+@media (max-width: 899px) {
+    .links__wide {
+        display: none;
+    }
+
+    .links__narrow {
+        display: block;
+    }
+}

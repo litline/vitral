@@ -45,7 +45,7 @@ const PATIENCE = 3000;
                     @if (me.authUrl) {
                         <a ll-menu-item [href]="me.authUrl"><ll-icon>person</ll-icon> {{ 'account.profile' | transloco }}</a>
                     }
-                    @if (me.permissions.use) {
+                    @if (session.can('use')) {
                         <a ll-menu-item routerLink="/settings"
                             ><ll-icon>settings</ll-icon> {{ 'account.settings' | transloco }}</a
                         >
@@ -55,7 +55,7 @@ const PATIENCE = 3000;
                             <ll-icon>download</ll-icon> {{ 'installers.get' | transloco }}
                         </button>
                     }
-                    @if (me.permissions.configure) {
+                    @if (session.administrates()) {
                         <a ll-menu-item routerLink="/admin"><ll-icon>tune</ll-icon> {{ 'account.admin' | transloco }}
                             @if (me.pendingClaims; as count) {
                                 <span class="account-menu__claims ll-tabular"

@@ -17,6 +17,7 @@ import { conflict, HTTPError, notFound } from '../../crosscutting/common/errors/
 import { toName } from '../../crosscutting/common/functions/to-name.function';
 import { DatabaseTokens, IDatabase } from '../../crosscutting/database';
 import { folderCondition } from '../../folders/functions/folder-condition.function';
+import { IQuotaService, PeopleTokens } from '../../people';
 import { lockPerson } from '../../people/functions/lock-person.function';
 
 import { hashKey, newKey, seal, unseal } from '../functions/keys.function';
@@ -61,6 +62,7 @@ interface IPicked {
 export class ShareService implements IShareService {
     constructor(
         @inject(DatabaseTokens.IDatabase) private readonly database: IDatabase,
+        @inject(PeopleTokens.IQuotaService) private readonly quotaService: Pick<IQuotaService, 'limitsOf'>,
         @inject(CommonTokens.IEnvironmentService)
         private readonly environment: Pick<IEnvironmentService, 'publicUrl' | 'transferSecret'>,
     ) {}
@@ -100,17 +102,9 @@ export class ShareService implements IShareService {
         const hash = password ? await hashPassword(password) : null;
 
         await this.database.transaction(async (transaction) => {
-            // Nobody takes the permission away meanwhile
+            // Two at once would not count each other
             await lockPerson(transaction, userId);
-
-            const [person] = await transaction.query<{ canShare: boolean }>(
-                'select can_share as "canShare" from users where id = $1',
-                [userId],
-            );
-
-            if (!person?.canShare) {
-                throw conflict('SHARING_OFF', 'This person can not share');
-            }
+            await this.checkCount(transaction, userId);
 
             const files = (await this.pick(transaction, userId, { folderId, fileIds })).filter(
                 ({ blocked }) => !blocked,
@@ -264,26 +258,6 @@ export class ShareService implements IShareService {
         });
     }
 
-    public async allow(userId: string, allowed: boolean) {
-        await this.database.transaction(async (transaction) => {
-            const rows = await transaction.query('update users set can_share = $2 where id = $1 returning id', [
-                userId,
-                allowed,
-            ]);
-
-            if (!rows.length) {
-                throw notFound('Person');
-            }
-
-            if (!allowed) {
-                await transaction.query(
-                    `update shares set closed_at = now(), closed_by = 'admin' where owner_id = $1 and closed_at is null`,
-                    [userId],
-                );
-            }
-        });
-    }
-
     /** Fails when it is not of the user. Returns the folder it came from, while there is one */
     private async own(userId: string, id: string, database = this.database) {
         const [share] = await database.query<{ folderId: string | null }>(
@@ -296,6 +270,24 @@ export class ShareService implements IShareService {
         }
 
         return share.folderId;
+    }
+
+    private async checkCount(database: IDatabase, userId: string) {
+        const { maxLinks } = await this.quotaService.limitsOf(userId, database);
+
+        if (maxLinks === null) {
+            return;
+        }
+
+        const [{ open }] = await database.query<{ open: number }>(
+            `select count(*)::int as open from shares
+             where owner_id = $1 and closed_at is null and (expires_at is null or expires_at > now())`,
+            [userId],
+        );
+
+        if (open >= maxLinks) {
+            throw conflict('TOO_MANY_LINKS', `This person can have ${maxLinks} open links at most`);
+        }
     }
 
     private async checkRoom(database: IDatabase, id: string, more: number) {

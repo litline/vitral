@@ -1,0 +1,12 @@
+{
+    "type": "object",
+    "properties": {
+        "reason": {
+            "type": "string",
+            "description": "Its owner reads it",
+            "maxLength": 2000
+        }
+    },
+    "required": [],
+    "additionalProperties": false
+}

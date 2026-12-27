@@ -1,0 +1,47 @@
+{
+    "parameters": [
+        {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+                "type": "string",
+                "format": "uuid"
+            }
+        }
+    ],
+    "get": {
+        "tags": [
+            "Administration"
+        ],
+        "operationId": "getPersonPermissions",
+        "summary": "What a person can do, with everything it was given",
+        "responses": {
+            "200": {
+                "description": "Done",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "../models/permission.model.json"
+                            }
+                        }
+                    }
+                }
+            },
+            "400": {
+                "$ref": "../../common/responses/bad-request.response.json"
+            },
+            "401": {
+                "$ref": "../../common/responses/unauthorized.response.json"
+            },
+            "403": {
+                "$ref": "../../common/responses/forbidden.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            }
+        }
+    }
+}

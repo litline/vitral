@@ -1,0 +1,29 @@
+:host {
+    display: grid;
+    gap: var(--ll-space-md);
+    margin-top: 22px;
+}
+
+.people__add {
+    max-width: 420px;
+}
+
+.people__row {
+    cursor: pointer;
+}
+
+/* What does not fit in a column of its own */
+.people__narrow {
+    display: none;
+}
+
+@media (max-width: 899px) {
+    .people__wide {
+        display: none;
+    }
+
+    .people__narrow {
+        display: block;
+        margin-top: 2px;
+    }
+}

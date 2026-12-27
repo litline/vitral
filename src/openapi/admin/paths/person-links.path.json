@@ -1,27 +1,27 @@
 {
-    "put": {
+    "parameters": [
+        {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+                "type": "string",
+                "format": "uuid"
+            }
+        }
+    ],
+    "post": {
         "tags": [
             "Administration"
         ],
-        "operationId": "updateQuota",
-        "summary": "Changes the limit of a person",
-        "parameters": [
-            {
-                "name": "id",
-                "in": "path",
-                "required": true,
-                "schema": {
-                    "type": "string",
-                    "format": "uuid"
-                }
-            }
-        ],
+        "operationId": "closePersonLinks",
+        "summary": "Closes for ever every link of a person",
         "requestBody": {
             "required": true,
             "content": {
                 "application/json": {
                     "schema": {
-                        "$ref": "../requests/quota-update.request.json"
+                        "$ref": "../requests/links-close.request.json"
                     }
                 }
             }
@@ -38,9 +38,6 @@
             },
             "403": {
                 "$ref": "../../common/responses/forbidden.response.json"
-            },
-            "404": {
-                "$ref": "../../common/responses/not-found.response.json"
             },
             "500": {
                 "$ref": "../../common/responses/internal-server-error.response.json"

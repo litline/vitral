@@ -1,0 +1,40 @@
+@for (day of days(); track day.at) {
+    <section>
+        <h2 class="ll-title-md">{{ day.at | date: 'longDate' }}</h2>
+        <ol>
+            @for (item of day.items; track item.id) {
+                <li>
+                    <time class="ll-body-sm vitral-muted ll-tabular" [attr.datetime]="item.at">{{
+                        item.at | date: 'shortTime'
+                    }}</time>
+                    <div>
+                        <p class="ll-body-md vitral-break">{{ item.text }}</p>
+                        @if (item.more) {
+                            <p class="ll-body-sm vitral-muted vitral-break">{{ item.more }}</p>
+                        }
+                    </div>
+                </li>
+            }
+        </ol>
+    </section>
+} @empty {
+    @if (state() === 'ready') {
+        <p class="ll-body-md vitral-muted">{{ 'admin.activity.none' | transloco }}</p>
+    }
+}
+@switch (state()) {
+    @case ('loading') {
+        <ll-progress-bar mode="indeterminate" [attr.aria-label]="'ll.loading' | transloco" />
+    }
+    @case ('error') {
+        <ll-alert color="error" icon="error">
+            {{ 'error' | transloco }}
+            <button llAlertAction ll-button="text" type="button" (click)="load()">{{ 'broken.retry' | transloco }}</button>
+        </ll-alert>
+    }
+    @case ('ready') {
+        @if (next()) {
+            <button ll-button type="button" (click)="load()">{{ 'files.more' | transloco }}</button>
+        }
+    }
+}

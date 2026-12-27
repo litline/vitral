@@ -27,7 +27,7 @@
             </div>
             <div class="vitral-header__buttons">
                 @if (folder(); as folder) {
-                    @if (session.me()?.canShare) {
+                    @if (session.canShare()) {
                         <button
                             ll-icon-button="text"
                             type="button"
@@ -66,17 +66,19 @@
                             <ll-icon>create_new_folder</ll-icon> {{ 'folders.new' | transloco }}
                         </button>
                     }
-                    <button ll-button type="button" [disabled]="uploads.checking()" (click)="uploads.pick(true)">
-                        <ll-icon>drive_folder_upload</ll-icon> {{ 'files.uploadFolder' | transloco }}
-                    </button>
-                    <button
-                        ll-button="filled"
-                        type="button"
-                        [disabled]="uploads.checking()"
-                        (click)="uploads.pick(false)"
-                    >
-                        <ll-icon>upload</ll-icon> {{ 'files.upload' | transloco }}
-                    </button>
+                    @if (session.canUpload()) {
+                        <button ll-button type="button" [disabled]="uploads.checking()" (click)="uploads.pick(true)">
+                            <ll-icon>drive_folder_upload</ll-icon> {{ 'files.uploadFolder' | transloco }}
+                        </button>
+                        <button
+                            ll-button="filled"
+                            type="button"
+                            [disabled]="uploads.checking()"
+                            (click)="uploads.pick(false)"
+                        >
+                            <ll-icon>upload</ll-icon> {{ 'files.upload' | transloco }}
+                        </button>
+                    }
                 }
             </div>
         </header>
@@ -130,7 +132,14 @@
             <div class="vitral-empty">
                 <ll-icon [size]="32">{{ icons[empty] ?? 'check_circle' }}</ll-icon>
                 <p class="ll-title-md">{{ 'files.empty.' + empty + '.title' | transloco }}</p>
-                <p class="ll-body-md vitral-muted">{{ 'files.empty.' + empty + '.text' | transloco }}</p>
+                <p class="ll-body-md vitral-muted">
+                    {{
+                        (!session.canUpload() && (empty === 'root' || empty === 'classified')
+                            ? 'files.readOnly'
+                            : 'files.empty.' + empty + '.text'
+                        ) | transloco
+                    }}
+                </p>
             </div>
         }
     }

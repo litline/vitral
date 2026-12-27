@@ -1,0 +1,75 @@
+<form #form="ngForm" (ngSubmit)="save()">
+    <ll-dialog-header>
+        <h2 llDialogTitle class="vitral-break">{{ profile ? store.titleOf(profile.name) : ('admin.profiles.new' | transloco) }}</h2>
+    </ll-dialog-header>
+    <ll-dialog-content>
+        <ll-form-field>
+            <ll-label>{{ 'admin.profiles.name' | transloco }}</ll-label>
+            <input llInput name="title" required maxlength="60" pattern=".*\S.*" [(ngModel)]="title" />
+        </ll-form-field>
+        @if (profile?.members?.length; as count) {
+            <p class="ll-body-sm vitral-muted">{{ 'admin.profiles.affects' | transloco: { count } }}</p>
+        }
+
+        <section>
+            <h3 class="ll-title-md">{{ 'admin.profiles.gives' | transloco }}</h3>
+            <div class="profile__row">
+                <div>
+                    <span class="ll-body-md">{{ 'admin.areas.configure' | transloco }}</span>
+                    <p class="ll-body-sm vitral-muted">{{ 'admin.profiles.configureText' | transloco }}</p>
+                </div>
+                <ll-slide-toggle [(checked)]="configure" [aria-label]="'admin.areas.configure' | transloco" />
+            </div>
+            @if (!configure()) {
+                @for (area of areas; track area.name) {
+                    <div class="profile__row">
+                        <span class="ll-body-md">{{ 'admin.areas.' + area.name | transloco }}</span>
+                        @if (area.choices; as choices) {
+                            <ll-button-toggle-group
+                                [value]="levels()[area.name]"
+                                [attr.aria-label]="'admin.areas.' + area.name | transloco"
+                                (valueChange)="choose(area.name, $any($event) ?? 'none')"
+                            >
+                                @for (level of choices; track level) {
+                                    <ll-button-toggle [value]="level">{{
+                                        'admin.levels.' + level | transloco
+                                    }}</ll-button-toggle>
+                                }
+                            </ll-button-toggle-group>
+                        } @else {
+                            <ll-slide-toggle
+                                [checked]="levels()[area.name] !== 'none'"
+                                [aria-label]="'admin.areas.' + area.name | transloco"
+                                (change)="choose(area.name, $event.checked ? area.level : 'none')"
+                            />
+                        }
+                    </div>
+                }
+                <div class="profile__row">
+                    <div>
+                        <span class="ll-body-md">{{ 'admin.areas.members' | transloco }}</span>
+                        <p class="ll-body-sm vitral-muted">{{ 'admin.profiles.membersText' | transloco }}</p>
+                    </div>
+                    <ll-slide-toggle [(checked)]="members" [aria-label]="'admin.areas.members' | transloco" />
+                </div>
+            }
+        </section>
+
+        <section>
+            <h3 class="ll-title-md">{{ 'admin.person.limits' | transloco }}</h3>
+            <p class="ll-body-sm vitral-muted">{{ 'admin.profiles.limitsText' | transloco }}</p>
+            <app-limits-fields [(limits)]="limits" [inherited]="everybody()" />
+        </section>
+    </ll-dialog-content>
+    <ll-dialog-actions>
+        @if (profile) {
+            <button ll-button="text" type="button" color="error" class="profile__delete" (click)="remove()">
+                {{ 'admin.profiles.delete.confirm' | transloco }}
+            </button>
+        }
+        <button ll-button="text" type="button" (click)="ref.close()">{{ 'cancel' | transloco }}</button>
+        <button ll-button="filled" type="submit" [loading]="working()" [disabled]="form.invalid || !fields().valid()">
+            {{ 'save' | transloco }}
+        </button>
+    </ll-dialog-actions>
+</form>

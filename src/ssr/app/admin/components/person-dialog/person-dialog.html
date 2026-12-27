@@ -1,0 +1,97 @@
+<ll-dialog-header>
+    <h2 llDialogTitle class="vitral-break">{{ data.member.name }}</h2>
+</ll-dialog-header>
+<ll-dialog-content>
+    <p class="ll-body-md vitral-muted vitral-break">
+        @if (person) {
+            @if (person.email && person.email !== person.name) {
+                {{ person.email }}<br />
+            }
+            {{ 'admin.person.uses' | transloco: { used: person.used | bytes, count: person.files } }}
+            {{ 'admin.person.seen' | transloco: { date: person.lastSeenAt | date: 'mediumDate' } }}
+        } @else {
+            {{ 'admin.person.never' | transloco }}
+        }
+    </p>
+
+    <section>
+        <h3 class="ll-title-md">{{ 'admin.profiles.tab' | transloco }}</h3>
+        <ul class="person__profiles">
+            @for (profile of profiles(); track profile.name) {
+                <li>
+                    <ll-checkbox
+                        [checked]="chosen().has(profile.name)"
+                        [disabled]="!session.can('members') || !!store.failure() || !profile.covered"
+                        (change)="toggle(profile, $event.checked)"
+                        >{{ profile.title }}</ll-checkbox
+                    >
+                    @if (session.can('members') && !profile.covered) {
+                        <p class="ll-body-sm vitral-muted">{{ 'admin.person.uncovered' | transloco }}</p>
+                    }
+                </li>
+            }
+        </ul>
+        @if (store.failure(); as failure) {
+            <ll-alert color="warning" icon="info">{{ failure | transloco }}</ll-alert>
+        }
+    </section>
+
+    <section aria-live="polite">
+        <h3 class="ll-title-md">{{ 'admin.person.can' | transloco }}</h3>
+        @if (can(); as can) {
+            <ul class="person__can ll-body-md">
+                <li>{{ 'admin.can.use' | transloco }}</li>
+                @for (one of can; track one) {
+                    <li>{{ 'admin.can.' + one | transloco }}</li>
+                }
+            </ul>
+        } @else {
+            <p class="ll-body-md">{{ 'admin.person.out' | transloco }}</p>
+        }
+        @if (more()) {
+            <ll-alert color="info" icon="info">{{ 'admin.person.more' | transloco }}</ll-alert>
+        }
+        @if (pausing()) {
+            <ll-alert color="warning" icon="info">
+                {{ 'admin.person.pausing' | transloco: { count: person!.shares } }}
+            </ll-alert>
+        }
+    </section>
+
+    @if (person) {
+        <section>
+            <h3 class="ll-title-md">{{ 'admin.person.limits' | transloco }}</h3>
+            <p class="ll-body-sm vitral-muted">{{ 'admin.person.limitsText' | transloco }}</p>
+            <app-limits-fields
+                [(limits)]="limits"
+                [inherited]="inherited()"
+                [disabled]="!session.can('people:manage')"
+            />
+        </section>
+        @if (person.shares && session.can('links:manage')) {
+            <section>
+                <h3 class="ll-title-md">{{ 'admin.links.tab' | transloco }}</h3>
+                <p class="ll-body-md">{{ 'admin.person.links' | transloco: { count: person.shares } }}</p>
+                <button ll-button type="button" size="sm" class="person__close" (click)="closeLinks()">
+                    {{ 'admin.links.closeAll.title' | transloco }}
+                </button>
+            </section>
+        }
+    }
+</ll-dialog-content>
+<ll-dialog-actions>
+    @if (session.can('members') || session.can('people:manage')) {
+        <button ll-button="text" type="button" (click)="ref.close()">{{ 'cancel' | transloco }}</button>
+        <button
+            ll-button="filled"
+            type="button"
+            [loading]="working()"
+            [disabled]="!changed() || fields()?.valid() === false"
+            (click)="save()"
+        >
+            {{ 'save' | transloco }}
+        </button>
+    } @else {
+        <button ll-button type="button" (click)="ref.close()">{{ 'll.close' | transloco }}</button>
+    }
+</ll-dialog-actions>

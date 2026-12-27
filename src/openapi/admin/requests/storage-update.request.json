@@ -10,6 +10,21 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+        },
+        "maxFile": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "format": "int64",
+            "description": "`null`: any"
+        },
+        "maxLinks": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "`null`: any"
         }
     },
     "required": [],

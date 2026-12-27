@@ -46,7 +46,7 @@
     <button ll-button type="button" (click)="edited.emit()">
         <ll-icon>edit</ll-icon> {{ 'details.edit' | transloco }}
     </button>
-    @if (session.me()?.canShare) {
+    @if (session.canShare()) {
         <button
             ll-icon-button="text"
             type="button"

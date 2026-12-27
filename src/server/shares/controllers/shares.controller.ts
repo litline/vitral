@@ -50,11 +50,14 @@ export class SharesController implements IHTTPController {
     public readonly routes: IHTTPRoute[];
 
     constructor(
-        @inject(SharesTokens.IShareService) private readonly shareService: Omit<IShareService, 'allow'>,
+        @inject(SharesTokens.IShareService) private readonly shareService: IShareService,
         @inject(AuthTokens.IGuard) guard: IGuard,
         @inject(CommonTokens.ILoggerService) private readonly loggerService: ILoggerService,
     ) {
         const id = new ValidateParams(ID_PARAMS);
+
+        // Whoever can not share anymore still sees its links, and closes them
+        const share = guard.can('sharing:manage');
 
         this.middlewares = { before: [guard.use] };
         this.routes = [
@@ -66,19 +69,19 @@ export class SharesController implements IHTTPController {
             {
                 method: EHTTPMethod.POST,
                 action: this.create.bind(this),
-                middlewares: { before: [new ValidateBody(CREATE)] },
+                middlewares: { before: [share, new ValidateBody(CREATE)] },
             },
             {
                 method: EHTTPMethod.POST,
                 path: '/check',
                 action: this.check.bind(this),
-                middlewares: { before: [new ValidateBody(CHECK)] },
+                middlewares: { before: [share, new ValidateBody(CHECK)] },
             },
             {
                 method: EHTTPMethod.PATCH,
                 path: '/:id',
                 action: this.update.bind(this),
-                middlewares: { before: [id, new ValidateBody(UPDATE)] },
+                middlewares: { before: [share, id, new ValidateBody(UPDATE)] },
             },
             {
                 method: EHTTPMethod.DELETE,
@@ -102,7 +105,7 @@ export class SharesController implements IHTTPController {
                 method: EHTTPMethod.PATCH,
                 path: '/:id/files',
                 action: this.updateFiles.bind(this),
-                middlewares: { before: [id, new ValidateBody(FILES)] },
+                middlewares: { before: [share, id, new ValidateBody(FILES)] },
             },
         ];
     }

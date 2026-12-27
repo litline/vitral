@@ -2,50 +2,148 @@ import { ADA, BOB } from '@mocks/database.mock';
 import { getLoggerService } from '@mocks/logger-service.mock';
 import { getGuard, serve } from '@mocks/serve.mock';
 
+import { Permission } from '../../../package';
+
+import { AdminService } from '../services/admin.service';
 import { AdminController } from './admin.controller';
 
+const NOTHING = { quota: null, maxFile: null, maxLinks: null };
+const PEOPLE: Permission[] = ['people:view', 'people:manage', 'members', 'configure'];
+
 describe('AdminController', () => {
-    const people = {
-        save: vi.fn(),
-        list: vi.fn(),
-        names: vi.fn(),
-        setQuota: vi.fn(),
-        settings: vi.fn(),
-        setSettings: vi.fn(),
-    };
-    const quota = { of: vi.fn(), reserve: vi.fn(), limits: vi.fn(), setLimits: vi.fn(), used: vi.fn() };
-    const access = { get: vi.fn() };
+    const people = { list: vi.fn(), setLimits: vi.fn() };
+    const profiles = { all: vi.fn(), save: vi.fn() };
+    const quota = { limits: vi.fn(), setLimits: vi.fn(), used: vi.fn() };
+    const access = { state: vi.fn(), permissions: vi.fn(), forget: vi.fn() };
+    const history = { see: vi.fn() };
+    const activity = { note: vi.fn(), list: vi.fn(), clean: vi.fn() };
     const blockIo = { stats: vi.fn() };
-    const logger = getLoggerService();
 
-    const open = async (guard = getGuard()) =>
-        (await serve(new AdminController(people, quota, access, blockIo, guard, logger))).call;
+    const open = async (guard = getGuard()) => {
+        const service = new AdminService(access, history, people, profiles, quota);
+        const controller = new AdminController(
+            service,
+            people,
+            profiles,
+            quota,
+            activity,
+            blockIo,
+            guard,
+            getLoggerService(),
+        );
 
-    it('should be only for who administrates', async () => {
-        const call = await open(getGuard(['configure']));
+        return (await serve(controller)).call;
+    };
 
-        await expect(call('GET', '/admin/people')).resolves.toMatchObject({ status: 403 });
-        expect(people.list).not.toHaveBeenCalled();
+    beforeEach(() => {
+        [people, profiles, quota, access, history, activity].forEach((mocks) =>
+            Object.values(mocks).forEach((mock) => mock.mockReset()),
+        );
+        quota.limits.mockResolvedValue({ limit: 10, defaultQuota: 5, maxFile: null, maxLinks: 7 });
+        profiles.all.mockResolvedValue(
+            new Map([['friends', { title: 'Friends', limits: { ...NOTHING, quota: 8, maxLinks: 2 } }]]),
+        );
+        access.state.mockResolvedValue({
+            application: 'vitral',
+            others: [],
+            profiles: [
+                { name: 'friends', permissions: ['use'], members: [{ id: ADA, kind: 'user' }] },
+                { name: 'user', permissions: ['use'], members: [{ id: ADA, kind: 'group' }] },
+            ],
+        });
     });
 
-    it('should change the quota of someone, and leave it written', async () => {
+    it.each<[Permission[], string, string, object?]>([
+        [['people:view'], 'GET', '/people'],
+        [['people:view'], 'GET', `/people/${BOB}/permissions`],
+        [['people:manage'], 'PUT', `/people/${BOB}/limits`, NOTHING],
+        [['people:view'], 'GET', '/access'],
+        [['members'], 'POST', '/access'],
+        [['configure'], 'PUT', '/profiles/friends', { title: null, limits: NOTHING }],
+        [['storage:view'], 'GET', '/storage'],
+        [['storage:manage'], 'PUT', '/storage', { limit: 1 }],
+        [['activity:view'], 'GET', '/activity'],
+    ])('should ask for %j to %s %s', async (closed, method, path, body) => {
+        const call = await open(getGuard(closed));
+
+        await expect(call(method, `/admin${path}`, body)).resolves.toMatchObject({ status: 403 });
+    });
+
+    it('should let who only has another part see that one', async () => {
+        quota.used.mockResolvedValue(1);
+        blockIo.stats.mockResolvedValue(undefined);
+        const call = await open(getGuard([...PEOPLE, 'storage:manage']));
+
+        await expect(call('GET', '/admin/storage')).resolves.toMatchObject({ status: 200 });
+    });
+
+    it('should show people with their profiles and the limits that count', async () => {
+        people.list.mockResolvedValue([
+            { id: ADA, own: { ...NOTHING, quota: 1 } },
+            { id: BOB, own: NOTHING },
+        ]);
+        access.permissions.mockResolvedValue(new Set(['use']));
         const call = await open();
 
-        await expect(call('PUT', `/admin/people/${BOB}/quota`, { quota: 5 })).resolves.toMatchObject({ status: 204 });
-        await expect(call('PUT', `/admin/people/${BOB}/quota`, { quota: null })).resolves.toMatchObject({
-            status: 204,
-        });
-        await expect(call('PUT', `/admin/people/${BOB}/quota`, { quota: -1 })).resolves.toMatchObject({ status: 400 });
-        expect(people.setQuota.mock.calls).toStrictEqual([
-            [BOB, 5],
-            [BOB, null],
+        const { body } = await call('GET', '/admin/people');
+        expect(body).toMatchObject([
+            { id: ADA, profiles: ['friends'], limits: { quota: 1, maxFile: null, maxLinks: 2 } },
+            { id: BOB, profiles: [], limits: { quota: 5, maxFile: null, maxLinks: 7 } },
         ]);
-        expect(logger.audit).toHaveBeenCalledWith('quota.update', { user: ADA, target: BOB, quota: 5 });
+        await expect(call('GET', `/admin/people/${BOB}/permissions`)).resolves.toMatchObject({ body: ['use'] });
+    });
+
+    it('should change the limits of someone, and leave it written', async () => {
+        const call = await open();
+        const limits = { quota: 5, maxFile: null, maxLinks: 0 };
+
+        await expect(call('PUT', `/admin/people/${BOB}/limits`, limits)).resolves.toMatchObject({ status: 204 });
+        expect(people.setLimits).toHaveBeenCalledExactlyOnceWith(BOB, limits);
+        expect(activity.note).toHaveBeenCalledExactlyOnceWith({
+            action: 'person.limits',
+            actor: ADA,
+            target: BOB,
+            details: limits,
+        });
+
+        for (const wrong of [{ quota: 5 }, { ...limits, quota: -1 }, { ...limits, maxLinks: 1.5 }]) {
+            await expect(call('PUT', `/admin/people/${BOB}/limits`, wrong)).resolves.toMatchObject({ status: 400 });
+        }
+    });
+
+    it('should show the profiles with their titles, and see what has changed', async () => {
+        const call = await open();
+
+        await expect(call('GET', '/admin/access')).resolves.toMatchObject({
+            body: {
+                profiles: [
+                    { name: 'friends', title: 'Friends', limits: { quota: 8 } },
+                    { name: 'user', limits: NOTHING },
+                ],
+            },
+        });
+        expect(history.see).toHaveBeenLastCalledWith(expect.anything(), undefined);
+        expect(access.forget).not.toHaveBeenCalled();
+
+        await expect(call('POST', '/admin/access')).resolves.toMatchObject({ body: { application: 'vitral' } });
+        expect(access.forget).toHaveBeenCalledOnce();
+        expect(history.see).toHaveBeenLastCalledWith(expect.anything(), ADA);
+    });
+
+    it('should save the title and the limits of a profile', async () => {
+        const call = await open();
+        const update = { title: 'Friends', limits: { ...NOTHING, maxFile: 3 } };
+
+        await expect(call('PUT', '/admin/profiles/friends', update)).resolves.toMatchObject({ status: 204 });
+        expect(profiles.save).toHaveBeenCalledExactlyOnceWith('friends', update);
+        expect(activity.note).toHaveBeenCalledWith(
+            expect.objectContaining({ action: 'profile.limits', details: { profile: 'friends', ...update.limits } }),
+        );
+        await expect(call('PUT', '/admin/profiles/Friends', update)).resolves.toMatchObject({ status: 400 });
     });
 
     it('should show the space, also when Block IO does not say it', async () => {
         const call = await open();
-        quota.limits.mockResolvedValue({ limit: 10, defaultQuota: 5 });
         quota.used.mockResolvedValue(3);
 
         blockIo.stats.mockResolvedValueOnce({ storedSize: 2, volumeFreeSize: 8 });
@@ -55,26 +153,27 @@ describe('AdminController', () => {
 
         blockIo.stats.mockRejectedValueOnce(new Error('down'));
         const { body } = await call('GET', '/admin/storage');
-        expect(body).toStrictEqual({ limit: 10, defaultQuota: 5, used: 3 });
+        expect(body).toStrictEqual({ limit: 10, defaultQuota: 5, maxFile: null, maxLinks: 7, used: 3 });
     });
 
-    it('should change the limits', async () => {
+    it('should change the limits of everybody', async () => {
         const call = await open();
 
-        await expect(call('PUT', '/admin/storage', { limit: 9 })).resolves.toMatchObject({ status: 204 });
+        await expect(call('PUT', '/admin/storage', { limit: 9, maxFile: null })).resolves.toMatchObject({
+            status: 204,
+        });
         await expect(call('PUT', '/admin/storage', {})).resolves.toMatchObject({ status: 400 });
-        expect(quota.setLimits).toHaveBeenCalledExactlyOnceWith({ limit: 9 });
+        await expect(call('PUT', '/admin/storage', { limit: null })).resolves.toMatchObject({ status: 400 });
+        expect(quota.setLimits).toHaveBeenCalledExactlyOnceWith({ limit: 9, maxFile: null });
     });
 
-    it('should show people and access', async () => {
+    it('should return the activity by pages', async () => {
+        activity.list.mockResolvedValue({ items: [], next: 4 });
         const call = await open();
-        const names = new Map([[ADA, 'Ada']]);
-        people.list.mockResolvedValue([{ id: ADA }]);
-        people.names.mockResolvedValue(names);
-        access.get.mockResolvedValue({ application: 'vitral', permissions: [] });
 
-        await expect(call('GET', '/admin/people')).resolves.toMatchObject({ body: [{ id: ADA }] });
-        await expect(call('GET', '/admin/access')).resolves.toMatchObject({ body: { application: 'vitral' } });
-        expect(access.get).toHaveBeenCalledWith(names);
+        await expect(call('GET', '/admin/activity')).resolves.toMatchObject({ body: { next: 4 } });
+        await call('GET', '/admin/activity?before=4');
+        expect(activity.list.mock.calls).toStrictEqual([[undefined], [4]]);
+        await expect(call('GET', '/admin/activity?before=a')).resolves.toMatchObject({ status: 400 });
     });
 });

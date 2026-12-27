@@ -4,7 +4,7 @@
             "Administration"
         ],
         "operationId": "getAccess",
-        "summary": "Which roles give each permission, and who has them. To change them, Bia",
+        "summary": "Profiles, what each one gives and who has it",
         "responses": {
             "200": {
                 "description": "Done",
@@ -24,9 +24,34 @@
             },
             "500": {
                 "$ref": "../../common/responses/internal-server-error.response.json"
+            }
+        }
+    },
+    "post": {
+        "tags": [
+            "Administration"
+        ],
+        "operationId": "refreshAccess",
+        "summary": "Something has just been changed in Bia: it is read again, and written who did it",
+        "responses": {
+            "200": {
+                "description": "Done",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "../models/access.model.json"
+                        }
+                    }
+                }
             },
-            "503": {
-                "$ref": "../../common/responses/unavailable.response.json"
+            "401": {
+                "$ref": "../../common/responses/unauthorized.response.json"
+            },
+            "403": {
+                "$ref": "../../common/responses/forbidden.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
             }
         }
     }

@@ -1,27 +1,27 @@
 {
+    "parameters": [
+        {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+                "type": "string",
+                "format": "uuid"
+            }
+        }
+    ],
     "put": {
         "tags": [
             "Administration"
         ],
-        "operationId": "updateSharing",
-        "summary": "Whether a person can share",
-        "parameters": [
-            {
-                "name": "id",
-                "in": "path",
-                "required": true,
-                "schema": {
-                    "type": "string",
-                    "format": "uuid"
-                }
-            }
-        ],
+        "operationId": "updatePersonLimits",
+        "summary": "Limits of only one person",
         "requestBody": {
             "required": true,
             "content": {
                 "application/json": {
                     "schema": {
-                        "$ref": "../requests/sharing-update.request.json"
+                        "$ref": "../requests/limits-update.request.json"
                     }
                 }
             }

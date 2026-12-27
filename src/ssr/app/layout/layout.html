@@ -18,7 +18,7 @@
         <div
             class="layout__body"
             llDropTarget
-            [disabled]="url().startsWith('/trash')"
+            [disabled]="url().startsWith('/trash') || !session.canUpload()"
             (drop)="uploads.remember($event)"
             (filesDropped)="uploads.drop($event)"
         >

@@ -1,4 +1,5 @@
 export const SharesTokens = {
+    ILinkService: Symbol.for('ILinkService'),
     IShareService: Symbol.for('IShareService'),
     ISharedService: Symbol.for('ISharedService'),
     IClaimService: Symbol.for('IClaimService'),

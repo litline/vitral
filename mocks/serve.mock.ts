@@ -5,6 +5,7 @@ import { HTTPServer } from '../src/server/crosscutting/http-server/classes/http-
 import { IHTTPController, IHTTPMiddleware } from '../src/server/crosscutting/http-server/interfaces';
 import { ErrorHandler } from '../src/server/crosscutting/common/middlewares';
 import { IGuard } from '../src/server/auth/interfaces';
+import { Permission } from '../src/package';
 
 import { ADA } from './database.mock';
 import { getLoggerService } from './logger-service.mock';
@@ -18,10 +19,13 @@ const enter: IHTTPMiddleware = {
 const refuse: IHTTPMiddleware = { handle: (_request, response) => void response.status(403).json({}) };
 
 /** Everything is open for Ada, except what is written */
-export const getGuard = (closed: (keyof IGuard)[] = []): IGuard => {
-    const guard = (name: keyof IGuard) => (closed.includes(name) ? refuse : enter);
+export const getGuard = (closed: (Permission | 'session')[] = []): IGuard => {
+    // Looked at in each request: a test can add more later
+    const guard = (name: Permission | 'session'): IHTTPMiddleware => ({
+        handle: (...args) => (closed.includes(name) ? refuse : enter).handle(...args),
+    });
 
-    return { session: guard('session'), use: guard('use'), configure: guard('configure') };
+    return { session: guard('session'), use: guard('use'), can: guard };
 };
 
 /** Real requests to a controller. Returns how to do them */

@@ -13,21 +13,11 @@
             "type": "string"
         },
         "permissions": {
-            "type": "object",
-            "properties": {
-                "use": {
-                    "type": "boolean",
-                    "description": "Can enter in Vitral"
-                },
-                "configure": {
-                    "type": "boolean",
-                    "description": "Can administrate it"
-                }
-            },
-            "required": [
-                "use",
-                "configure"
-            ]
+            "type": "array",
+            "description": "Everything it can do. Nothing without `use`",
+            "items": {
+                "$ref": "../../admin/models/permission.model.json"
+            }
         },
         "quota": {
             "type": "object",
@@ -48,6 +38,30 @@
                 "used"
             ]
         },
+        "limits": {
+            "type": "object",
+            "properties": {
+                "maxFile": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "format": "int64",
+                    "description": "Bytes of the biggest file it can upload. `null`: any"
+                },
+                "maxLinks": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "Links it can have open at once. `null`: any"
+                }
+            },
+            "required": [
+                "maxFile",
+                "maxLinks"
+            ]
+        },
         "authUrl": {
             "type": "string",
             "description": "Where Bia is: account of the user, and changes of permissions"
@@ -56,13 +70,9 @@
             "type": "boolean",
             "description": "Photos and videos are uploaded without the place where they were made, unless the user says otherwise"
         },
-        "canShare": {
-            "type": "boolean",
-            "description": "Can create links"
-        },
         "pendingClaims": {
             "type": "integer",
-            "description": "Claims without an answer. Only for whoever administrates"
+            "description": "Claims without an answer. Only for whoever can see them"
         }
     },
     "required": [
@@ -71,6 +81,6 @@
         "permissions",
         "quota",
         "removeLocation",
-        "canShare"
+        "limits"
     ]
 }

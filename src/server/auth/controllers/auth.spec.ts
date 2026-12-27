@@ -4,6 +4,8 @@ import { getLoggerService } from '@mocks/logger-service.mock';
 import { ADA } from '@mocks/database.mock';
 import { getGuard, serve } from '@mocks/serve.mock';
 
+import { Permission } from '../../../package';
+
 import { IAccessService } from '../../access';
 import { ValidateOrigin } from '../../crosscutting/common/middlewares/validate-origin.middleware';
 
@@ -165,15 +167,15 @@ describe('AuthController', () => {
 
 describe('MeController', () => {
     it('should answer who is there and what it can do', async () => {
-        const permissions = { use: false, configure: false };
+        const permissions = new Set<Permission>();
         const setSettings = vi.fn();
         const pending = vi.fn().mockResolvedValue(2);
         const { call } = await serve(
             new MeController(
                 getGuard(),
                 { permissions: vi.fn().mockResolvedValue(permissions) },
-                { of: vi.fn().mockResolvedValue({ limit: 2, used: 1 }) },
-                { settings: vi.fn().mockResolvedValue({ removeLocation: true, canShare: true }), setSettings },
+                { of: vi.fn().mockResolvedValue({ limit: 2, used: 1, maxFile: null, maxLinks: 3 }) },
+                { settings: vi.fn().mockResolvedValue({ removeLocation: true }), setSettings },
                 { pending },
                 { authUrl: 'http://bia' },
             ),
@@ -181,12 +183,21 @@ describe('MeController', () => {
 
         await expect(call('GET', '/me')).resolves.toMatchObject({
             status: 200,
-            body: { ...ada, permissions, quota: { limit: 2, used: 1 }, authUrl: 'http://bia', removeLocation: true },
+            body: {
+                ...ada,
+                permissions: [],
+                quota: { limit: 2, used: 1 },
+                limits: { maxFile: null, maxLinks: 3 },
+                authUrl: 'http://bia',
+                removeLocation: true,
+            },
         });
         // Not for everybody
         expect(pending).not.toHaveBeenCalled();
-        permissions.configure = true;
-        await expect(call('GET', '/me')).resolves.toMatchObject({ body: { canShare: true, pendingClaims: 2 } });
+        permissions.add('claims:view');
+        await expect(call('GET', '/me')).resolves.toMatchObject({
+            body: { permissions: ['claims:view'], pendingClaims: 2 },
+        });
         await expect(call('PATCH', '/me', { removeLocation: false })).resolves.toMatchObject({ status: 204 });
         expect(setSettings).toHaveBeenCalledWith(expect.any(String), { removeLocation: false });
         await expect(call('PATCH', '/me', { quota: 1 })).resolves.toMatchObject({ status: 400 });
@@ -197,10 +208,10 @@ describe('Guard', () => {
     const get = vi.fn<ISessionService['get']>();
     const permissions = vi.fn<IAccessService['permissions']>();
     const guard = new Guard({ get }, { permissions }, { publicUrl: PUBLIC_URL });
-    const ask = async (name: 'session' | 'use' | 'configure') => {
+    const ask = async (name: Permission | 'session') => {
         const { call } = await serve({
             path: '/',
-            middlewares: { before: [guard[name]] },
+            middlewares: { before: [name === 'session' || name === 'use' ? guard[name] : guard.can(name)] },
             routes: [{ method: 'get' as never, action: (_request, response) => void response.json(response.locals) }],
         });
 
@@ -217,12 +228,13 @@ describe('Guard', () => {
     it('should check the permission of the route', async () => {
         const session = { id: 'session', user: ada };
         get.mockResolvedValue(session);
-        permissions.mockResolvedValue({ use: true, configure: false });
+        permissions.mockResolvedValue(new Set<Permission>(['use', 'links:view']));
 
         await expect(ask('use')).resolves.toMatchObject({ status: 200, body: { session } });
-        await expect(ask('configure')).resolves.toMatchObject({ status: 403 });
+        await expect(ask('links:view')).resolves.toMatchObject({ status: 200 });
+        await expect(ask('links:manage')).resolves.toMatchObject({ status: 403 });
 
-        permissions.mockResolvedValue({ use: false, configure: false });
+        permissions.mockResolvedValue(new Set());
         await expect(ask('session')).resolves.toMatchObject({ status: 200 });
         await expect(ask('use')).resolves.toMatchObject({ status: 403 });
     });

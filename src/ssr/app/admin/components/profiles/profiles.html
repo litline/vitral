@@ -1,0 +1,87 @@
+<div class="profiles__top">
+    <p class="ll-body-md vitral-muted">{{ 'admin.profiles.text' | transloco }}</p>
+    @if (editable()) {
+        <button ll-button type="button" (click)="open()">
+            <ll-icon>add</ll-icon> {{ 'admin.profiles.new' | transloco }}
+        </button>
+    }
+</div>
+@if (session.can('configure') && store.failure(); as failure) {
+    <ll-alert color="warning" icon="info">{{ failure | transloco }}</ll-alert>
+}
+@if (others(); as others) {
+    <ll-alert color="info" icon="info">{{ 'admin.profiles.others' | transloco: { others } }}</ll-alert>
+}
+@if (columns().length) {
+    <div class="ll-table-container" tabindex="0" role="region" [attr.aria-label]="'admin.profiles.tab' | transloco">
+        <table class="profiles__table ll-body-md">
+            <thead>
+                <tr>
+                    <td></td>
+                    @for (profile of columns(); track profile.name) {
+                        <th scope="col">
+                            <span class="ll-label-md">{{ profile.title }}</span>
+                            @if (editable()) {
+                                <button
+                                    ll-icon-button="text"
+                                    size="sm"
+                                    type="button"
+                                    [attr.aria-label]="'admin.profiles.edit' | transloco: { name: profile.title }"
+                                    (click)="open(profile)"
+                                >
+                                    <ll-icon>edit</ll-icon>
+                                </button>
+                            }
+                        </th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @for (row of rows(); track row.name) {
+                    <tr>
+                        <th scope="row">{{ 'admin.areas.' + row.name | transloco }}</th>
+                        @for (cell of row.cells; track cell.name) {
+                            <td [class.profiles__no]="cell.level === 'none'">
+                                @if (cell.level === 'yes') {
+                                    <ll-icon [size]="20" role="img" [attr.aria-label]="'admin.levels.yes' | transloco"
+                                        >check</ll-icon
+                                    >
+                                } @else if (cell.level === 'none') {
+                                    <span aria-hidden="true">–</span>
+                                    <span class="vitral-hidden">{{ 'admin.levels.none' | transloco }}</span>
+                                } @else {
+                                    {{ 'admin.levels.' + cell.level | transloco }}
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+            <tbody class="profiles__amounts ll-tabular">
+                @for (name of limits; track name) {
+                    <tr>
+                        <th scope="row">{{ 'admin.limits.' + name | transloco }}</th>
+                        @for (profile of columns(); track profile.name) {
+                            @let limit = profile.limits[name];
+                            <td [class.profiles__no]="limit === null">
+                                @if (limit === null) {
+                                    {{ 'admin.limits.everybody' | transloco }}
+                                } @else {
+                                    {{ name === 'maxLinks' ? limit : (limit | bytes) }}
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+                <tr>
+                    <th scope="row">{{ 'admin.profiles.members' | transloco }}</th>
+                    @for (profile of columns(); track profile.name) {
+                        <td>{{ profile.members.length }}</td>
+                    }
+                </tr>
+            </tbody>
+        </table>
+    </div>
+} @else {
+    <p class="ll-body-md vitral-muted">{{ 'admin.profiles.nothing' | transloco }}</p>
+}

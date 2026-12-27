@@ -16,6 +16,7 @@ import { NotFoundHTTPResponse } from './crosscutting/http-server/classes/respons
 import { IHTTPController, IHTTPMiddleware } from './crosscutting/http-server/interfaces';
 // Modules
 import { accessModule } from './access';
+import { activityModule } from './activity';
 import { adminModule, AdminTokens } from './admin';
 import { authModule, AuthTokens } from './auth';
 import {
@@ -46,6 +47,7 @@ const angularApp = new AngularNodeAppEngine();
 const appContainer = new Container();
 appContainer.load(
     accessModule,
+    activityModule,
     adminModule,
     authModule,
     commonModule,

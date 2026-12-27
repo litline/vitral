@@ -294,6 +294,21 @@ describe('Files', () => {
             expect(api.files.update).not.toHaveBeenCalled();
         });
 
+        it('should begin nothing for whoever can not upload, and say why', async () => {
+            api.me.mockResolvedValue({ ...ADA_ME, permissions: ['use'] });
+            api.files.list.mockResolvedValue({ data: [] });
+            api.folders.list.mockResolvedValue({ folders: [], unclassified: 0, drafts: 0, trash: 0 });
+            const screen = await open();
+            expect(() => screen.button('Subir')).toThrow();
+            expect(screen.text()).toContain('no te deja subir ficheros');
+
+            // Shared with the app, or dropped before knowing it
+            const upload = vi.spyOn(TestBed.inject(TransfersStore), 'upload');
+            await TestBed.inject(UploadsService).drop([{ file: new File(['a'], 'a'), path: 'a' }] as never);
+            await screen.settle();
+            expect(upload).not.toHaveBeenCalled();
+        });
+
         it('should tell the API what was decided after it knew the file', async () => {
             const screen = await open();
             const [transfer] = await choose(screen, 'IMG_1');

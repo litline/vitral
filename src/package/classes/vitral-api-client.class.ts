@@ -4,6 +4,8 @@ import type { operations, paths } from '../../openapi/specification';
 
 import type { IVitralApiClientOptions } from '../interfaces/vitral-api-client-options.interface';
 import type { Access } from '../types/access.type';
+import type { ActivityPage } from '../types/activity-page.type';
+import type { AdminLink } from '../types/admin-link.type';
 import type { Claim } from '../types/claim.type';
 import type { ClaimCreate } from '../types/claim-create.type';
 import type { ClaimDecision } from '../types/claim-decision.type';
@@ -20,9 +22,12 @@ import type { FolderUpdate } from '../types/folder-update.type';
 import type { HealthCheck } from '../types/health-check.type';
 import type { Installer } from '../types/installer.type';
 import type { Library } from '../types/library.type';
+import type { Limits } from '../types/limits.type';
 import type { Me } from '../types/me.type';
 import type { MeUpdate } from '../types/me-update.type';
+import type { Permission } from '../types/permission.type';
 import type { Person } from '../types/person.type';
+import type { ProfileUpdate } from '../types/profile-update.type';
 import type { Share } from '../types/share.type';
 import type { ShareChanges } from '../types/share-changes.type';
 import type { ShareCheck } from '../types/share-check.type';
@@ -192,18 +197,32 @@ export class VitralApiClient {
     /** Needs the permission `configure` */
     public readonly admin = {
         people: (): Promise<Person[]> => this.answer(this.client.GET('/api/admin/people')),
-        /** `null`: the default one */
-        setQuota: (id: string, quota: number | null): Promise<void> =>
-            this.answer(this.client.PUT('/api/admin/people/{id}/quota', { params: { path: { id } }, body: { quota } })),
+        setLimits: (id: string, body: Limits): Promise<void> =>
+            this.answer(this.client.PUT('/api/admin/people/{id}/limits', { params: { path: { id } }, body })),
+        /** What someone can do, whoever gave it */
+        permissions: (id: string): Promise<Permission[]> =>
+            this.answer(this.client.GET('/api/admin/people/{id}/permissions', { params: { path: { id } } })),
+        /** Every link of someone, for ever */
+        closeLinksOf: (id: string, reason?: string): Promise<void> =>
+            this.answer(
+                this.client.POST('/api/admin/people/{id}/links', { params: { path: { id } }, body: { reason } }),
+            ),
         storage: (): Promise<Storage> => this.answer(this.client.GET('/api/admin/storage')),
         setStorage: (body: StorageUpdate): Promise<void> =>
             this.answer(this.client.PUT('/api/admin/storage', { body })),
         access: (): Promise<Access> => this.answer(this.client.GET('/api/admin/access')),
-        /** Whether a person can share. If not, its links are closed */
-        setSharing: (id: string, allowed: boolean): Promise<void> =>
+        /** After changing something in Bia: it is read again, and it stays written who did it */
+        refreshAccess: (): Promise<Access> => this.answer(this.client.POST('/api/admin/access')),
+        /** What a profile gives is changed in Bia */
+        updateProfile: (name: string, body: ProfileUpdate): Promise<void> =>
+            this.answer(this.client.PUT('/api/admin/profiles/{name}', { params: { path: { name } }, body })),
+        links: (): Promise<AdminLink[]> => this.answer(this.client.GET('/api/admin/links')),
+        closeLink: (id: string, reason?: string): Promise<void> =>
             this.answer(
-                this.client.PUT('/api/admin/people/{id}/sharing', { params: { path: { id } }, body: { allowed } }),
+                this.client.POST('/api/admin/links/{id}/close', { params: { path: { id } }, body: { reason } }),
             ),
+        activity: (before?: number): Promise<ActivityPage> =>
+            this.answer(this.client.GET('/api/admin/activity', { params: { query: { before } } })),
         claims: (): Promise<Claim[]> => this.answer(this.client.GET('/api/admin/claims')),
         decideClaim: (id: string, body: ClaimDecision): Promise<void> =>
             this.answer(this.client.POST('/api/admin/claims/{id}/decision', { params: { path: { id } }, body })),

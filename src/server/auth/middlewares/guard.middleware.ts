@@ -1,6 +1,8 @@
 import { NextFunction, Request, Response } from 'express';
 import { inject, injectable } from 'inversify';
 
+import { Permission } from '../../../package';
+
 import { AccessTokens, IAccessService } from '../../access';
 import { CommonTokens, IEnvironmentService } from '../../crosscutting/common';
 import { ForbiddenHTTPResponse, UnauthenticatedHTTPResponse } from '../../crosscutting/http-server/classes/responses';
@@ -16,7 +18,6 @@ import { IGuard, ISessionService } from '../interfaces';
 export class Guard implements IGuard {
     public readonly session: IHTTPMiddleware;
     public readonly use: IHTTPMiddleware;
-    public readonly configure: IHTTPMiddleware;
 
     constructor(
         @inject(AuthTokens.ISessionService) private readonly sessionService: Pick<ISessionService, 'get'>,
@@ -25,10 +26,13 @@ export class Guard implements IGuard {
     ) {
         this.session = this.for();
         this.use = this.for('use');
-        this.configure = this.for('configure');
     }
 
-    private for(permission?: 'use' | 'configure'): IHTTPMiddleware {
+    public can(permission: Permission) {
+        return this.for(permission);
+    }
+
+    private for(permission?: Permission): IHTTPMiddleware {
         return {
             handle: async (request: Request, response: Response, next: NextFunction) => {
                 const { name } = cookie(SESSION_COOKIE, this.environment.publicUrl, 0);
@@ -39,7 +43,7 @@ export class Guard implements IGuard {
                     return;
                 }
 
-                if (permission && !(await this.accessService.permissions(session.user.id))[permission]) {
+                if (permission && !(await this.accessService.permissions(session.user.id)).has(permission)) {
                     new ForbiddenHTTPResponse(`The permission ${permission} is required.`).reply(response);
                     return;
                 }

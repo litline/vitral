@@ -66,7 +66,9 @@ Las tablas las crea Vitral al arrancar.
 
 ## 5. Darte permiso
 
-Solo para el primer administrador. A los demás se les da desde Vitral, en *Administrar → Acceso*. Eso lo puede hacer quien administre también Bia.
+Solo para el primer administrador. A los demás se les da desde Vitral, en *Administrar → Personas*.
+
+La orden crea también los [perfiles](diseno.md#permisos) la primera vez.
 
 En una terminal, y déjala abierta:
 
@@ -90,6 +92,32 @@ Los dos tienen que estar listos. El de transferencias solo lo está cuando ha co
 
 1. Entra en `https://vitral.litline.dev`, sube un fichero grande y descárgalo.
 2. Repítelo desde el móvil con datos, que es donde la conexión directa puede fallar.
+
+## Actualizar a los perfiles
+
+Una sola vez, para pasar de los roles `vitral-user` y `vitral-admin` a los [perfiles](diseno.md#permisos). **El orden importa**: la versión nueva pregunta por permisos que antes no existían, y sin ellos nadie puede subir ni compartir.
+
+**1. Bia primero.** Sube sus cambios y espera a que se despliegue y publique `@litline/bia` 1.12.0:
+
+```bash
+npm view @litline/bia version
+```
+
+**2. Los perfiles en Keto.** Con los puertos del [paso 5](#5-darte-permiso) abiertos y tu usuario de Bia:
+
+```bash
+npm run grant-access -- xuty
+```
+
+Cada persona pasa del rol viejo al perfil equivalente, en una sola operación. La versión de Vitral que ya está desplegada sigue funcionando con ellos. Se puede repetir sin miedo.
+
+**3. El cliente nuevo**, en la raíz de Vitral y antes del commit. Sin esto el flujo no compila:
+
+```bash
+npm install @litline/bia@^1.12.0
+```
+
+**4. Sube Vitral.** Quien tuviera quitado compartir se queda con un máximo de 0 enlaces, que se cambia en su ficha.
 
 ## El servicio de la aplicación
 
@@ -163,6 +191,8 @@ Forgejo la recibe en unos 10 minutos. Mientras no la tenga, el pipeline publica 
 | `ImagePullBackOff` | Que la imagen exista. El permiso de descarga puede tardar 10 minutos en llegar a Keto |
 | `vitral` se reinicia | `kubectl -n vitral logs deploy/vitral`. Suele ser la base de datos del paso 4 |
 | "Todavía no puedes entrar" | El paso 5. Los permisos se recuerdan 30 segundos |
+| Nadie puede subir ni compartir tras actualizar | [Los perfiles](#actualizar-a-los-perfiles): falta el paso 2 |
+| "Bia no responde" en Administración | Que Bia sea la 1.12.0 o posterior, y que `ALLOWED_ORIGINS` incluya a Vitral |
 | Las transferencias no empiezan | `kubectl -n vitral logs deploy/vitral-transfer`. Tiene que decir `Connected with the API` |
 | La aplicación abre el navegador para entrar, pero no entra | Que Vitral sea de una versión con ese login. La aplicación y la web tienen que ser las dos posteriores a la 1.3.0 |
 | La de Android abre el navegador, entras, y no vuelve | Que Vitral sea de una versión que conozca la de Android: la posterior a la 1.3.1 |
@@ -176,4 +206,4 @@ Forgejo la recibe en unos 10 minutos. Mientras no la tenga, el pipeline publica 
 
 ## Límites
 
-20 GB por persona y 80 GB entre todos. Las variables `DEFAULT_QUOTA` y `STORAGE_LIMIT` solo cuentan en el primer arranque: después se cambian en *Administrar → Espacio*.
+20 GB por persona y 80 GB entre todos. Las variables `DEFAULT_QUOTA` y `STORAGE_LIMIT` solo cuentan en el primer arranque: después se cambian en *Administrar → Espacio*, y por perfil o persona en sus apartados.

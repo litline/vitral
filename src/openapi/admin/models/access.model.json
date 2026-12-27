@@ -5,39 +5,39 @@
             "type": "string",
             "description": "Object of `Application` in Keto"
         },
-        "permissions": {
+        "profiles": {
             "type": "array",
+            "items": {
+                "$ref": "./profile.model.json"
+            }
+        },
+        "others": {
+            "type": "array",
+            "description": "Who has something without a profile. It is changed in Bia",
             "items": {
                 "type": "object",
                 "properties": {
-                    "name": {
+                    "subject": {
                         "type": "string",
-                        "enum": [
-                            "use",
-                            "configure"
-                        ]
+                        "description": "As in Keto: `Role:friends`, or an identity"
                     },
-                    "relation": {
-                        "type": "string",
-                        "description": "Relation of Keto that gives it"
-                    },
-                    "roles": {
+                    "permissions": {
                         "type": "array",
                         "items": {
-                            "$ref": "./access-role.model.json"
+                            "$ref": "./permission.model.json"
                         }
                     }
                 },
                 "required": [
-                    "name",
-                    "relation",
-                    "roles"
+                    "subject",
+                    "permissions"
                 ]
             }
         }
     },
     "required": [
         "application",
-        "permissions"
+        "profiles",
+        "others"
     ]
 }

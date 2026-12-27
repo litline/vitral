@@ -1,0 +1,33 @@
+h3,
+p,
+ul {
+    margin: 0;
+}
+
+section {
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.person__profiles {
+    display: grid;
+    gap: 10px;
+    padding: 0;
+    list-style: none;
+
+    p {
+        /* Under the text of its box */
+        margin-inline-start: 30px;
+    }
+}
+
+.person__can {
+    display: grid;
+    gap: 4px;
+    padding-inline-start: 18px;
+}
+
+.person__close {
+    justify-self: start;
+}

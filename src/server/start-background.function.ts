@@ -1,5 +1,6 @@
 import { Container } from 'inversify';
 
+import { ActivityTokens, IActivityService } from './activity';
 import { AuthTokens, ISessionService } from './auth';
 import { CommonTokens, IEnvironmentService, ILoggerService } from './crosscutting/common';
 import { DatabaseTokens, IDatabaseService } from './crosscutting/database';
@@ -19,6 +20,7 @@ export async function startBackground(container: Container, internalServer: HTTP
     const cleaning = container.get<ICleaningService>(StorageTokens.ICleaningService);
     const trash = container.get<ITrashService>(FilesTokens.ITrashService);
     const claims = container.get<IClaimService>(SharesTokens.IClaimService);
+    const activity = container.get<IActivityService>(ActivityTokens.IActivityService);
     const sessions = container.get<ISessionService>(AuthTokens.ISessionService);
 
     if (environment.transferSecret.length < 32) {
@@ -55,6 +57,7 @@ export async function startBackground(container: Container, internalServer: HTTP
         every(60, 'cleaning', () => cleaning.run()),
         every(60, 'trash', () => trash.expire()),
         every(60, 'claims', () => claims.clean()),
+        every(60, 'activity', () => activity.clean()),
         every(60, 'sessions', () => sessions.clean()),
     ];
 

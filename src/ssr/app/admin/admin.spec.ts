@@ -1,216 +1,422 @@
-import { DialogRef } from '@angular/cdk/dialog';
 import { TestBed } from '@angular/core/testing';
 
-import { LL_DIALOG_DATA, LlDialog } from '@litline/design/dialog';
-import { of } from 'rxjs';
+import { LlDialog } from '@litline/design/dialog';
 
 import { ADA_ME, getApi } from '@mocks/api.mock';
 import { provideAppTesting } from '@mocks/app-testing.mock';
+import { getScreen } from '@mocks/screen.mock';
 
-import { Access, Person, Storage } from '@package';
+import { Access, AdminLink, Limits, Permission, Person, Storage } from '@package';
 import { SessionStore } from '@common/stores/session.store';
 
 import { Admin } from './admin';
 import { BIA } from './bia.token';
-import { QuotaDialog } from './components/quota-dialog/quota-dialog';
 
+const NOTHING: Limits = { quota: null, maxFile: null, maxLinks: null };
 const person: Person = {
     id: 'bob',
     name: 'Bob',
-    quota: null,
+    email: 'bob@example.com',
     used: 1_000_000,
-    files: 1,
+    files: 12,
     lastSeenAt: '2026-12-25T10:00:00.000Z',
-    canShare: true,
-    shares: 0,
+    shares: 2,
+    profiles: ['user'],
+    own: NOTHING,
+    limits: { quota: 20_000_000_000, maxFile: null, maxLinks: null },
 };
 const storage: Storage = {
     limit: 80_000_000_000,
     defaultQuota: 20_000_000_000,
+    maxFile: null,
+    maxLinks: null,
     used: 5_000_000_000,
     stored: 4_000_000_000,
     free: 10_000_000_000,
 };
 const access: Access = {
     application: 'vitral',
-    permissions: [
-        { name: 'use', relation: 'app.use', roles: [] },
+    others: [{ subject: 'Role:other', permissions: ['use'] }],
+    profiles: [
+        { name: 'admin', permissions: ['use', 'configure'], members: [{ id: 'ada', kind: 'user' }], limits: NOTHING },
         {
-            name: 'configure',
-            relation: 'app.configure',
-            roles: [{ name: 'vitral-admin', members: [{ id: 'ada', kind: 'user', name: 'Ada' }] }],
+            name: 'guests',
+            title: 'Invitados',
+            permissions: ['use'],
+            members: [
+                { id: 'eve', kind: 'user' },
+                { id: 'family', kind: 'group' },
+            ],
+            limits: { ...NOTHING, quota: 5_000_000_000 },
+        },
+        {
+            name: 'user',
+            permissions: ['use', 'uploads:manage', 'sharing:manage'],
+            members: [{ id: 'bob', kind: 'user' }],
+            limits: NOTHING,
         },
     ],
 };
+const link: AdminLink = {
+    id: 'link',
+    title: 'Ariete',
+    owner: { id: 'bob', name: 'Bob' },
+    files: 2,
+    size: 1000,
+    createdAt: '2026-12-25T10:00:00.000Z',
+    expired: false,
+    paused: true,
+    hasPassword: true,
+    opened: 0,
+};
 
 describe('Admin', () => {
-    const api = getApi();
-    const search = vi.fn();
-    const patch = vi.fn();
-    const me = vi.fn();
+    let api: ReturnType<typeof getApi>;
+    const bia = {
+        members: vi.fn(),
+        search: vi.fn(),
+        saveMember: vi.fn(),
+        saveProfile: vi.fn(),
+        deleteProfile: vi.fn(),
+    };
 
-    const render = async () => {
-        const bia = { me: { get: me }, admin: { access: { search }, keto: { relationTuples: { patch } } } };
+    const render = async (permissions: Permission[] = ADA_ME.permissions) => {
+        api.me.mockResolvedValue({ ...ADA_ME, permissions });
         TestBed.configureTestingModule({
-            providers: [...provideAppTesting(api), { provide: BIA, useValue: () => bia }],
+            providers: [...provideAppTesting(api), { provide: BIA, useValue: () => ({ applications: bia }) }],
         });
         await TestBed.inject(SessionStore).load();
         const fixture = TestBed.createComponent(Admin);
-        const element = fixture.nativeElement as HTMLElement;
-        const settle = async () => {
-            await new Promise((resolve) => setTimeout(resolve));
-            await fixture.whenStable();
-        };
-        await settle();
+        document.body.append(fixture.nativeElement);
+        const screen = getScreen(fixture);
+        await screen.settle();
+        await screen.settle();
 
-        return {
-            element,
-            settle,
-            press: async (text: string) => {
-                [...element.querySelectorAll('button')]
-                    .find((button) => (button.ariaLabel ?? button.textContent!).includes(text))!
-                    .click();
-                await settle();
-            },
-        };
+        return screen;
     };
+    const check = async (screen: Awaited<ReturnType<typeof render>>, text: string) => {
+        screen
+            .all('ll-checkbox')
+            .find((box) => box.textContent!.includes(text))!
+            .querySelector('input')!
+            .click();
+        await screen.settle();
+    };
+    const write = async (screen: Awaited<ReturnType<typeof render>>, name: string, value: string) => {
+        const input = document.querySelector<HTMLInputElement>(`input[name=${name}]`)!;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        await screen.settle();
+    };
+    const biaError = (status: number) => Object.assign(new Error(), { name: 'BiaApiError', status });
 
     beforeEach(() => {
-        api.me.mockResolvedValue(ADA_ME);
+        api = getApi();
         api.admin.people.mockResolvedValue([person]);
         api.admin.storage.mockResolvedValue(storage);
         api.admin.access.mockResolvedValue(access);
-        api.admin.setQuota.mockResolvedValue();
-        api.admin.setStorage.mockResolvedValue();
-        me.mockResolvedValue({ admin: true });
-        patch.mockResolvedValue(undefined);
+        api.admin.refreshAccess.mockResolvedValue(access);
+        api.admin.links.mockResolvedValue([link]);
+        api.admin.permissions.mockResolvedValue(['use', 'uploads:manage', 'sharing:manage']);
+        [
+            api.admin.setLimits,
+            api.admin.setStorage,
+            api.admin.updateProfile,
+            api.admin.closeLink,
+            api.admin.closeLinksOf,
+        ].forEach((call) => call.mockResolvedValue());
+        Object.values(bia).forEach((call) => call.mockReset().mockResolvedValue(undefined));
+        bia.members.mockResolvedValue([{ id: 'eve', name: 'Eve', profiles: ['guests'] }]);
+    });
+    afterEach(() => {
+        TestBed.inject(LlDialog).closeAll();
+        document.body.replaceChildren();
     });
 
-    it('should change the space of someone', async () => {
-        const { element, press } = await render();
-        expect(element.textContent).toContain('Bob');
-        expect(element.textContent).toContain('20 GB');
-        const open = vi.spyOn(TestBed.inject(LlDialog), 'open');
+    it('should only have the parts that were given', async () => {
+        const tabs = (screen: Awaited<ReturnType<typeof render>>) =>
+            screen.all('[role=tab]').map((tab) => tab.textContent!.trim());
+        const screen = await render(['use', 'links:view']);
 
-        open.mockReturnValue({ closed: of(undefined) } as never);
-        await press('Cambiar el espacio de Bob');
-        expect(api.admin.setQuota).not.toHaveBeenCalled();
-
-        open.mockReturnValue({ closed: of(null) } as never);
-        await press('Cambiar el espacio de Bob');
-        expect(api.admin.setQuota).toHaveBeenCalledWith('bob', null);
+        expect(tabs(screen)).toStrictEqual(['Enlaces']);
+        expect(screen.text()).toContain('En pausa');
+        expect(screen.all('app-links button')).toHaveLength(0);
+        expect(api.admin.people).not.toHaveBeenCalled();
+        expect(bia.members).not.toHaveBeenCalled();
     });
 
-    it('should change the limits, and warn that the disk is smaller', async () => {
-        const { element, press, settle } = await render();
-        await press('Espacio');
-        expect(element.textContent).toContain('El disco se llenaría');
+    it('should say that there is nothing for whoever manages nothing', async () => {
+        const screen = await render(['use']);
 
-        const input = element.querySelector<HTMLInputElement>('input[name=limit]')!;
-        await settle();
-        expect(input.value).toBe('80');
-        input.value = '12.5';
-        input.dispatchEvent(new Event('input'));
-        await settle();
-        await press('Guardar');
-
-        expect(api.admin.setStorage).toHaveBeenCalledWith({ limit: 12_500_000_000, defaultQuota: 20_000_000_000 });
+        expect(screen.text()).toContain('no administra nada');
     });
 
-    it('should give a permission through Bia, preparing its role the first time', async () => {
-        search.mockResolvedValue([{ id: 'eve', name: 'eve@example.com' }]);
-        const { element, press, settle } = await render();
-        await press('Acceso');
-        const input = element.querySelector<HTMLInputElement>('app-person-picker input')!;
-        input.focus();
-        input.value = ' eve ';
-        input.dispatchEvent(new Event('input'));
-        await vi.waitFor(() => expect(search).toHaveBeenCalledWith('eve'));
-        await settle();
-        document.querySelector<HTMLElement>('ll-option')!.click();
-        await settle();
+    it('should show who has entered and who could, with its profiles', async () => {
+        const screen = await render();
 
-        expect(patch).toHaveBeenCalledWith([
-            {
-                action: 'insert',
-                tuple: { namespace: 'Role', object: 'vitral-user', relation: 'members_user', subjectId: 'eve' },
-            },
-            {
-                action: 'insert',
-                tuple: {
-                    namespace: 'Application',
-                    object: 'vitral',
-                    relation: 'app.use',
-                    subjectSet: { namespace: 'Role', object: 'vitral-user', relation: '' },
-                },
-            },
-        ]);
+        expect(screen.text()).toMatch(/Bob.*Usuario.*1 MB de 20 GB/);
+        expect(screen.text()).toMatch(/Eve.*Invitados.*Aún no ha entrado/);
     });
 
-    it('should take a permission away after asking', async () => {
-        const { press } = await render();
-        const confirm = vi.spyOn(TestBed.inject(LlDialog), 'confirm').mockReturnValue(of(false));
-        await press('Acceso');
-        await press('Quitar a Ada');
-        expect(patch).not.toHaveBeenCalled();
+    it('should change the profiles of someone through Bia, and tell Vitral', async () => {
+        const screen = await render();
+        await screen.press('Abrir la ficha de Bob');
+        expect(screen.text()).toMatch(/Con esto puede.*Subir ficheros.*Compartir con enlaces/);
+        expect(screen.button('Guardar').disabled).toBe(true);
 
-        confirm.mockReturnValue(of(true));
-        await press('Quitar a Ada');
-        expect(patch).toHaveBeenCalledWith([
-            {
-                action: 'delete',
-                tuple: { namespace: 'Role', object: 'vitral-admin', relation: 'members_user', subjectId: 'ada' },
-            },
-        ]);
+        await check(screen, 'Usuario');
+        expect(screen.text()).toContain('No puede entrar en Vitral');
+        await check(screen, 'Invitados');
+        expect(screen.text()).toContain('Sus enlaces dejarán de abrirse');
+        expect(screen.text()).toContain('Vacío: 5 GB');
+        await screen.press('Guardar');
+
+        expect(bia.saveMember).toHaveBeenCalledExactlyOnceWith('vitral', 'bob', { profiles: ['guests'] });
+        expect(api.admin.refreshAccess).toHaveBeenCalledOnce();
+        expect(api.admin.setLimits).not.toHaveBeenCalled();
+        expect(document.querySelector('app-person-dialog')).toBeNull();
     });
 
     it.each([
-        ['is not an administrator there', () => me.mockResolvedValue({ admin: false })],
-        ['can not reach it', () => me.mockRejectedValue(new TypeError('fetch failed'))],
-    ])('should only show the permissions to whoever %s', async (_, prepare) => {
-        prepare();
-        const { element, press } = await render();
-        await press('Acceso');
+        [403, 'hay permisos que tú no tienes'],
+        [409, 'No puedes quitarte a ti'],
+        [401, 'Tu sesión de Bia ha terminado'],
+        [500, 'Bia no responde'],
+    ])('should explain a %i of Bia, without closing the card', async (status, text) => {
+        bia.saveMember.mockRejectedValue(biaError(status));
+        const screen = await render();
+        await screen.press('Abrir la ficha de Bob');
+        await check(screen, 'Invitados');
+        await screen.press('Guardar');
 
-        expect(element.textContent).toContain('Solo puedes verlo');
-        expect(element.textContent).toContain('Ada');
-        expect(element.querySelector('app-person-picker')).toBeNull();
-        expect(element.querySelector('[aria-label="Quitar a Ada"]')).toBeNull();
+        expect(screen.text()).toContain(text);
+        expect(document.querySelector('app-person-dialog')).not.toBeNull();
+        expect(api.admin.refreshAccess).not.toHaveBeenCalled();
     });
 
-    it('should try again when it can not load', async () => {
-        api.admin.people.mockRejectedValueOnce(new Error('down'));
-        const { element, press } = await render();
-        expect(element.textContent).toContain('Algo ha fallado');
+    it('should not let give what it does not have', async () => {
+        const screen = await render(['use', 'members', 'people:view', 'uploads:manage', 'sharing:manage']);
+        await screen.press('Abrir la ficha de Bob');
+        const disabled = (text: string) =>
+            screen
+                .all('ll-checkbox')
+                .find((box) => box.textContent!.includes(text))!
+                .querySelector('input')!.disabled;
 
-        await press('Reintentar');
-        expect(element.textContent).toContain('Bob');
+        expect(disabled('Administración')).toBe(true);
+        expect(disabled('Usuario')).toBe(false);
+        expect(document.querySelector<HTMLInputElement>('input[name=quota]')!.disabled).toBe(true);
     });
-});
 
-describe('QuotaDialog', () => {
-    it('should close with bytes, or without a limit of its own', async () => {
-        const close = vi.fn();
-        TestBed.configureTestingModule({
-            providers: [
-                ...provideAppTesting(),
-                { provide: DialogRef, useValue: { close } },
-                { provide: LL_DIALOG_DATA, useValue: { person, defaultQuota: 20_000_000_000 } },
+    it('should say that something was given without a profile', async () => {
+        api.admin.permissions.mockResolvedValue(['use', 'claims:view']);
+        const screen = await render();
+        await screen.press('Abrir la ficha de Bob');
+
+        expect(screen.text()).toContain('permisos que no vienen de un perfil');
+    });
+
+    it('should give someone limits of its own, or take them away', async () => {
+        const screen = await render();
+        await screen.press('Abrir la ficha de Bob');
+        await write(screen, 'quota', '-1');
+        expect(screen.button('Guardar').disabled).toBe(true);
+        await write(screen, 'quota', '2.5');
+        await write(screen, 'maxLinks', '3');
+        await write(screen, 'maxFile', '');
+        await screen.press('Guardar');
+
+        expect(api.admin.setLimits).toHaveBeenCalledExactlyOnceWith('bob', {
+            quota: 2_500_000_000,
+            maxFile: null,
+            maxLinks: 3,
+        });
+        expect(bia.saveMember).not.toHaveBeenCalled();
+    });
+
+    it('should give access to whoever has never entered', async () => {
+        bia.search.mockResolvedValue([{ id: 'dan', name: 'dan@example.com' }]);
+        const screen = await render();
+        const input = document.querySelector<HTMLInputElement>('app-person-picker input')!;
+        input.focus();
+        input.value = ' dan ';
+        input.dispatchEvent(new Event('input'));
+        await vi.waitFor(() => expect(bia.search).toHaveBeenCalledWith('vitral', 'dan'));
+        await screen.settle();
+        document.querySelector<HTMLElement>('ll-option')!.click();
+        await screen.settle();
+
+        expect(screen.text()).toContain('Cuando lo haga podrás ponerle límites');
+        expect(document.querySelector('app-limits-fields')).toBeNull();
+        await check(screen, 'Usuario');
+        await screen.press('Guardar');
+        expect(bia.saveMember).toHaveBeenCalledExactlyOnceWith('vitral', 'dan', { profiles: ['user'] });
+    });
+
+    it('should let look when Bia does not answer', async () => {
+        bia.members.mockRejectedValue(new TypeError('fetch failed'));
+        const screen = await render();
+
+        expect(screen.text()).toContain('Bia no responde');
+        expect(screen.text()).toContain('Bob');
+        expect(document.querySelector('app-person-picker')).toBeNull();
+    });
+
+    it('should show what each profile gives', async () => {
+        const screen = await render();
+        await screen.press('Perfiles');
+        const row = (name: string) =>
+            screen
+                .all('.profiles__table tr')
+                .find((one) => one.firstElementChild!.textContent!.includes(name))!
+                .textContent!.replace(/\s+/g, ' ')
+                .trim();
+
+        expect(row('Reclamaciones')).toBe('Reclamaciones Gestionar –No–No');
+        expect(row('Subir')).toBe('Subir ficheroscheck–Nocheck');
+        expect(row('Espacio de todos')).toBe('Espacio de todos Gestionar –No–No');
+        expect(screen.text()).toContain('no vienen de un perfil: Role:other');
+    });
+
+    it('should create a profile, with a name made from its title', async () => {
+        const screen = await render();
+        await screen.press('Perfiles');
+        await screen.press('Nuevo perfil');
+        await screen.write('Nombre', ' Invitádos  VIP ');
+        const group = screen.all('ll-button-toggle-group[aria-label="Enlaces de todos"] button');
+        group.find((button) => button.textContent!.includes('Ver'))!.click();
+        await write(screen, 'maxLinks', '4');
+        await screen.press('Guardar');
+
+        expect(bia.saveProfile).toHaveBeenCalledExactlyOnceWith('vitral', 'invitados-vip', {
+            permissions: ['use'],
+            levels: {
+                uploads: 'none',
+                sharing: 'none',
+                people: 'none',
+                storage: 'none',
+                links: 'view',
+                claims: 'none',
+                activity: 'none',
+            },
+        });
+        expect(api.admin.updateProfile).toHaveBeenCalledExactlyOnceWith('invitados-vip', {
+            title: 'Invitádos  VIP',
+            limits: { ...NOTHING, maxLinks: 4 },
+        });
+        expect(api.admin.refreshAccess).toHaveBeenCalledOnce();
+    });
+
+    it('should change only what a profile gives, and not touch the rest', async () => {
+        const screen = await render();
+        await screen.press('Perfiles');
+        await screen.press('Cambiar el perfil Usuario');
+        document.querySelector<HTMLElement>('[role=switch][aria-label="Compartir con enlaces"]')?.click();
+        await screen.settle();
+        await screen.press('Guardar');
+
+        expect(bia.saveProfile).toHaveBeenCalledOnce();
+        expect(bia.saveProfile.mock.calls[0][1]).toBe('user');
+        expect(api.admin.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it('should delete a profile after asking', async () => {
+        const screen = await render();
+        await screen.press('Perfiles');
+        await screen.press('Cambiar el perfil Invitados');
+        await screen.press('Borrar');
+        expect(screen.text()).toContain('Lo tienen ahora: 2');
+        await screen.press('Borrar');
+
+        expect(bia.deleteProfile).toHaveBeenCalledExactlyOnceWith('vitral', 'guests');
+    });
+
+    it('should change the limits of everybody, and warn that the disk is smaller', async () => {
+        const screen = await render();
+        await screen.press('Espacio');
+        expect(screen.text()).toContain('El disco se llenaría');
+
+        await write(screen, 'limit', '12.5');
+        await write(screen, 'maxFile', '2');
+        await screen.press('Guardar');
+
+        expect(api.admin.setStorage).toHaveBeenCalledWith({
+            limit: 12_500_000_000,
+            defaultQuota: 20_000_000_000,
+            maxFile: 2_000_000_000,
+            maxLinks: null,
+        });
+    });
+
+    it('should close a link of someone, also without a reason', async () => {
+        const screen = await render();
+        await screen.press('Enlaces');
+        await screen.press('Cerrar el enlace Ariete');
+        expect(screen.text()).toContain('«Ariete», de Bob, dejará de abrirse para siempre');
+        await screen.press('Cancelar');
+        expect(api.admin.closeLink).not.toHaveBeenCalled();
+
+        await screen.press('Cerrar el enlace Ariete');
+        api.admin.links.mockResolvedValue([]);
+        document.querySelector<HTMLElement>('app-reason-dialog button[type=submit]')!.click();
+        await screen.settle();
+        expect(api.admin.closeLink).toHaveBeenCalledExactlyOnceWith('link', '');
+        expect(screen.text()).toContain('Nadie está compartiendo nada');
+    });
+
+    it('should close every link of someone from its card', async () => {
+        const screen = await render();
+        await screen.press('Abrir la ficha de Bob');
+        await screen.press('Cerrar todos sus enlaces');
+        await screen.write('Motivo', 'Demasiados');
+        document.querySelector<HTMLElement>('app-reason-dialog button[type=submit]')!.click();
+        await screen.settle();
+
+        expect(api.admin.closeLinksOf).toHaveBeenCalledExactlyOnceWith('bob', 'Demasiados');
+    });
+
+    it('should tell what has changed, by pages', async () => {
+        api.admin.activity.mockResolvedValueOnce({
+            items: [
+                {
+                    id: 9,
+                    at: '2026-12-25T10:00:00.000Z',
+                    action: 'member.update',
+                    actor: { id: 'ada', name: 'Ada' },
+                    target: { id: 'eve' },
+                    details: { added: ['user'], removed: ['guests'] },
+                },
+                {
+                    id: 8,
+                    at: '2026-12-25T09:00:00.000Z',
+                    action: 'profile.update',
+                    details: { profile: 'user', added: ['links:view'], removed: [] },
+                },
+            ],
+            next: 8,
+        });
+        api.admin.activity.mockResolvedValueOnce({
+            items: [
+                {
+                    id: 7,
+                    at: '2026-12-24T09:00:00.000Z',
+                    action: 'person.limits',
+                    actor: { id: 'ada', name: 'Ada' },
+                    target: { id: 'bob', name: 'Bob' },
+                    details: { quota: 5_000_000_000, maxFile: null, maxLinks: 0 },
+                },
             ],
         });
-        const fixture = TestBed.createComponent(QuotaDialog);
-        await fixture.whenStable();
-        const element = fixture.nativeElement as HTMLElement;
-        const input = element.querySelector('input')!;
-        expect(input.value).toBe('20');
+        const screen = await render();
+        expect(api.admin.activity).not.toHaveBeenCalled();
+        await screen.press('Actividad');
+        await screen.settle();
 
-        input.value = '1.5';
-        input.dispatchEvent(new Event('input'));
-        await fixture.whenStable();
-        element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
-        expect(close).toHaveBeenCalledWith(1_500_000_000);
-
-        [...element.querySelectorAll('button')].find((button) => button.textContent!.includes('El de todos'))!.click();
-        expect(close).toHaveBeenLastCalledWith(null);
+        expect(screen.text()).toMatch(/Ada cambió los perfiles de Eve ?\+ Usuario · − Invitados/);
+        expect(screen.text()).toMatch(/Alguien, fuera de Vitral, cambió lo que da el perfil Usuario ?\+ ver enlaces/);
+        await screen.press('Ver más');
+        expect(api.admin.activity).toHaveBeenLastCalledWith(8);
+        expect(screen.text()).toContain('Espacio: 5 GB · Fichero más grande: sin poner · Enlaces abiertos: 0');
+        expect(screen.all('app-activities h2')).toHaveLength(2);
     });
 });

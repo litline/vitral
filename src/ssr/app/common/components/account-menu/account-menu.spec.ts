@@ -38,9 +38,15 @@ describe('AccountMenu', () => {
     });
 
     it('should not offer the administration to whoever can not', async () => {
-        const { menu } = await open({ ...ADA_ME, permissions: { use: true, configure: false } });
+        const { menu } = await open({ ...ADA_ME, permissions: ['use'] });
 
         expect(menu.querySelector('a[href="/admin"]')).toBeNull();
+    });
+
+    it('should offer the administration to whoever only has a part of it', async () => {
+        const { menu } = await open({ ...ADA_ME, permissions: ['use', 'links:view'] });
+
+        expect(menu.querySelector('a[href="/admin"]')).not.toBeNull();
     });
 
     it('should let choose any of the installers, but not inside of the app', async () => {

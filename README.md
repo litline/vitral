@@ -107,7 +107,7 @@ cp .env.example .env
 npm install
 npm run dev:up                            # PostgreSQL and Block IO. BLOCK_IO_FOLDER says where its repository is
 npm run dev:setup                         # OAuth2 client of Vitral
-npm run grant-access -- you@example.com   # that account can enter and administrate
+npm run grant-access -- you@example.com   # creates the profiles, and that account administrates
 npm start                                 # http://localhost:4300
 npm run start:transfer                    # in another terminal: without it nothing is uploaded or downloaded
 ```

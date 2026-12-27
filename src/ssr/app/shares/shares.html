@@ -3,7 +3,7 @@
         <div>
             <h1 class="ll-headline-lg">{{ 'shares.title' | transloco }}</h1>
             <p class="ll-body-md vitral-muted">
-                {{ (session.me()?.canShare ? 'shares.text' : 'shares.off') | transloco }}
+                {{ (session.canShare() ? 'shares.text' : 'shares.off') | transloco }}
             </p>
         </div>
     </header>

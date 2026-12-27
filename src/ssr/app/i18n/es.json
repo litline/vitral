@@ -114,7 +114,8 @@
         "choosing": "Elegir cómo guardar {{name}}",
         "downloaded": "Descargado: {{name}}",
         "goOn": "Continuar la descarga de {{name}}",
-        "notPrepared": "No se han podido etiquetar {{count}} ficheros. Están en «Por preparar»."
+        "notPrepared": "No se han podido etiquetar {{count}} ficheros. Están en «Por preparar».",
+        "readOnly": "Quien administra Vitral no te deja subir ficheros. Los que tienes siguen aquí."
     },
     "places": {
         "root": {
@@ -362,6 +363,7 @@
             "NOT_FOUND": "Ya no existe.",
             "NO_SPACE": "El servidor se ha quedado sin sitio.",
             "QUOTA_EXCEEDED": "No cabe en tu espacio.",
+            "FILE_TOO_LARGE": "Es más grande de lo que tu cuenta puede subir.",
             "STORAGE_FULL": "No queda sitio en Vitral. Avisa a quien lo administra.",
             "NO_ACCESS": "Tu sesión ha terminado, o ya no tienes permiso. Vuelve a entrar.",
             "UNREADABLE": "No se puede leer el fichero. Puede que se haya movido o cambiado.",
@@ -414,24 +416,136 @@
     },
     "admin": {
         "title": "Administración",
+        "nothing": "Tu cuenta no administra nada de Vitral.",
         "people": {
             "tab": "Personas",
             "name": "Persona",
             "used": "Usado",
-            "quota": "Espacio",
-            "default": "(el de todos)",
             "seen": "Última visita",
-            "change": "Cambiar el espacio de {{name}}",
-            "sharing": "Comparte",
-            "share": "{{name}} puede compartir",
-            "links": "Enlaces: {{count}}"
+            "never": "Aún no ha entrado",
+            "none": "Sin perfil",
+            "open": "Abrir la ficha de {{name}}",
+            "add": "Dar acceso a alguien",
+            "search": "Correo o nombre"
         },
-        "quota": {
-            "title": "Espacio de {{name}}",
-            "label": "Espacio",
-            "hint": "Si ya usa más, no se borra nada: solo deja de poder subir.",
-            "default": "El de todos ({{size}})",
-            "save": "Guardar"
+        "person": {
+            "uses": "Usa {{used}} en {{count}} ficheros.",
+            "seen": "Entró por última vez el {{date}}.",
+            "never": "Aún no ha entrado en Vitral. Cuando lo haga podrás ponerle límites propios.",
+            "uncovered": "Da permisos que tú no tienes.",
+            "can": "Con esto puede",
+            "out": "No puede entrar en Vitral. Sus ficheros no se borran.",
+            "more": "También tiene permisos que no vienen de un perfil. Se quitan en Bia.",
+            "pausing": "Sus enlaces dejarán de abrirse hasta que pueda compartir otra vez: {{count}}.",
+            "limits": "Límites",
+            "limitsText": "Lo que pongas aquí cuenta más que sus perfiles. Si ya usa más espacio no se borra nada: solo deja de poder subir.",
+            "links": "Abiertos ahora: {{count}}"
+        },
+        "profiles": {
+            "tab": "Perfiles",
+            "text": "Cada persona puede lo que le den todos sus perfiles juntos. Nadie ve los ficheros de los demás, tampoco quien administra.",
+            "new": "Nuevo perfil",
+            "edit": "Cambiar el perfil {{name}}",
+            "name": "Nombre",
+            "members": "Personas",
+            "affects": "Cambia lo que puede hacer quien lo tiene, en menos de un minuto. Lo tienen ahora: {{count}}.",
+            "gives": "Deja entrar, y además",
+            "configureText": "Todo lo de esta lista, y también cambiar los perfiles.",
+            "membersText": "Solo los que no den más de lo que ya puede quien los reparte.",
+            "limitsText": "Para quien no tenga unos propios. Si alguien tiene varios perfiles, cuenta el más generoso.",
+            "nothing": "Todavía no hay ningún perfil.",
+            "others": "Hay permisos que no vienen de un perfil: {{others}}. Se cambian en Bia.",
+            "names": {
+                "user": "Usuario",
+                "no-links": "Sin enlaces",
+                "read-only": "Solo lectura",
+                "moderation": "Moderación",
+                "support": "Soporte",
+                "admin": "Administración"
+            },
+            "delete": {
+                "title": "Borrar el perfil {{name}}",
+                "text": "Quien solo tenga este dejará de entrar en Vitral, sin perder sus ficheros. Lo tienen ahora: {{count}}.",
+                "confirm": "Borrar"
+            }
+        },
+        "areas": {
+            "use": "Entrar",
+            "uploads": "Subir ficheros",
+            "sharing": "Compartir con enlaces",
+            "people": "Personas y sus límites",
+            "storage": "Espacio de todos",
+            "links": "Enlaces de todos",
+            "claims": "Reclamaciones",
+            "activity": "Actividad",
+            "members": "Repartir perfiles",
+            "configure": "Administrarlo todo"
+        },
+        "levels": {
+            "none": "No",
+            "view": "Ver",
+            "manage": "Gestionar",
+            "yes": "Sí"
+        },
+        "can": {
+            "use": "Entrar, descargar y ordenar sus ficheros",
+            "uploads": {
+                "manage": "Subir ficheros"
+            },
+            "sharing": {
+                "manage": "Compartir con enlaces"
+            },
+            "people": {
+                "view": "Ver a las personas",
+                "manage": "Ver a las personas y cambiar sus límites"
+            },
+            "storage": {
+                "view": "Ver el espacio que queda",
+                "manage": "Cambiar el espacio de todos"
+            },
+            "links": {
+                "view": "Ver los enlaces de todos",
+                "manage": "Cerrar los enlaces de cualquiera"
+            },
+            "claims": {
+                "view": "Ver las reclamaciones",
+                "manage": "Responder a las reclamaciones"
+            },
+            "activity": {
+                "view": "Ver la actividad"
+            },
+            "members": "Repartir los perfiles",
+            "configure": "Administrarlo todo"
+        },
+        "permissions": {
+            "use": "entrar",
+            "configure": "administrarlo todo",
+            "members": "repartir perfiles",
+            "uploads:manage": "subir ficheros",
+            "sharing:manage": "compartir",
+            "people:view": "ver personas",
+            "people:manage": "gestionar personas",
+            "storage:view": "ver el espacio",
+            "storage:manage": "gestionar el espacio",
+            "links:view": "ver enlaces",
+            "links:manage": "gestionar enlaces",
+            "claims:view": "ver reclamaciones",
+            "claims:manage": "gestionar reclamaciones",
+            "activity:view": "ver la actividad"
+        },
+        "limits": {
+            "limit": "Límite entre todos",
+            "defaultQuota": "Espacio por persona",
+            "quota": "Espacio",
+            "maxFile": "Fichero más grande",
+            "maxLinks": "Enlaces abiertos",
+            "empty": "Sin poner",
+            "none": "Sin límite",
+            "everybody": "El de todos",
+            "unsaid": "sin poner",
+            "next": "Vacío: el de todos",
+            "without": "Vacío: sin límite",
+            "inherited": "Vacío: {{value}}"
         },
         "storage": {
             "tab": "Espacio",
@@ -440,37 +554,66 @@
             "warning": "El disco se llenaría antes de llegar a este límite.",
             "down": "El almacén no responde.",
             "limit": "Límite entre todos",
-            "defaultQuota": "Espacio por persona",
-            "hint": "Para quien no tenga uno propio.",
-            "save": "Guardar"
+            "each": "Por persona",
+            "hint": "Para quien no tenga otra cosa, ni suya ni de un perfil."
         },
-        "access": {
-            "tab": "Acceso",
-            "role": "Rol {{name}}",
-            "nobody": "Nadie todavía.",
-            "add": "Añadir a alguien",
-            "search": "Correo o nombre",
-            "readonly": "Solo puedes verlo. Los permisos los cambia un administrador de Bia.",
-            "use": {
-                "title": "Puede usar Vitral",
-                "text": "Sube y descarga sus propios ficheros."
+        "links": {
+            "tab": "Enlaces",
+            "none": "Nadie está compartiendo nada.",
+            "state": "Se cierra",
+            "paused": "En pausa: su dueño no puede compartir",
+            "closeOne": "Cerrar el enlace {{name}}",
+            "reason": "Motivo (opcional)",
+            "reasonHint": "Lo lee quien creó el enlace.",
+            "close": {
+                "title": "Cerrar el enlace",
+                "text": "«{{title}}», de {{name}}, dejará de abrirse para siempre. Sus ficheros no se tocan.",
+                "confirm": "Cerrar el enlace"
             },
-            "configure": {
-                "title": "Puede administrar",
-                "text": "Además, ve a las personas y cambia los límites. No ve los ficheros de nadie."
-            },
-            "revoke": {
-                "label": "Quitar a {{name}}",
-                "title": "Quitar el permiso",
-                "text": "{{name}} dejará de tenerlo en menos de un minuto. Sus ficheros no se borran.",
-                "confirm": "Quitar",
-                "cancel": "Cancelar"
+            "closeAll": {
+                "title": "Cerrar todos sus enlaces",
+                "text": "Los enlaces de {{name}} dejarán de abrirse para siempre: {{count}}. Sus ficheros no se tocan.",
+                "confirm": "Cerrar todos"
             }
         },
-        "sharing": {
-            "title": "Quitar el permiso de compartir",
-            "text": "Se cerrarán los enlaces de {{name}}, y no se podrán volver a abrir: {{count}}.",
-            "confirm": "Quitar"
+        "activity": {
+            "tab": "Actividad",
+            "none": "Todavía no ha cambiado nada.",
+            "somebody": "Alguien, fuera de Vitral,",
+            "actions": {
+                "claim": {
+                    "decide": {
+                        "accept": "{{actor}} aceptó la reclamación de «{{title}}», de {{target}}",
+                        "reject": "{{actor}} rechazó la reclamación de «{{title}}», de {{target}}"
+                    },
+                    "unblock": "{{actor}} dejó que se compartan de nuevo los ficheros de «{{title}}», de {{target}}"
+                },
+                "limits": {
+                    "update": "{{actor}} cambió el espacio de todos"
+                },
+                "link": {
+                    "close": "{{actor}} cerró el enlace «{{title}}», de {{target}}"
+                },
+                "member": {
+                    "update": "{{actor}} cambió los perfiles de {{target}}"
+                },
+                "person": {
+                    "limits": "{{actor}} cambió los límites de {{target}}",
+                    "links": "{{actor}} cerró todos los enlaces de {{target}}: {{count}}"
+                },
+                "profile": {
+                    "create": "{{actor}} creó el perfil {{profile}}",
+                    "delete": "{{actor}} borró el perfil {{profile}}",
+                    "limits": "{{actor}} cambió el nombre o los límites del perfil {{profile}}",
+                    "update": "{{actor}} cambió lo que da el perfil {{profile}}"
+                }
+            }
+        },
+        "errors": {
+            "bia": "Bia no responde. Los perfiles se pueden ver, pero no cambiar.",
+            "session": "Tu sesión de Bia ha terminado. Cierra sesión y vuelve a entrar para cambiar los perfiles.",
+            "covered": "No se ha cambiado: hay permisos que tú no tienes, y no se pueden dar ni quitar.",
+            "last": "No puedes quitarte a ti la administración. Tiene que hacerlo otra persona que administre."
         }
     },
     "ll": {
@@ -534,7 +677,7 @@
     "shares": {
         "title": "Compartidos",
         "text": "Enlaces que abre cualquiera que los tenga, sin cuenta. Enseñan lo que había al crearlos: lo nuevo no entra solo.",
-        "off": "Quien administra Vitral ha quitado a tu cuenta el permiso de compartir.",
+        "off": "Tu cuenta no puede compartir ahora. Tus enlaces no se abren, y volverán si te lo permiten de nuevo.",
         "share": "Compartir",
         "new": "Compartir con un enlace",
         "change": "Cambiar el enlace",
@@ -632,8 +775,8 @@
         "errors": {
             "NOTHING_TO_SHARE": "No hay ningún fichero que se pueda compartir.",
             "SHARE_CLOSED": "Quien administra Vitral ha cerrado este enlace, y ya no se puede cambiar.",
-            "SHARING_OFF": "Quien administra Vitral ha quitado a tu cuenta el permiso de compartir.",
-            "TOO_MANY_FILES": "Son demasiados ficheros para un enlace: caben 10.000. Comparte una subcarpeta."
+            "TOO_MANY_FILES": "Son demasiados ficheros para un enlace: caben 10.000. Comparte una subcarpeta.",
+            "TOO_MANY_LINKS": "Ya tienes tantos enlaces abiertos como tu cuenta permite. Cierra alguno antes."
         }
     },
     "shared": {

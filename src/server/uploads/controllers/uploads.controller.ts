@@ -112,7 +112,8 @@ export class UploadsController implements IHTTPController {
             {
                 method: EHTTPMethod.POST,
                 action: this.create.bind(this),
-                middlewares: { before: [new ValidateBody(CREATE)] },
+                // What was already going can finish
+                middlewares: { before: [guard.can('uploads:manage'), new ValidateBody(CREATE)] },
             },
             {
                 method: EHTTPMethod.POST,

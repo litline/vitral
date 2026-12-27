@@ -12,14 +12,6 @@
         "email": {
             "type": "string"
         },
-        "quota": {
-            "type": [
-                "integer",
-                "null"
-            ],
-            "format": "int64",
-            "description": "Its own limit. `null`: the default one"
-        },
         "used": {
             "type": "integer",
             "format": "int64"
@@ -33,22 +25,43 @@
             "type": "string",
             "format": "date-time"
         },
-        "canShare": {
-            "type": "boolean"
-        },
         "shares": {
             "type": "integer",
             "description": "Links that are open"
+        },
+        "profiles": {
+            "type": "array",
+            "description": "Names of its profiles",
+            "items": {
+                "type": "string"
+            }
+        },
+        "own": {
+            "description": "What was said only for this person",
+            "allOf": [
+                {
+                    "$ref": "./limits.model.json"
+                }
+            ]
+        },
+        "limits": {
+            "description": "The ones that count",
+            "allOf": [
+                {
+                    "$ref": "./limits.model.json"
+                }
+            ]
         }
     },
     "required": [
         "id",
         "name",
-        "quota",
         "used",
         "files",
         "lastSeenAt",
-        "canShare",
-        "shares"
+        "shares",
+        "profiles",
+        "own",
+        "limits"
     ]
 }

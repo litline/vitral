@@ -65,7 +65,7 @@ export class FileTable {
 
     /** What is not prepared yet is not shared */
     protected readonly shareable = computed(
-        () => this.session.me()?.canShare && this.selected().every(({ ready }) => ready),
+        () => this.session.canShare() && this.selected().every(({ ready }) => ready),
     );
 
     protected isSelected({ id }: VitralFile) {

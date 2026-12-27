@@ -6,6 +6,7 @@ import {
     Claim,
     ClaimReceipt,
     ClaimStatus,
+    Permission,
     Share,
     ShareChanges,
     ShareCheck,
@@ -25,6 +26,7 @@ import { SharedController } from './controllers/shared.controller';
 import { SharesController } from './controllers/shares.controller';
 import { SharingAdminController } from './controllers/sharing-admin.controller';
 import { ClaimService } from './services/claim.service';
+import { LinkService } from './services/link.service';
 import { ShareService } from './services/share.service';
 import { SharedService } from './services/shared.service';
 
@@ -40,7 +42,11 @@ describe('Sharing', () => {
     let folder: string;
     const tags = { music: 0, live: 0 };
     const permissions = vi.fn();
+    const limitsOf = vi.fn();
+    const note = vi.fn();
     const connect = vi.fn();
+    /** What Ada can not do */
+    let closed: Permission[];
     const logger = getLoggerService();
 
     const add = (number: number, tagIds: number[] = [tags.music], more: { owner?: string; ready?: boolean } = {}) =>
@@ -84,6 +90,8 @@ describe('Sharing', () => {
     });
     afterAll(() => database.close());
     beforeEach(async () => {
+        closed = [];
+        note.mockReset();
         await database.query('truncate users cascade');
         await addPeople(database);
         const tagService = new TagService(database);
@@ -96,18 +104,24 @@ describe('Sharing', () => {
         await add(1);
         await add(2, [tags.music, tags.live]);
 
-        permissions.mockResolvedValue({ use: true, configure: false });
+        permissions.mockResolvedValue(new Set(['use', 'sharing:manage']));
+        limitsOf.mockResolvedValue({ quota: 100, maxFile: null, maxLinks: null });
         connect.mockResolvedValue('answer');
-        const shares = new ShareService(database, environment);
+        const shares = new ShareService(database, { limitsOf }, environment);
         claims = new ClaimService(database, environment);
         ({ call } = await serve({
             path: '',
             routes: [],
             subControllers: [
-                new SharesController(shares, getGuard(), logger),
+                new SharesController(shares, getGuard(closed), logger),
                 new SharedController(new SharedService(database, { permissions }, { connect }, environment), claims),
                 new ClaimsController(claims),
-                new SharingAdminController(claims, shares, getGuard(), logger),
+                new SharingAdminController(
+                    claims,
+                    new LinkService(database, { permissions }),
+                    { note },
+                    getGuard(closed),
+                ),
             ],
         }));
     });
@@ -363,7 +377,7 @@ describe('Sharing', () => {
 
         it('should close when its owner can not use Vitral', async () => {
             const link = await share();
-            permissions.mockResolvedValue({ use: false, configure: false });
+            permissions.mockResolvedValue(new Set(['use']));
 
             await expect(open(link)).resolves.toMatchObject({ status: 404 });
             expect(permissions).toHaveBeenCalledWith(ADA);
@@ -464,29 +478,113 @@ describe('Sharing', () => {
     });
 
     describe('who can share', () => {
-        it('should close the links of who can not anymore, and not open them again', async () => {
+        it('should not open the links of who can not now, and open them again when it can', async () => {
             const link = await share();
-            const allow = (allowed: boolean, person = ADA) =>
-                call('PUT', `/admin/people/${person}/sharing`, { allowed });
-            const people = async () => (await new PeopleService(database).list()).find((one) => one.id === ADA);
-            await expect(people()).resolves.toMatchObject({ canShare: true, shares: 1 });
-
-            await expect(allow(false)).resolves.toMatchObject({ status: 204 });
-            await expect(people()).resolves.toMatchObject({ canShare: false, shares: 0 });
+            permissions.mockResolvedValue(new Set(['use']));
             await expect(open(link)).resolves.toMatchObject({ status: 404 });
-            await expect(
+            await expect(call('GET', '/admin/links')).resolves.toMatchObject({ body: [{ paused: true }] });
+
+            permissions.mockResolvedValue(new Set(['use', 'sharing:manage']));
+            await expect(open(link)).resolves.toMatchObject({ status: 200 });
+        });
+
+        it('should let who can not anymore see and close its links, and nothing else', async () => {
+            const link = await share();
+            closed.push('sharing:manage');
+
+            const refused = [
                 call('POST', '/shares', { title: 'a', password: null, expiresAt: null, folderId: folder }),
-            ).resolves.toMatchObject({ status: 409, body: { code: 'SHARING_OFF' } });
+                call('POST', '/shares/check', { folderId: folder }),
+                call('PATCH', `/shares/${link.id}`, { note: 'a' }),
+                call('PATCH', `/shares/${link.id}/files`, { add: [id(1)] }),
+            ];
+            for (const { status } of await Promise.all(refused)) {
+                expect(status).toBe(403);
+            }
+            await expect(call('GET', '/shares')).resolves.toMatchObject({ body: [{ id: link.id }] });
+            await expect(call('DELETE', `/shares/${link.id}`)).resolves.toMatchObject({ status: 204 });
+        });
 
-            await allow(true);
+        it('should have a limit of links that open', async () => {
+            limitsOf.mockResolvedValue({ quota: 100, maxFile: null, maxLinks: 1 });
+            const link = await share({ expiresAt: inDays(1) });
+            const another = () =>
+                call('POST', '/shares', { title: 'a', password: null, expiresAt: null, folderId: folder });
+            await expect(another()).resolves.toMatchObject({ status: 409, body: { code: 'TOO_MANY_LINKS' } });
+
+            // The ones that ended do not count
+            await database.query(`update shares set expires_at = now() where id = $1`, [link.id]);
+            await expect(another()).resolves.toMatchObject({ status: 201 });
+            await expect(another()).resolves.toMatchObject({ status: 409 });
+        });
+    });
+
+    describe('links of everybody', () => {
+        it('should show them without saying how to open them', async () => {
+            const link = await share({ password: 'open sesame', expiresAt: inDays(1) });
+            await opened(link, 'open sesame');
+
+            const { body } = await call('GET', '/admin/links');
+            expect(body).toStrictEqual([
+                {
+                    id: link.id,
+                    title: 'Ariete',
+                    owner: { id: ADA, name: 'Ada' },
+                    files: 2,
+                    size: 40,
+                    createdAt: expect.any(String),
+                    expiresAt: expect.any(String),
+                    expired: false,
+                    paused: false,
+                    hasPassword: true,
+                    opened: 1,
+                    openedAt: expect.any(String),
+                },
+            ]);
+        });
+
+        it('should close one for ever, and its owner knows why', async () => {
+            const link = await share();
+            const close = () => call('POST', `/admin/links/${link.id}/close`, { reason: ' Too much ' });
+
+            await expect(close()).resolves.toMatchObject({ status: 204 });
+            await expect(close()).resolves.toMatchObject({ status: 404 });
             await expect(open(link)).resolves.toMatchObject({ status: 404 });
-            await expect(call('GET', '/shares')).resolves.toMatchObject({ body: [{ closed: { by: 'admin' } }] });
+            await expect(call('GET', '/shares')).resolves.toMatchObject({
+                body: [{ closed: { by: 'admin', reason: 'Too much' } }],
+            });
             await expect(call('PATCH', `/shares/${link.id}`, { note: 'a' })).resolves.toMatchObject({
                 status: 409,
                 body: { code: 'SHARE_CLOSED' },
             });
-            await expect(allow(true, id(9))).resolves.toMatchObject({ status: 404 });
-            expect(logger.audit).toHaveBeenCalledWith('sharing.update', { user: ADA, target: ADA, allowed: false });
+            expect(note).toHaveBeenCalledExactlyOnceWith({
+                actor: ADA,
+                action: 'link.close',
+                target: ADA,
+                details: { link: link.id, title: 'Ariete' },
+            });
+        });
+
+        it('should close all the ones of someone', async () => {
+            await share();
+            await share();
+
+            await expect(call('POST', `/admin/people/${ADA}/links`, {})).resolves.toMatchObject({ status: 204 });
+            await expect(call('GET', '/admin/links')).resolves.toMatchObject({ body: [] });
+            expect(note).toHaveBeenCalledWith(
+                expect.objectContaining({ action: 'person.links', target: ADA, details: { count: 2 } }),
+            );
+        });
+
+        it('should ask for the permission of each part', async () => {
+            closed.push('links:manage', 'claims:manage');
+
+            await expect(call('GET', '/admin/links')).resolves.toMatchObject({ status: 200 });
+            await expect(call('GET', '/admin/claims')).resolves.toMatchObject({ status: 200 });
+            for (const path of [`links/${id(9)}/close`, `people/${ADA}/links`, `claims/${id(9)}/decision`]) {
+                await expect(call('POST', `/admin/${path}`, {})).resolves.toMatchObject({ status: 403 });
+            }
+            await expect(call('DELETE', `/admin/claims/${id(9)}/block`)).resolves.toMatchObject({ status: 403 });
         });
     });
 

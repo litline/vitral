@@ -1,0 +1,35 @@
+:host {
+    display: grid;
+    justify-items: start;
+    gap: var(--ll-space-lg);
+    max-width: 860px;
+    margin-top: 22px;
+
+    > * {
+        justify-self: stretch;
+    }
+
+    > [ll-button] {
+        justify-self: start;
+    }
+}
+
+h2,
+p,
+ol {
+    margin: 0;
+}
+
+ol {
+    padding: 0;
+    list-style: none;
+}
+
+li {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 14px;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--ll-seam);
+}

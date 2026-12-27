@@ -132,11 +132,11 @@ describe('Sharing', () => {
         });
 
         it('should say what the API refuses', async () => {
-            api.shares.create.mockRejectedValue({ code: 'SHARING_OFF' });
+            api.shares.create.mockRejectedValue({ code: 'TOO_MANY_LINKS' });
             const screen = await open({ folder: PHOTOS });
             await screen.press('Crear enlace');
 
-            expect(screen.text()).toContain('ha quitado a tu cuenta');
+            expect(screen.text()).toContain('Ya tienes tantos enlaces abiertos');
         });
     });
 
@@ -293,11 +293,11 @@ describe('Sharing', () => {
         });
 
         it('should say when there is nothing, and when sharing is not allowed', async () => {
-            api.me.mockResolvedValue({ ...ADA_ME, canShare: false });
+            api.me.mockResolvedValue({ ...ADA_ME, permissions: ['use'] });
             const screen = await render(Shares);
 
             expect(screen.text()).toContain('No compartes nada');
-            expect(screen.text()).toContain('ha quitado a tu cuenta');
+            expect(screen.text()).toContain('Tu cuenta no puede compartir ahora');
         });
     });
 });

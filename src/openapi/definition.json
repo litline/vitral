@@ -155,17 +155,32 @@
         "/api/admin/people": {
             "$ref": "./admin/paths/people.path.json"
         },
-        "/api/admin/people/{id}/quota": {
-            "$ref": "./admin/paths/quota.path.json"
+        "/api/admin/people/{id}/limits": {
+            "$ref": "./admin/paths/person-limits.path.json"
         },
-        "/api/admin/people/{id}/sharing": {
-            "$ref": "./admin/paths/sharing.path.json"
+        "/api/admin/people/{id}/permissions": {
+            "$ref": "./admin/paths/person-permissions.path.json"
+        },
+        "/api/admin/people/{id}/links": {
+            "$ref": "./admin/paths/person-links.path.json"
         },
         "/api/admin/storage": {
             "$ref": "./admin/paths/storage.path.json"
         },
         "/api/admin/access": {
             "$ref": "./admin/paths/access.path.json"
+        },
+        "/api/admin/profiles/{name}": {
+            "$ref": "./admin/paths/profile.path.json"
+        },
+        "/api/admin/links": {
+            "$ref": "./admin/paths/links.path.json"
+        },
+        "/api/admin/links/{id}/close": {
+            "$ref": "./admin/paths/link.path.json"
+        },
+        "/api/admin/activity": {
+            "$ref": "./admin/paths/activity.path.json"
         },
         "/api/admin/claims": {
             "$ref": "./shares/paths/claims.path.json"

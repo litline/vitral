@@ -51,18 +51,19 @@ export class MeController implements IHTTPController {
 
     public async get(_request: Request, response: Response) {
         const user = currentUser(response);
-        const [permissions, quota, settings] = await Promise.all([
+        const [permissions, { limit, used, maxFile, maxLinks }, settings] = await Promise.all([
             this.accessService.permissions(user.id),
             this.quotaService.of(user.id),
             this.peopleService.settings(user.id),
         ]);
         const me: Me = {
             ...user,
-            permissions,
-            quota,
+            permissions: [...permissions],
+            quota: { limit, used },
+            limits: { maxFile, maxLinks },
             ...settings,
             authUrl: this.environment.authUrl,
-            ...(permissions.configure && { pendingClaims: await this.claimService.pending() }),
+            ...(permissions.has('claims:view') && { pendingClaims: await this.claimService.pending() }),
         };
 
         await new HTTPResponse(me, {}).reply(response);

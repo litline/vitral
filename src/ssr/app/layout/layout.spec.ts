@@ -121,7 +121,7 @@ describe('Layout', () => {
     });
 
     it('should explain that it has no permission, and let it log out', async () => {
-        api.me.mockResolvedValue({ ...ADA_ME, permissions: { use: false, configure: false } });
+        api.me.mockResolvedValue({ ...ADA_ME, permissions: [] });
         const element = await render();
 
         expect(element.textContent).toContain('ada@example.com');

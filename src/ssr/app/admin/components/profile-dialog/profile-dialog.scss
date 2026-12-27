@@ -1,0 +1,27 @@
+h3,
+p {
+    margin: 0;
+}
+
+section {
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.profile__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    min-height: 44px;
+
+    > :first-child {
+        flex: 1 1 150px;
+    }
+}
+
+.profile__delete {
+    margin-inline-end: auto;
+}

@@ -9,7 +9,7 @@ import { DatabaseTokens, IDatabase } from '../../crosscutting/database';
 
 import { hashKey, newKey } from '../functions/keys.function';
 import { OPEN, VISIBLE } from '../functions/visible-files.function';
-import { IClaimService } from '../interfaces/claim.service.interface';
+import { IClaimedLink, IClaimService } from '../interfaces/claim.service.interface';
 
 /** Any number, the same in every server */
 const LOCK = 8_471_327;
@@ -142,9 +142,10 @@ export class ClaimService implements IClaimService {
     }
 
     public async decide(id: string, { accept, answer }: ClaimDecision) {
-        await this.database.transaction(async (transaction) => {
-            const [claim] = await transaction.query<{ state: string; share: string }>(
-                'select state, share_id as share from claims where id = $1 for update',
+        return this.database.transaction(async (transaction) => {
+            const [claim] = await transaction.query<IClaimedLink & { state: string; share: string }>(
+                `select c.state, share_id as share, owner_id as owner, title
+                 from claims c join shares on shares.id = share_id where c.id = $1 for update of c`,
                 [id],
             );
 
@@ -161,8 +162,10 @@ export class ClaimService implements IClaimService {
                 [id, accept ? 'accepted' : 'rejected', answer.trim(), accept],
             );
 
+            const { owner, title } = claim;
+
             if (!accept) {
-                return;
+                return { owner, title };
             }
 
             const [named] = await transaction.query('select from claim_files where claim_id = $1 limit 1', [id]);
@@ -177,18 +180,23 @@ export class ClaimService implements IClaimService {
                  where id = $1 and closed_at is null`,
                 [claim.share, answer.trim()],
             );
+
+            return { owner, title };
         });
     }
 
     public async unblock(id: string) {
-        const rows = await this.database.query(
-            'update claims set blocking = false where id = $1 and blocking returning id',
+        const [link] = await this.database.query<IClaimedLink>(
+            `update claims set blocking = false from shares
+             where claims.id = $1 and blocking and shares.id = share_id returning owner_id as owner, title`,
             [id],
         );
 
-        if (!rows.length) {
+        if (!link) {
             throw notFound('Claim');
         }
+
+        return link;
     }
 
     public async clean() {

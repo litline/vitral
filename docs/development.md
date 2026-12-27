@@ -12,7 +12,7 @@ To start it locally, see [Quick start](../README.md#quick-start).
 | `start:transfer`            | Builds and runs the transfer service                                        |
 | `start:quic`                | Compiles and runs the transfer service of the app. Needs Rust               |
 | `dev:up` / `dev:setup`      | PostgreSQL and Block IO, and the OAuth2 clients of Vitral                   |
-| `grant-access -- <account>` | That account can enter and administrate                                     |
+| `grant-access -- <account>` | Creates the profiles in Keto, and that account administrates                |
 | `build`                     | Contract, `dist/vitral` (browser and server) and `dist/transfer`            |
 | `build:app`                 | Installers of the app in `dist/app`. Needs Docker                           |
 | `start:prod`                | Runs the build                                                              |

@@ -11,6 +11,21 @@
             "format": "int64",
             "description": "Bytes of whoever does not have its own limit"
         },
+        "maxFile": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "format": "int64",
+            "description": "Bytes of the biggest file, of whoever does not have its own limit"
+        },
+        "maxLinks": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "Links open at once, of whoever does not have its own limit"
+        },
         "used": {
             "type": "integer",
             "format": "int64",
@@ -30,6 +45,8 @@
     "required": [
         "limit",
         "defaultQuota",
-        "used"
+        "used",
+        "maxFile",
+        "maxLinks"
     ]
 }

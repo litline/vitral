@@ -1,14 +1,19 @@
-import { Access } from '../../../package';
+import { Permission, Profile } from '../../../package';
 
-export interface IPermissions {
-    /** Can enter */
-    use: boolean;
-    /** Can administrate */
-    configure: boolean;
+/** Who has what, as it is in Keto */
+export interface IAccessState {
+    application: string;
+    profiles: Pick<Profile, 'members' | 'name' | 'permissions'>[];
+    /** What is given to somebody without a profile */
+    others: { subject: string; permissions: Permission[] }[];
 }
 
 export interface IAccessService {
-    permissions(userId: string): Promise<IPermissions>;
-    /** Which roles give each permission and who has them. `names`: of the people we know */
-    get(names: Map<string, string>): Promise<Access>;
+    /** Everything someone can do: nothing without `use`, and all of it with `configure` */
+    permissions(userId: string): Promise<ReadonlySet<Permission>>;
+    /** Names of the profiles that someone has directly */
+    profiles(userId: string): Promise<string[]>;
+    state(): Promise<IAccessState>;
+    /** Something has changed: what is remembered is of no use */
+    forget(): void;
 }

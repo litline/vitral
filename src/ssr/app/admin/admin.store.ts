@@ -1,67 +1,167 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 
-import { Access, AccessMember, AccessRole, Claim, ClaimDecision, Person, Storage, StorageUpdate } from '@package';
+import { TranslocoService } from '@jsverse/transloco';
+
+import { ApplicationMember, ApplicationProfileSave } from '@litline/bia';
+
+import {
+    Access,
+    AdminLink,
+    Claim,
+    ClaimDecision,
+    Limits,
+    Permission,
+    Person,
+    Profile,
+    ProfileUpdate,
+    Storage,
+    StorageUpdate,
+} from '@package';
 
 import { CommonTokens } from '@common/common.tokens';
 import { SessionStore } from '@common/stores/session.store';
 
 import { BIA } from './bia.token';
+import { accessError } from './functions/access-error.function';
+import { IMember } from './interfaces/member.interface';
 
-type Permission = Access['permissions'][number];
-type Tuple = {
-    namespace: string;
-    object: string;
-    relation: string;
-    subjectId?: string;
-    subjectSet?: { namespace: string; object: string; relation: string };
-};
+/** The profiles that `scripts/grant-access.mjs` creates */
+const USUAL = ['user', 'no-links', 'read-only', 'moderation', 'support', 'admin'];
 
-/** Role that gives each permission. `npm run dev:setup` creates the same ones */
-const ROLES: Record<string, string> = { use: 'user', configure: 'admin' };
-
+/** What the administration shows. Who can do what is changed in Bia, with the session of who administrates */
 @Injectable()
 export class AdminStore {
     private readonly api = inject(CommonTokens.API);
     private readonly session = inject(SessionStore);
-    private readonly bia = inject(BIA)(this.session.me()?.authUrl ?? '');
+    private readonly transloco = inject(TranslocoService);
+    private readonly bia = inject(BIA)(this.session.me()?.authUrl ?? '').applications;
 
-    public readonly people = signal<Person[]>([]);
+    private readonly people = signal<Person[]>([]);
+    /** The only ones with the name of who has never entered */
+    private readonly known = signal<ApplicationMember[]>([]);
+
     /** The ones that wait, first */
     public readonly claims = signal<Claim[]>([]);
     public readonly pending = computed(() => this.claims().filter(({ state }) => state === 'open').length);
+    public readonly links = signal<AdminLink[]>([]);
     public readonly storage = signal<Storage | undefined>(undefined);
     public readonly access = signal<Access | undefined>(undefined);
-    /** Only administrators of Bia can give and take permissions */
-    public readonly grants = signal(false);
+    public readonly profiles = computed(() => this.access()?.profiles ?? []);
+    /** Text of why Bia does not answer. Everything can be seen, but not who can do what changed */
+    public readonly failure = signal<string | undefined>(undefined);
 
+    /** Whoever has entered, and whoever could */
+    public readonly members = computed<IMember[]>(() => {
+        const entered = this.people().map((person) => ({
+            id: person.id,
+            name: person.name,
+            profiles: person.profiles,
+            person,
+        }));
+        const seen = new Set(entered.map(({ id }) => id));
+        const waiting = new Map<string, IMember>();
+
+        for (const { name, members } of this.profiles()) {
+            for (const { id, kind } of members) {
+                if (kind === 'user' && !seen.has(id)) {
+                    const member = waiting.get(id) ?? { id, name: this.nameOf(id), profiles: [] };
+
+                    waiting.set(id, { ...member, profiles: [...member.profiles, name] });
+                }
+            }
+        }
+
+        return [...entered, ...waiting.values()];
+    });
+
+    /** Only what it can see */
     public async load() {
-        const [people, storage, access, claims] = await Promise.all([
-            this.api.admin.people(),
-            this.api.admin.storage(),
-            this.api.admin.access(),
-            this.api.admin.claims(),
+        const ask = <T>(permission: Permission, call: () => Promise<T>) =>
+            this.session.can(permission) ? call() : undefined;
+        const [people, access, storage, links, claims] = await Promise.all([
+            ask('people:view', () => this.api.admin.people()),
+            ask('people:view', () => this.api.admin.access()),
+            ask('storage:view', () => this.api.admin.storage()),
+            ask('links:view', () => this.api.admin.links()),
+            ask('claims:view', () => this.api.admin.claims()),
         ]);
 
-        this.people.set(people);
-        this.storage.set(storage);
+        this.people.set(people ?? []);
         this.access.set(access);
-        this.claims.set(claims);
-        this.grants.set(
-            await this.bia.me
-                .get()
-                .then(({ admin }) => admin)
-                .catch(() => false),
+        this.storage.set(storage);
+        this.links.set(links ?? []);
+        this.claims.set(claims ?? []);
+        await this.meet();
+    }
+
+    /** Its title, the usual one when it comes with Vitral, or its name */
+    public titleOf(name: string) {
+        const { title } = this.profiles().find((profile) => profile.name === name) ?? {};
+
+        return (
+            title ?? (USUAL.includes(name) ? this.transloco.translate<string>(`admin.profiles.names.${name}`) : name)
         );
     }
 
-    public async setQuota({ id }: Person, quota: number | null) {
-        await this.api.admin.setQuota(id, quota);
+    /** The identity when nobody knows it */
+    public nameOf(id: string) {
+        return (
+            this.people().find((person) => person.id === id)?.name ??
+            this.known().find((member) => member.id === id)?.name ??
+            id
+        );
+    }
+
+    /** Accounts of Bia, by the start of the email or the name */
+    public search(text: string) {
+        return this.bia.search(this.access()!.application, text);
+    }
+
+    public permissionsOf(id: string) {
+        return this.api.admin.permissions(id);
+    }
+
+    public async setProfiles(id: string, profiles: string[]) {
+        await this.bia.saveMember(this.access()!.application, id, { profiles });
+        await this.reread();
+        await this.meet();
+    }
+
+    public async setLimits(id: string, limits: Limits) {
+        await this.api.admin.setLimits(id, limits);
         this.people.set(await this.api.admin.people());
     }
 
-    public async setSharing({ id }: Person, allowed: boolean) {
-        await this.api.admin.setSharing(id, allowed);
-        this.people.set(await this.api.admin.people());
+    /** What it gives is of Bia, and the rest of Vitral: `update` is missing when it has not changed */
+    public async saveProfile(name: string, gives: ApplicationProfileSave, update?: ProfileUpdate) {
+        await this.bia.saveProfile(this.access()!.application, name, gives);
+
+        try {
+            if (update) {
+                await this.api.admin.updateProfile(name, update);
+            }
+        } finally {
+            await this.reread();
+        }
+    }
+
+    public async deleteProfile({ name }: Profile) {
+        await this.bia.deleteProfile(this.access()!.application, name);
+        await this.reread();
+    }
+
+    public async closeLink({ id }: AdminLink, reason: string) {
+        try {
+            await this.api.admin.closeLink(id, reason);
+        } finally {
+            // Also when it was closed already
+            this.links.set(await this.api.admin.links());
+        }
+    }
+
+    public async closeLinksOf(id: string, reason: string) {
+        await this.api.admin.closeLinksOf(id, reason);
+        await this.load();
     }
 
     public decide({ id }: Claim, decision: ClaimDecision) {
@@ -78,38 +178,42 @@ export class AdminStore {
         this.storage.set(await this.api.admin.storage());
     }
 
-    /** Accounts of Bia, by the start of the email or the name */
-    public search(text: string) {
-        return this.bia.admin.access.search(text);
+    public activity(before?: number) {
+        return this.api.admin.activity(before);
     }
 
-    public async grant({ name, relation, roles }: Permission, identity: string) {
-        const application = this.access()!.application;
-        const role = `${application}-${ROLES[name]}`;
-        const tuples: Tuple[] = [{ namespace: 'Role', object: role, relation: 'members_user', subjectId: identity }];
-
-        // The first one: the role does not give the permission yet
-        if (!roles.some((other) => other.name === role)) {
-            tuples.push({
-                namespace: 'Application',
-                object: application,
-                relation,
-                subjectSet: { namespace: 'Role', object: role, relation: '' },
-            });
+    /** Vitral remembers for a moment what Keto says: it has to know that it has changed, and who did it */
+    private async reread() {
+        try {
+            this.access.set(await this.api.admin.refreshAccess());
+        } catch (error) {
+            // It has just taken away its own permission: it was done, and there is nothing else to see
+            if ((error as { status?: number }).status !== 403) {
+                throw error;
+            }
         }
 
-        await this.bia.admin.keto.relationTuples.patch(tuples.map((tuple) => ({ action: 'insert', tuple })));
-        this.access.set(await this.api.admin.access());
+        await this.session.refresh();
+
+        if (this.session.can('people:view')) {
+            this.people.set(await this.api.admin.people());
+        }
     }
 
-    public async revoke({ name }: AccessRole, { id }: AccessMember) {
-        await this.bia.admin.keto.relationTuples.patch([
-            {
-                action: 'delete',
-                tuple: { namespace: 'Role', object: name, relation: 'members_user', subjectId: id },
-            },
-        ]);
-        this.access.set(await this.api.admin.access());
+    /** Asks Bia for the names, which also says whether it is there */
+    private async meet() {
+        const { application } = this.access() ?? {};
+
+        if (!application || !this.session.can('members')) {
+            return;
+        }
+
+        try {
+            this.known.set(await this.bia.members(application));
+            this.failure.set(undefined);
+        } catch (error) {
+            this.failure.set(accessError(error));
+        }
     }
 
     private async changeClaims(work: () => Promise<void>) {

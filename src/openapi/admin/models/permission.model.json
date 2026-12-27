@@ -1,0 +1,20 @@
+{
+    "type": "string",
+    "description": "Something that can be done. The ones with an area are given apart; `use` is the door to all of them, `configure` includes everything and `members` is to give and take profiles",
+    "enum": [
+        "use",
+        "configure",
+        "members",
+        "uploads:manage",
+        "sharing:manage",
+        "people:view",
+        "people:manage",
+        "storage:view",
+        "storage:manage",
+        "links:view",
+        "links:manage",
+        "claims:view",
+        "claims:manage",
+        "activity:view"
+    ]
+}

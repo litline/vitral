@@ -1,93 +1,201 @@
 import { inject, injectable } from 'inversify';
 
-import { Access, AccessMember, AccessRole } from '../../../package';
+import { Area, AREAS, Permission, Profile } from '../../../package';
 
 import { CommonTokens, IEnvironmentService } from '../../crosscutting/common';
 import { unavailable } from '../../crosscutting/common/errors/http-error';
 
-import { IAccessService, IPermissions } from '../interfaces/access.service.interface';
+import { APPLICATION_PERMISSIONS, AREA_PERMISSIONS, PERMISSIONS } from '../consts/permissions.const';
+import { IAccessService, IAccessState } from '../interfaces/access.service.interface';
 
 interface ITuple {
+    namespace: string;
+    object: string;
+    relation: string;
     subject_id?: string;
-    subject_set?: { namespace: string; object: string };
+    subject_set?: { namespace: string; object: string; relation: string };
 }
 
-const PERMISSIONS = ['use', 'configure'] as const;
+interface IKnown {
+    permissions: ReadonlySet<Permission>;
+    profiles: string[];
+}
 
 /** How long a permission is remembered. Taking it away takes this much to be noticed */
 const MEMORY = 30_000;
+/** Most checks Keto accepts in one call, by default */
+const BATCH = 10;
+
+const MEMBERS = 'members_user';
 
 /**
- * Permissions, which live in Keto. We only read them: whoever can write there can do anything in every application,
- * so they are changed in Bia, with the session of who does it
+ * Permissions, which live in Keto: `Application:vitral` for the ones of all of it, `Resource:vitral/<area>` for each
+ * part, and the profiles, which are the roles `Role:vitral/<profile>`. We only read them: whoever can write there can
+ * do anything in every application, so they are changed in Bia, with the session of who does it
  */
 @injectable()
 export class AccessService implements IAccessService {
-    private readonly known = new Map<string, { until: number; permissions: Promise<IPermissions> }>();
+    private readonly known = new Map<string, { until: number; answer: Promise<IKnown> }>();
 
     constructor(
         @inject(CommonTokens.IEnvironmentService)
         private readonly environment: Pick<IEnvironmentService, 'ketoApplication' | 'ketoReadUrl'>,
     ) {}
 
-    public permissions(userId: string): Promise<IPermissions> {
+    public async permissions(userId: string) {
+        return (await this.remember(userId)).permissions;
+    }
+
+    public async profiles(userId: string) {
+        return (await this.remember(userId)).profiles;
+    }
+
+    public forget() {
+        this.known.clear();
+    }
+
+    public async state(): Promise<IAccessState> {
+        const application = this.environment.ketoApplication;
+        const [whole, ...areas] = await Promise.all([
+            this.tuples({ namespace: 'Application', object: application }),
+            ...Object.keys(AREAS).map((area) =>
+                this.tuples({ namespace: 'Resource', object: `${application}/${area}` }),
+            ),
+        ]);
+        const profiles = new Map<string, Set<Permission>>();
+        const others = new Map<string, Set<Permission>>();
+
+        for (const tuple of [...whole, ...areas.flat()]) {
+            const given = this.given(tuple);
+            const profile = this.profileOf(tuple);
+            const [held, name] = profile ? [profiles, profile] : [others, this.subjectOf(tuple)];
+
+            if (given.length) {
+                held.set(name, new Set([...(held.get(name) ?? []), ...given]));
+            }
+        }
+
+        return {
+            application,
+            profiles: await Promise.all(
+                [...profiles].sort(([one], [other]) => one.localeCompare(other)).map(async ([name, permissions]) => ({
+                    name,
+                    permissions: this.sort(permissions),
+                    members: await this.members(name),
+                })),
+            ),
+            others: [...others].map(([subject, permissions]) => ({ subject, permissions: this.sort(permissions) })),
+        };
+    }
+
+    private remember(userId: string): Promise<IKnown> {
         const now = Date.now();
         const known = this.known.get(userId);
 
         if (known && known.until > now) {
-            return known.permissions;
+            return known.answer;
         }
 
         // Whoever left is forgotten
         this.known.forEach(({ until }, id) => until <= now && this.known.delete(id));
 
-        const permissions = this.ask(userId);
-        this.known.set(userId, { until: now + MEMORY, permissions });
-        permissions.catch(() => this.known.delete(userId));
+        const answer = this.ask(userId);
+        this.known.set(userId, { until: now + MEMORY, answer });
+        answer.catch(() => this.known.delete(userId));
 
-        return permissions;
+        return answer;
     }
 
-    public async get(names: Map<string, string>): Promise<Access> {
+    private async ask(userId: string): Promise<IKnown> {
         const application = this.environment.ketoApplication;
-        const permissions = await Promise.all(
-            PERMISSIONS.map(async (name) => {
-                const relation = `app.${name}`;
-                const tuples = await this.tuples({ namespace: 'Application', object: application, relation });
-                const roles = [...new Set(tuples.flatMap(({ subject_set }) => subject_set?.object ?? []))];
-
-                return { name, relation, roles: await Promise.all(roles.map((role) => this.role(role, names))) };
-            }),
+        const checks = [
+            ...APPLICATION_PERMISSIONS.map(({ permission, check }) => ({
+                permission,
+                tuple: { namespace: 'Application', object: application, relation: check },
+            })),
+            ...AREA_PERMISSIONS.map(({ permission, area, check }) => ({
+                permission,
+                tuple: { namespace: 'Resource', object: `${application}/${area}`, relation: check },
+            })),
+        ];
+        const batches = Array.from({ length: Math.ceil(checks.length / BATCH) }, (_, index) =>
+            checks.slice(index * BATCH, (index + 1) * BATCH),
         );
+        const [roles, ...allowed] = await Promise.all([
+            this.tuples({ namespace: 'Role', relation: MEMBERS, subject_id: userId }),
+            ...batches.map(async (batch) => {
+                const { results = [] } = await this.call<{ results?: { allowed?: boolean }[] }>(
+                    '/relation-tuples/batch/check',
+                    {},
+                    { tuples: batch.map(({ tuple }) => ({ ...tuple, subject_id: userId })) },
+                );
 
-        return { application, permissions };
+                return batch.flatMap(({ permission }, index) => (results[index]?.allowed === true ? permission : []));
+            }),
+        ]);
+        const prefix = `${application}/`;
+
+        return {
+            permissions: this.imply(new Set(allowed.flat())),
+            profiles: [...new Set(roles.map(({ object }) => object))]
+                .filter((object) => object.startsWith(prefix))
+                .map((object) => object.slice(prefix.length)),
+        };
     }
 
-    private async ask(userId: string): Promise<IPermissions> {
-        const [use, configure] = await Promise.all(
-            PERMISSIONS.map(async (relation) => {
-                const { allowed } = await this.call<{ allowed: boolean }>('/relation-tuples/check/openapi', {
-                    namespace: 'Application',
-                    object: this.environment.ketoApplication,
-                    relation,
-                    subject_id: userId,
-                });
+    private imply(permissions: Set<Permission>): ReadonlySet<Permission> {
+        if (permissions.has('configure')) {
+            return new Set(PERMISSIONS);
+        }
 
-                return allowed === true;
-            }),
-        );
+        // It is the door: taking it away takes everything away
+        if (!permissions.has('use')) {
+            return new Set();
+        }
 
-        // Whoever administrates it can also enter
-        return { use: use || configure, configure };
+        // Nobody can give a profile without seeing to whom
+        return permissions.has('members') ? permissions.add('people:view') : permissions;
     }
 
-    private async role(name: string, names: Map<string, string>): Promise<AccessRole> {
-        const tuples = await this.tuples({ namespace: 'Role', object: name });
-        const members = tuples.flatMap(({ subject_id, subject_set }): AccessMember[] => {
+    /** What a tuple gives, of what we know */
+    private given({ namespace, object, relation }: ITuple): Permission[] {
+        return namespace === 'Application'
+            ? APPLICATION_PERMISSIONS.flatMap((one) => (one.relation === relation ? one.permission : []))
+            : AREA_PERMISSIONS.flatMap(({ permission, area, relations }) =>
+                  this.areaOf(object) === area && relations.some((start) => relation.startsWith(`${start}_`))
+                      ? permission
+                      : [],
+              );
+    }
+
+    private areaOf(object: string) {
+        return object.slice(this.environment.ketoApplication.length + 1) as Area;
+    }
+
+    private profileOf({ subject_set }: ITuple) {
+        const prefix = `${this.environment.ketoApplication}/`;
+
+        return subject_set?.namespace === 'Role' && !subject_set.relation && subject_set.object.startsWith(prefix)
+            ? subject_set.object.slice(prefix.length)
+            : undefined;
+    }
+
+    private subjectOf({ subject_id, subject_set }: ITuple) {
+        return subject_set ? `${subject_set.namespace}:${subject_set.object}` : (subject_id ?? '');
+    }
+
+    private sort(permissions: Set<Permission>) {
+        return PERMISSIONS.filter((permission) => permissions.has(permission));
+    }
+
+    private async members(profile: string): Promise<Profile['members']> {
+        const tuples = await this.tuples({
+            namespace: 'Role',
+            object: `${this.environment.ketoApplication}/${profile}`,
+        });
+        const members = tuples.flatMap(({ subject_id, subject_set }): Profile['members'] => {
             if (subject_id) {
-                const known = names.get(subject_id);
-
-                return [{ id: subject_id, kind: 'user', ...(known && { name: known }) }];
+                return [{ id: subject_id, kind: 'user' }];
             }
 
             return subject_set
@@ -96,7 +204,7 @@ export class AccessService implements IAccessService {
         });
 
         // Keto lets the same tuple be written twice
-        return { name, members: [...new Map(members.map((member) => [`${member.kind}:${member.id}`, member])).values()] };
+        return [...new Map(members.map((member) => [`${member.kind}:${member.id}`, member])).values()];
     }
 
     /** Of every page */
@@ -116,9 +224,16 @@ export class AccessService implements IAccessService {
         return tuples;
     }
 
-    private async call<T>(path: string, query: Record<string, string>): Promise<T> {
+    private async call<T>(path: string, query: Record<string, string>, body?: object): Promise<T> {
         const url = `${this.environment.ketoReadUrl}${path}?${new URLSearchParams(query)}`;
-        const response = await fetch(url, { signal: AbortSignal.timeout(5000) }).catch((cause: unknown) => {
+        const response = await fetch(url, {
+            signal: AbortSignal.timeout(5000),
+            ...(body && {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(body),
+            }),
+        }).catch((cause: unknown) => {
             throw Object.assign(unavailable('Keto'), { cause });
         });
 

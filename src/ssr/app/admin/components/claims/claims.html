@@ -41,7 +41,7 @@
         </div>
         }
     </dl>
-    @if (claim.state === 'open') {
+    @if (!session.can('claims:manage')) {} @else if (claim.state === 'open') {
     <div class="claims__buttons">
         <button ll-button="filled" type="button" (click)="decide(claim, true)">
             {{ 'claims.accept.title' | transloco }}

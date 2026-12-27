@@ -162,12 +162,12 @@ export class SharedService implements ISharedService {
         const [share] = await this.database.query<IOpenRow>(
             `select title, owner_id as owner, secret_hash as "secretHash", password_hash as "passwordHash",
                 expires_at as "expiresAt"
-             from shares s join users on users.id = owner_id where s.id = $1 and can_share and ${OPEN}`,
+             from shares s where s.id = $1 and ${OPEN}`,
             [id],
         );
 
-        // Whoever can not enter anymore does not share either
-        if (!share || !(await this.accessService.permissions(share.owner)).use) {
+        // Whoever can not share now has its links waiting. Neither does whoever can not enter
+        if (!share || !(await this.accessService.permissions(share.owner)).has('sharing:manage')) {
             throw notFound('Link');
         }
 

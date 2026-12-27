@@ -41,7 +41,7 @@ describe('Uploads', () => {
         blockIo.join.mockResolvedValue({ id: 'whole', size: SIZE, createdAt: '' });
         service = new UploadService(
             database,
-            new QuotaService(database, { defaultQuota: SIZE * 2, storageLimit: SIZE * 3 }),
+            new QuotaService(database, { profiles: async () => [] }, { defaultQuota: SIZE * 2, storageLimit: SIZE * 3 }),
             blockIo,
             new BlobDeletionService(database, blockIo, { warn: vi.fn() } as never),
             { transferSecret: 'secret' },
@@ -270,6 +270,15 @@ describe('Uploads', () => {
         await expect(pending()).resolves.toStrictEqual(['part 0']);
         await expect(call('GET', `/uploads/${id}`)).resolves.toMatchObject({ status: 404 });
         await expect(part(id, 1)).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('should let what is going finish, also without the permission to upload', async () => {
+        const { id } = await service.create(ADA, file);
+        ({ call } = await serve(new UploadsController(service, getGuard(['uploads:manage']))));
+
+        await expect(call('POST', '/uploads', { ...file, name: 'b' })).resolves.toMatchObject({ status: 403 });
+        await expect(call('GET', '/uploads')).resolves.toMatchObject({ body: [{ id }] });
+        await expect(call('DELETE', `/uploads/${id}`)).resolves.toMatchObject({ status: 204 });
     });
 
     it('should not know the uploads of someone else', async () => {

@@ -1,3 +1,4 @@
+export { type Area, AREAS, type Level } from './consts/areas.const';
 export { type FilesQuery, VitralApiClient } from './classes/vitral-api-client.class';
 export { VitralApiError } from './classes/vitral-api-error.class';
 
@@ -5,7 +6,9 @@ export type { IVitralApiClientOptions } from './interfaces/vitral-api-client-opt
 
 export type { Access } from './types/access.type';
 export type { AccessMember } from './types/access-member.type';
-export type { AccessRole } from './types/access-role.type';
+export type { Activity } from './types/activity.type';
+export type { ActivityPage } from './types/activity-page.type';
+export type { AdminLink } from './types/admin-link.type';
 export type { Claim } from './types/claim.type';
 export type { ClaimCreate } from './types/claim-create.type';
 export type { ClaimDecision } from './types/claim-decision.type';
@@ -25,10 +28,14 @@ export type { HealthCheck } from './types/health-check.type';
 export type { Hue } from './types/hue.type';
 export type { Installer } from './types/installer.type';
 export type { Library } from './types/library.type';
+export type { Limits } from './types/limits.type';
 export type { Me } from './types/me.type';
 export type { MeUpdate } from './types/me-update.type';
 export type { NodeAccess } from './types/node-access.type';
+export type { Permission } from './types/permission.type';
 export type { Person } from './types/person.type';
+export type { Profile } from './types/profile.type';
+export type { ProfileUpdate } from './types/profile-update.type';
 export type { RuleItem } from './types/rule-item.type';
 export type { Share } from './types/share.type';
 export type { ShareChanges } from './types/share-changes.type';

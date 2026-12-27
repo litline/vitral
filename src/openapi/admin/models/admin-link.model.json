@@ -1,0 +1,72 @@
+{
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "string",
+            "format": "uuid"
+        },
+        "title": {
+            "type": "string"
+        },
+        "owner": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "name": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "name"
+            ]
+        },
+        "files": {
+            "type": "integer"
+        },
+        "size": {
+            "type": "integer",
+            "format": "int64"
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "expired": {
+            "type": "boolean"
+        },
+        "paused": {
+            "type": "boolean",
+            "description": "Its owner can not share now: it does not open until it can again"
+        },
+        "hasPassword": {
+            "type": "boolean"
+        },
+        "opened": {
+            "type": "integer"
+        },
+        "openedAt": {
+            "type": "string",
+            "format": "date-time"
+        }
+    },
+    "required": [
+        "id",
+        "title",
+        "owner",
+        "files",
+        "size",
+        "createdAt",
+        "expired",
+        "paused",
+        "hasPassword",
+        "opened"
+    ]
+}

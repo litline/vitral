@@ -119,4 +119,24 @@ describe('Migrations', () => {
         const { rows } = await database.query<{ hue: string | null }>('select hue from tags order by id');
         expect(rows.map(({ hue }) => hue)).toStrictEqual([...AUTOMATIC.map(() => null), 'gray']);
     });
+
+    it('should keep whoever could not share without links', async () => {
+        for (const statement of [...MIGRATIONS[7], ...MIGRATIONS[8]]) {
+            await database.query(statement);
+        }
+
+        await database.query(
+            `insert into users (id, name, can_share) values ('bbbbbbbb-0000-4000-8000-000000000002', 'Bob', false)`,
+        );
+
+        for (const statement of MIGRATIONS[9]) {
+            await database.query(statement);
+        }
+
+        const { rows } = await database.query('select name, quota, max_file, max_links from users order by name');
+        expect(rows).toStrictEqual([
+            { name: 'Ada', quota: null, max_file: null, max_links: null },
+            { name: 'Bob', quota: null, max_file: null, max_links: 0 },
+        ]);
+    });
 });

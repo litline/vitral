@@ -166,6 +166,12 @@ export class UploadsService {
             return;
         }
 
+        // What was going can finish, but nothing new begins
+        if (!this.session.canUpload()) {
+            this.feedback.refuse('files.readOnly');
+            return;
+        }
+
         this.forgetRepeated();
         this.looking.set(true);
         const { fresh, known } = await this.transfers.divide(this.transfers.withoutRunning(wanted));

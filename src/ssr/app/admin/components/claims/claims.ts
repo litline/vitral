@@ -11,6 +11,7 @@ import { LlDialog } from '@litline/design/dialog';
 import { Claim, ClaimDecision } from '@package';
 
 import { FeedbackService } from '@common/services/feedback.service';
+import { SessionStore } from '@common/stores/session.store';
 
 import { AdminStore } from '../../admin.store';
 
@@ -27,6 +28,7 @@ export class Claims {
     private readonly dialog = inject(LlDialog);
     private readonly feedback = inject(FeedbackService);
 
+    protected readonly session = inject(SessionStore);
     protected readonly store = inject(AdminStore);
 
     protected async decide(claim: Claim, accept: boolean) {

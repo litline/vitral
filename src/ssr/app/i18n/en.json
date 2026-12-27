@@ -114,7 +114,8 @@
         "choosing": "Choose how to save {{name}}",
         "downloaded": "Downloaded: {{name}}",
         "goOn": "Resume downloading {{name}}",
-        "notPrepared": "{{count}} files could not be tagged. They are in “To prepare”."
+        "notPrepared": "{{count}} files could not be tagged. They are in “To prepare”.",
+        "readOnly": "Whoever manages Vitral does not let you upload files. The ones you have are still here."
     },
     "places": {
         "root": {
@@ -362,6 +363,7 @@
             "NOT_FOUND": "It no longer exists.",
             "NO_SPACE": "The server has run out of room.",
             "QUOTA_EXCEEDED": "It does not fit in your space.",
+            "FILE_TOO_LARGE": "It is bigger than what your account can upload.",
             "STORAGE_FULL": "There is no room left in Vitral. Tell whoever manages it.",
             "NO_ACCESS": "Your session has ended, or you no longer have permission. Sign in again.",
             "UNREADABLE": "The file can't be read. It may have been moved or changed.",
@@ -414,63 +416,204 @@
     },
     "admin": {
         "title": "Administration",
+        "nothing": "Your account does not manage anything in Vitral.",
         "people": {
             "tab": "People",
             "name": "Person",
             "used": "Used",
-            "quota": "Space",
-            "default": "(everyone's)",
             "seen": "Last visit",
-            "change": "Change the space of {{name}}",
-            "sharing": "Shares",
-            "share": "{{name}} can share",
-            "links": "Links: {{count}}"
+            "never": "Has not entered yet",
+            "none": "No profile",
+            "open": "Open the card of {{name}}",
+            "add": "Give someone access",
+            "search": "Email or name"
         },
-        "quota": {
-            "title": "Space of {{name}}",
-            "label": "Space",
-            "hint": "If they already use more, nothing is deleted: they just can't upload.",
-            "default": "Everyone's ({{size}})",
-            "save": "Save"
+        "person": {
+            "uses": "Uses {{used}} in {{count}} files.",
+            "seen": "Last entered on {{date}}.",
+            "never": "Has not entered Vitral yet. Once they do, you can set limits of their own.",
+            "uncovered": "It gives permissions you don't have.",
+            "can": "With this they can",
+            "out": "They can't enter Vitral. Their files are not deleted.",
+            "more": "They also have permissions that don't come from a profile. Those are removed in Bia.",
+            "pausing": "Their links will stop opening until they can share again: {{count}}.",
+            "limits": "Limits",
+            "limitsText": "What you set here counts more than their profiles. If they already use more space nothing is deleted: they just can't upload.",
+            "links": "Open now: {{count}}"
+        },
+        "profiles": {
+            "tab": "Profiles",
+            "text": "Each person can do what all their profiles give together. Nobody sees the files of others, not even whoever manages Vitral.",
+            "new": "New profile",
+            "edit": "Change the profile {{name}}",
+            "name": "Name",
+            "members": "People",
+            "affects": "It changes what whoever has it can do, in less than a minute. Who has it now: {{count}}.",
+            "gives": "It lets them in, and also",
+            "configureText": "Everything in this list, and changing the profiles too.",
+            "membersText": "Only the ones that don't give more than what they can already do.",
+            "limitsText": "For whoever has none of their own. If someone has several profiles, the most generous one counts.",
+            "nothing": "There are no profiles yet.",
+            "others": "There are permissions that don't come from a profile: {{others}}. They are changed in Bia.",
+            "names": {
+                "user": "User",
+                "no-links": "No links",
+                "read-only": "Read only",
+                "moderation": "Moderation",
+                "support": "Support",
+                "admin": "Administration"
+            },
+            "delete": {
+                "title": "Delete the profile {{name}}",
+                "text": "Whoever only has this one won't enter Vitral anymore, without losing their files. Who has it now: {{count}}.",
+                "confirm": "Delete"
+            }
+        },
+        "areas": {
+            "use": "Enter",
+            "uploads": "Upload files",
+            "sharing": "Share with links",
+            "people": "People and their limits",
+            "storage": "Everybody's space",
+            "links": "Everybody's links",
+            "claims": "Claims",
+            "activity": "Activity",
+            "members": "Hand out profiles",
+            "configure": "Manage everything"
+        },
+        "levels": {
+            "none": "No",
+            "view": "View",
+            "manage": "Manage",
+            "yes": "Yes"
+        },
+        "can": {
+            "use": "Enter, download and organize their files",
+            "uploads": {
+                "manage": "Upload files"
+            },
+            "sharing": {
+                "manage": "Share with links"
+            },
+            "people": {
+                "view": "See people",
+                "manage": "See people and change their limits"
+            },
+            "storage": {
+                "view": "See the space that is left",
+                "manage": "Change everybody's space"
+            },
+            "links": {
+                "view": "See everybody's links",
+                "manage": "Close anybody's links"
+            },
+            "claims": {
+                "view": "See the claims",
+                "manage": "Answer the claims"
+            },
+            "activity": {
+                "view": "See the activity"
+            },
+            "members": "Hand out profiles",
+            "configure": "Manage everything"
+        },
+        "permissions": {
+            "use": "enter",
+            "configure": "manage everything",
+            "members": "hand out profiles",
+            "uploads:manage": "upload files",
+            "sharing:manage": "share",
+            "people:view": "see people",
+            "people:manage": "manage people",
+            "storage:view": "see the space",
+            "storage:manage": "manage the space",
+            "links:view": "see links",
+            "links:manage": "manage links",
+            "claims:view": "see claims",
+            "claims:manage": "manage claims",
+            "activity:view": "see the activity"
+        },
+        "limits": {
+            "limit": "Limit for everybody",
+            "defaultQuota": "Space per person",
+            "quota": "Space",
+            "maxFile": "Biggest file",
+            "maxLinks": "Open links",
+            "empty": "Not set",
+            "none": "No limit",
+            "everybody": "Everybody's",
+            "unsaid": "not set",
+            "next": "Empty: everybody's",
+            "without": "Empty: no limit",
+            "inherited": "Empty: {{value}}"
         },
         "storage": {
             "tab": "Space",
-            "used": "All together",
-            "disk": "It takes {{stored}} on the disk, which has {{free}} left.",
-            "warning": "The disk would fill up before reaching this limit.",
+            "used": "Everybody together",
+            "disk": "It takes {{stored}} on the disk, where {{free}} are free.",
+            "warning": "The disk would be full before reaching this limit.",
             "down": "The storage is not responding.",
-            "limit": "Limit for all together",
-            "defaultQuota": "Space per person",
-            "hint": "For whoever does not have their own.",
-            "save": "Save"
+            "limit": "Limit for everybody",
+            "each": "Per person",
+            "hint": "For whoever has nothing else, neither their own nor from a profile."
         },
-        "access": {
-            "tab": "Access",
-            "role": "Role {{name}}",
-            "nobody": "Nobody yet.",
-            "add": "Add someone",
-            "search": "Email or name",
-            "readonly": "You can only see it. Permissions are changed by an administrator of Bia.",
-            "use": {
-                "title": "Can use Vitral",
-                "text": "Uploads and downloads their own files."
+        "links": {
+            "tab": "Links",
+            "none": "Nobody is sharing anything.",
+            "state": "Closes",
+            "paused": "Paused: its owner can't share",
+            "closeOne": "Close the link {{name}}",
+            "reason": "Reason (optional)",
+            "reasonHint": "Whoever created the link reads it.",
+            "close": {
+                "title": "Close the link",
+                "text": "“{{title}}”, by {{name}}, will stop opening for good. Their files are not touched.",
+                "confirm": "Close the link"
             },
-            "configure": {
-                "title": "Can manage it",
-                "text": "Also sees people and changes the limits. Can't see anyone's files."
-            },
-            "revoke": {
-                "label": "Remove {{name}}",
-                "title": "Remove permission",
-                "text": "{{name}} will lose it in less than a minute. Their files are not deleted.",
-                "confirm": "Remove",
-                "cancel": "Cancel"
+            "closeAll": {
+                "title": "Close all their links",
+                "text": "The links of {{name}} will stop opening for good: {{count}}. Their files are not touched.",
+                "confirm": "Close all"
             }
         },
-        "sharing": {
-            "title": "Take away the permission to share",
-            "text": "The links of {{name}} will be closed, and can not be opened again: {{count}}.",
-            "confirm": "Take away"
+        "activity": {
+            "tab": "Activity",
+            "none": "Nothing has changed yet.",
+            "somebody": "Someone, outside Vitral,",
+            "actions": {
+                "claim": {
+                    "decide": {
+                        "accept": "{{actor}} accepted the claim about “{{title}}”, by {{target}}",
+                        "reject": "{{actor}} rejected the claim about “{{title}}”, by {{target}}"
+                    },
+                    "unblock": "{{actor}} let the files of “{{title}}”, by {{target}}, be shared again"
+                },
+                "limits": {
+                    "update": "{{actor}} changed everybody's space"
+                },
+                "link": {
+                    "close": "{{actor}} closed the link “{{title}}”, by {{target}}"
+                },
+                "member": {
+                    "update": "{{actor}} changed the profiles of {{target}}"
+                },
+                "person": {
+                    "limits": "{{actor}} changed the limits of {{target}}",
+                    "links": "{{actor}} closed all the links of {{target}}: {{count}}"
+                },
+                "profile": {
+                    "create": "{{actor}} created the profile {{profile}}",
+                    "delete": "{{actor}} deleted the profile {{profile}}",
+                    "limits": "{{actor}} changed the name or the limits of the profile {{profile}}",
+                    "update": "{{actor}} changed what the profile {{profile}} gives"
+                }
+            }
+        },
+        "errors": {
+            "bia": "Bia is not responding. Profiles can be seen, but not changed.",
+            "session": "Your Bia session has ended. Sign out and in again to change profiles.",
+            "covered": "Nothing was changed: there are permissions you don't have, and you can't give or take them.",
+            "last": "You can't take the administration away from yourself. Someone else who manages Vitral has to do it."
         }
     },
     "ll": {
@@ -534,7 +677,7 @@
     "shares": {
         "title": "Shared",
         "text": "Links that anyone who has them can open, without an account. They show what was there when you made them: new files do not join by themselves.",
-        "off": "Whoever administrates Vitral has taken away your permission to share.",
+        "off": "Your account can't share right now. Your links don't open, and they will be back if you are allowed again.",
         "share": "Share",
         "new": "Share with a link",
         "change": "Change the link",
@@ -632,8 +775,8 @@
         "errors": {
             "NOTHING_TO_SHARE": "There are no files that can be shared.",
             "SHARE_CLOSED": "Whoever administrates Vitral has closed this link, and it can not be changed anymore.",
-            "SHARING_OFF": "Whoever administrates Vitral has taken away your permission to share.",
-            "TOO_MANY_FILES": "Too many files for one link: it holds 10,000. Share a subfolder."
+            "TOO_MANY_FILES": "Too many files for one link: it holds 10,000. Share a subfolder.",
+            "TOO_MANY_LINKS": "You already have as many open links as your account allows. Close one first."
         }
     },
     "shared": {

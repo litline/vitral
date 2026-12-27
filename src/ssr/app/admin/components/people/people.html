@@ -1,0 +1,69 @@
+@if (store.failure(); as failure) {
+    <ll-alert color="warning" icon="info">{{ failure | transloco }}</ll-alert>
+} @else if (session.can('members')) {
+    <app-person-picker class="people__add" (picked)="add($event)" />
+}
+<div class="ll-table-container">
+    <table ll-table interactive [dataSource]="store.members()" [trackBy]="trackById">
+        <ng-container llColumnDef="name">
+            <th ll-header-cell *llHeaderCellDef>{{ 'admin.people.name' | transloco }}</th>
+            <td ll-cell *llCellDef="let member">
+                <div class="vitral-break">{{ member.name }}</div>
+                @if (member.person?.email; as email) {
+                    @if (email !== member.name) {
+                        <div class="ll-body-sm vitral-muted vitral-break">{{ email }}</div>
+                    }
+                }
+                <div class="ll-body-sm vitral-muted people__narrow">
+                    {{ titles(member) || ('admin.people.none' | transloco) }}
+                </div>
+            </td>
+        </ng-container>
+        <ng-container llColumnDef="profiles">
+            <th ll-header-cell *llHeaderCellDef class="people__wide">{{ 'admin.profiles.tab' | transloco }}</th>
+            <td ll-cell *llCellDef="let member" class="people__wide" [class.ll-cell--muted]="!member.profiles.length">
+                {{ titles(member) || ('admin.people.none' | transloco) }}
+            </td>
+        </ng-container>
+        <ng-container llColumnDef="used">
+            <th ll-header-cell *llHeaderCellDef>{{ 'admin.people.used' | transloco }}</th>
+            <td ll-cell *llCellDef="let member" class="ll-cell--muted ll-tabular">
+                @if (member.person; as person) {
+                    {{
+                        'transfers.progress'
+                            | transloco: { done: person.used | bytes, total: person.limits.quota ?? 0 | bytes }
+                    }}
+                }
+            </td>
+        </ng-container>
+        <ng-container llColumnDef="links">
+            <th ll-header-cell *llHeaderCellDef class="people__wide">{{ 'admin.links.tab' | transloco }}</th>
+            <td ll-cell *llCellDef="let member" class="ll-cell--muted ll-tabular people__wide">
+                {{ member.person?.shares || '' }}
+            </td>
+        </ng-container>
+        <ng-container llColumnDef="seen">
+            <th ll-header-cell *llHeaderCellDef class="people__wide">{{ 'admin.people.seen' | transloco }}</th>
+            <td ll-cell *llCellDef="let member" class="ll-cell--muted people__wide">
+                {{ member.person ? (member.person.lastSeenAt | date: 'mediumDate') : ('admin.people.never' | transloco) }}
+            </td>
+        </ng-container>
+        <ng-container llColumnDef="actions">
+            <th ll-header-cell *llHeaderCellDef class="ll-cell--end">
+                <span class="vitral-hidden">{{ 'files.actions' | transloco }}</span>
+            </th>
+            <td ll-cell *llCellDef="let member" class="ll-cell--end">
+                <button
+                    ll-icon-button="text"
+                    type="button"
+                    [attr.aria-label]="'admin.people.open' | transloco: { name: member.name }"
+                >
+                    <ll-icon>chevron_right</ll-icon>
+                </button>
+            </td>
+        </ng-container>
+        <tr ll-header-row *llHeaderRowDef="columns"></tr>
+        <!-- The button is for the keyboard: its click also arrives here -->
+        <tr ll-row *llRowDef="let row; columns: columns" class="people__row" (click)="open(row)"></tr>
+    </table>
+</div>

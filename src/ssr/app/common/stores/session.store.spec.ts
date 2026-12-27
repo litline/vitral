@@ -18,7 +18,7 @@ describe('SessionStore', () => {
         ['ready', () => api.me.mockResolvedValue(ADA_ME)],
         [
             'forbidden',
-            () => api.me.mockResolvedValue({ ...ADA_ME, permissions: { use: false, configure: false } }),
+            () => api.me.mockResolvedValue({ ...ADA_ME, permissions: [] }),
         ],
         ['anonymous', () => api.me.mockRejectedValue({ status: 401 })],
         ['error', () => api.me.mockRejectedValue({ status: 503 })],
@@ -27,6 +27,19 @@ describe('SessionStore', () => {
         await store.load();
 
         expect(store.state()).toBe(state);
+    });
+
+    it('should share only with the permission, and with some link to make', async () => {
+        const share = async (more: object) => {
+            api.me.mockResolvedValue({ ...ADA_ME, ...more });
+            await store.refresh();
+
+            return store.canShare();
+        };
+
+        await expect(share({})).resolves.toBe(true);
+        await expect(share({ permissions: ['use'] })).resolves.toBe(false);
+        await expect(share({ limits: { maxFile: null, maxLinks: 0 } })).resolves.toBe(false);
     });
 
     it('should keep what it knows when the network fails for a moment', async () => {

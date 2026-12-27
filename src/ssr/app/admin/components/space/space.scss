@@ -1,0 +1,12 @@
+:host {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    align-items: start;
+    gap: var(--ll-space-lg);
+    margin-top: 22px;
+}
+
+h2,
+p {
+    margin: 0;
+}

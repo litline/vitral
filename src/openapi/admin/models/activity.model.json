@@ -1,0 +1,71 @@
+{
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "integer",
+            "format": "int64"
+        },
+        "at": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "actor": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Only of who has entered some time"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "description": "Missing when nobody knows who did it: it was not from Vitral"
+        },
+        "action": {
+            "type": "string",
+            "enum": [
+                "claim.decide",
+                "claim.unblock",
+                "limits.update",
+                "link.close",
+                "member.update",
+                "person.limits",
+                "person.links",
+                "profile.create",
+                "profile.delete",
+                "profile.limits",
+                "profile.update"
+            ]
+        },
+        "target": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Only of who has entered some time"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "description": "Person it was done to"
+        },
+        "details": {
+            "type": "object",
+            "additionalProperties": true
+        }
+    },
+    "required": [
+        "id",
+        "at",
+        "action",
+        "details"
+    ]
+}

@@ -31,6 +31,8 @@ export type TransferFailure =
     /** The server has no space left */
     | 'NO_SPACE'
     | 'QUOTA_EXCEEDED'
+    /** Bigger than what this person can upload */
+    | 'FILE_TOO_LARGE'
     | 'STORAGE_FULL'
     /** The session is over, or the permission was taken away */
     | 'NO_ACCESS'
@@ -40,11 +42,14 @@ export type TransferFailure =
     | 'NOT_SAVED'
     | 'UNKNOWN';
 
+/** The ones that the server says by their name */
+const KNOWN = ['NOT_FOUND', 'NO_SPACE', 'QUOTA_EXCEEDED', 'FILE_TOO_LARGE', 'STORAGE_FULL'] as const;
+
 export function toFailure(error: unknown): TransferFailure {
     const { code, name, status } = (error ?? {}) as { code?: unknown; name?: string; status?: number };
 
-    if (code === 'NOT_FOUND' || code === 'NO_SPACE' || code === 'QUOTA_EXCEEDED' || code === 'STORAGE_FULL') {
-        return code;
+    if (KNOWN.some((one) => one === code)) {
+        return code as TransferFailure;
     }
 
     if (status === 401 || status === 403) {

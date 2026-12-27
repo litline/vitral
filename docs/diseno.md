@@ -397,6 +397,9 @@ Lo que decide no es solo la velocidad: cuotas, ciclos y borrados necesitan trans
 | `folders` | Dueño, padre, nombre, `rule jsonb` |
 | `uploads`, `upload_parts` | Subidas a medias y los blobs de cada parte. También lo que se escribe mientras suben, y `original_name`, para reconocer el fichero aunque se renombre |
 | `blob_deletions` | Blobs pendientes de borrar en Block IO |
+| `users` | Quién ha entrado, y sus límites propios (`quota`, `max_file`, `max_links`) |
+| `profiles` | Título y límites de cada perfil. Qué da y quién lo tiene está en Keto |
+| `activity`, `access_seen` | Quién cambió qué, y lo último que se vio en Keto, para saber qué ha cambiado |
 
 El precio de la lista: PostgreSQL no vigila que cada etiqueta exista. Al borrar una, hay que quitarla de sus ficheros en la misma transacción.
 
@@ -423,17 +426,60 @@ El diseño de Block IO la describe como una pieza aparte sin usuarios; habrá qu
 - **20 GB por persona y 80 GB entre todos**, para empezar. Se cambian en la pantalla de administración, también persona a persona.
 - **Cerrar sesión cierra también la de Ory.**
 
+### Permisos
+
+**Quién puede qué está en Keto, y se cambia a través de Bia. Cuánto, en PostgreSQL.** Keto responde sí o no: no sabe de gigas.
+
+| Permiso | Deja | En Keto |
+|---|---|---|
+| Entrar | Entrar, descargar y ordenar lo suyo. Sin él, los demás no valen nada | `Application:vitral` → `use` |
+| Subir ficheros | Empezar subidas nuevas. Lo que ya estaba en marcha puede terminar | `Resource:vitral/uploads` → `update` |
+| Compartir con enlaces | Crear y cambiar enlaces. Ver y cerrar los suyos puede siempre | `Resource:vitral/sharing` → `update` |
+| Personas y sus límites | Ver / gestionar | `Resource:vitral/people` → `read` / `update` |
+| Espacio de todos | Ver / gestionar | `Resource:vitral/storage` → `read` / `update` |
+| Enlaces de todos | Ver / cerrar | `Resource:vitral/links` → `read` / `update` |
+| Reclamaciones | Ver / responder | `Resource:vitral/claims` → `read` / `update` |
+| Actividad | Ver | `Resource:vitral/activity` → `read` |
+| Repartir perfiles | Dar y quitar perfiles, y ver a las personas | `Application:vitral` → `manageMembers` |
+| Administrarlo todo | Todo lo anterior, y cambiar los perfiles | `Application:vitral` → `configure` |
+
+**Un perfil junta permisos**, y es un rol de Keto: `Role:vitral/<nombre>`. Una persona puede tener varios, y se suman. `npm run grant-access` crea los primeros, que luego se cambian o se borran en Administración:
+
+| Perfil | Deja |
+|---|---|
+| Usuario | Entrar, subir y compartir |
+| Sin enlaces | Entrar y subir |
+| Solo lectura | Entrar |
+| Moderación | Entrar, y gestionar enlaces y reclamaciones |
+| Soporte | Entrar, gestionar personas y ver el espacio |
+| Administración | Todo |
+
+- **El servidor de Vitral solo lee los permisos.** Los cambia el navegador llamando a Bia, con la sesión de quien está delante. Un fallo de Vitral no puede dar permisos a nadie.
+- **Nadie da ni quita un permiso que no tiene**, y nadie puede quitarse a sí mismo la administración. Lo vigila Bia, con una API que sirve para cualquier aplicación.
+- **Un cambio tarda 30 segundos como mucho**, y si se hace desde Vitral es inmediato.
+- Si Keto no responde, no entra nadie.
+- **La propiedad de los ficheros no está en Keto**, y administrar no enseña los ficheros de nadie.
+
+### Límites
+
+Espacio, tamaño del fichero más grande y enlaces abiertos a la vez. Para cada uno cuenta lo primero que diga algo:
+
+1. Lo puesto a esa persona.
+2. El más generoso de sus perfiles.
+3. El de todos.
+
 ### Administración
 
-La ve quien tenga `configure` sobre `Application:vitral`. No enseña los ficheros de nadie.
+Cada apartado aparece solo si tienes su permiso.
 
 | Apartado | Qué permite |
 |---|---|
-| Personas | Ver cuánto usa cada una y cambiar su espacio |
-| Espacio | Cambiar los límites, y ver si el disco se llenaría antes |
-| Acceso | Ver quién puede usar y administrar Vitral. Añadir y quitar, si además se administra Bia |
-
-**El servidor de Vitral solo lee los permisos.** Los cambios los hace el navegador llamando a Bia, con la sesión de quien está delante. Así, un fallo de Vitral no puede dar permisos a nadie.
+| Personas | Quién ha entrado y quién podría. La ficha de cada una: perfiles, qué puede con ellos, límites propios y cerrar todos sus enlaces |
+| Perfiles | Qué da cada uno, en una tabla. Crear, cambiar y borrar, solo con "Administrarlo todo" |
+| Espacio | Los límites de todos, y ver si el disco se llenaría antes |
+| Enlaces | Los de todos, sin decir cómo se abren. Cerrarlos, con un motivo |
+| Reclamaciones | [Responderlas](#reclamar-derechos-de-autor) |
+| Actividad | Quién cambió qué, durante un año. Lo hecho en Bia también sale, pero sin saber quién fue |
 
 ## 9. Compartir
 
@@ -443,8 +489,8 @@ Un enlace que abre cualquiera, sin cuenta, y que enseña unos ficheros concretos
 
 **Cómo encaja con Ory.** Quién entra en Vitral y quién lo administra lo siguen diciendo Bia y Keto. Quien abre un enlace no tiene cuenta, así que no hay identidad que Ory pueda reconocer: el permiso es el propio secreto.
 
-- El enlace, sus ficheros y si una persona puede compartir (`users.can_share`) viven en PostgreSQL, como la propiedad de los ficheros y la cuota.
-- Aun así, al abrir un enlace se pregunta a Keto si su dueño sigue pudiendo usar Vitral.
+- El enlace y sus ficheros viven en PostgreSQL, como la propiedad de los ficheros y los límites.
+- Crear enlaces es un [permiso](#permisos) de Keto. Al abrir uno se le pregunta si su dueño puede entrar y compartir todavía.
 - Compartir con una persona que tiene cuenta sí pasaría por Ory: su identidad es la de Kratos.
 
 ### Una foto fija
@@ -485,7 +531,9 @@ https://<vitral>/s/<identificador>#<secreto>
 2. **Lo que se está bajando se corta en unos 5 minutos.** El servicio de transferencias se fía de la firma y no pregunta, así que los permisos de un enlace duran 5 minutos y no 1 hora. El cliente ya sabe pedir otro cuando caduca.
 3. **No se deshace.** Para volver a compartir, se crea otro enlace.
 
-Lo mismo ocurre si caduca, si le cambias la contraseña, si te quitan el permiso de compartir o si pierdes el acceso a Vitral.
+Lo mismo ocurre si caduca o si le cambias la contraseña.
+
+**Si te quitan el permiso de compartir, o el de entrar, tus enlaces quedan en pausa**: dejan de abrirse, y vuelven si te lo dan otra vez. Cerrarlos para siempre es otro botón de Administración.
 
 Un enlace caducado, revocado, vacío o inventado enseña la misma página: "ya no está disponible".
 
@@ -502,9 +550,7 @@ Un enlace caducado, revocado, vacío o inventado enseña la misma página: "ya n
 
 ### Quién puede compartir
 
-**Cualquiera que use Vitral.** Quien administra puede quitárselo a una persona, y con eso se cierran todos sus enlaces.
-
-Es una marca en la tabla de Vitral, como la cuota, y no un permiso de Keto: el servidor de Vitral solo lee Keto ([sección 8](#administración)).
+Quien tenga un perfil que lo permita, como "Usuario" ([permisos](#permisos)). Puede haber además un máximo de enlaces abiertos.
 
 ### Reclamar derechos de autor
 
@@ -575,7 +621,7 @@ Hoy todas las rutas de ficheros y conexiones exigen haber entrado. Esto es la pr
 | Compartidos, en el menú | Todos tus enlaces: qué son, cuánto les queda, cuántas veces se han abierto, y si hay algo nuevo por añadir. Desde aquí se cambian y se revocan |
 | Detalle de un fichero | En qué enlaces está |
 | Página del enlace | Sin menú ni sesión: título, lista, "Descargar todo", y al pie "Reclamar derechos de autor" |
-| Administrar | Apartado "Reclamaciones", y en Personas quién puede compartir |
+| Administrar | Apartados "Enlaces" y "Reclamaciones" |
 
 El color solo señala: aviso si está a punto de caducar, error si se cerró por una reclamación. En el móvil, "Compartidos" cabe en la barra de abajo.
 
@@ -586,8 +632,6 @@ El color solo señala: aviso si está a punto de caducar, error si se cerró por
 | `shares` | Dueño, título, nota, carpeta de origen (para avisar de lo nuevo), huella y copia cifrada del secreto, contraseña, caducidad, cuándo y por qué se cerró, y cuántas veces se ha abierto y la última |
 | `share_files` | Enlace, fichero, subcarpeta en la que sale, si lo has quitado, y si lo dejas aunque ya no esté en la carpeta (`kept`). Al borrar un fichero se va con él |
 | `claims`, `claim_files` | Enlace, quién reclama, qué dice, qué se decidió, si bloquea (`blocking`), y qué ficheros |
-
-Además, en `users`, si puede compartir.
 
 ### Más adelante
 
@@ -612,6 +656,7 @@ Mismo stack y organización que Bia: Angular con SSR y [Litline](https://github.
 | 5 | En el clúster, de verdad | Lo usas tú a diario. **Con copias de seguridad antes de guardar algo único** |
 | 6 | [Enlaces](#9-compartir): crear, abrir, caducar y revocar, con contraseña, límites y reclamaciones. Descarga de ficheros sueltos | ✅ Un fichero nuevo en la carpeta no aparece en el enlace. ✅ Una bajada en pausa ya no sigue a los 5 minutos de revocar. ✅ Con los enlaces llenos queda sitio para quien tiene cuenta, en las pruebas automáticas. **Falta** verlo desplegado: desde otra red, y con una bajada larga en marcha |
 | 7 | Descargar todo en un ZIP, avisos de lo nuevo y lo reetiquetado, y veces que se abre | ✅ Un ZIP de 4,4 GB con 152 ficheros, nombres repetidos, el servicio de transferencias caído a mitad y una pausa, se abrió con `unzip` y `7z`, y su contenido es idéntico. **Falta** probarlo desplegado, en Firefox, en Android y con los programas de Windows y Mac |
+| 8 | [Permisos](#permisos) por partes, perfiles, límites por perfil, y la administración nueva | ✅ Con Bia y Keto reales en local, cuatro cuentas con perfiles distintos solo pudieron lo suyo, y ninguna darse más. **Falta** desplegarlo |
 
 ### En el clúster
 

@@ -24,6 +24,4 @@ export interface IShareService {
     /** How its folder has changed since it was created */
     changes(userId: string, id: string): Promise<ShareChanges>;
     updateFiles(userId: string, id: string, changes: ShareFilesUpdate): Promise<void>;
-    /** Whoever administrates says if someone can share. If not, its links are closed */
-    allow(userId: string, allowed: boolean): Promise<void>;
 }

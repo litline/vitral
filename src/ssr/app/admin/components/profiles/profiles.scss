@@ -1,0 +1,76 @@
+:host {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ll-space-md);
+    margin-top: 22px;
+}
+
+p {
+    max-width: 65ch;
+    margin: 0;
+}
+
+.profiles__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ll-space-md);
+}
+
+/* What is only for screen readers stays inside: it would make the whole page wider */
+.ll-table-container {
+    position: relative;
+}
+
+.profiles__table {
+    width: 100%;
+    border-collapse: collapse;
+
+    th,
+    td {
+        height: 46px;
+        box-sizing: border-box;
+        padding: 6px 14px;
+        border-bottom: 1px solid var(--ll-seam);
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    tr:last-child > * {
+        border-bottom: 0;
+    }
+
+    /* It says what the row is about, also after moving to the last profile */
+    tr > :first-child {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 1;
+        background: var(--ll-body);
+        font-weight: inherit;
+        text-align: start;
+    }
+
+    ll-icon {
+        vertical-align: middle;
+    }
+
+    tbody tr:hover > * {
+        background: linear-gradient(var(--ll-hover), var(--ll-hover)), var(--ll-body);
+    }
+
+    @media (max-width: 699px) {
+        tr > :first-child {
+            max-width: 130px;
+            white-space: normal;
+        }
+    }
+}
+
+.profiles__amounts tr:first-child > * {
+    border-top: 1px solid var(--ll-ink-soft);
+}
+
+.profiles__no {
+    color: var(--ll-ink-soft);
+}

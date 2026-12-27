@@ -1,0 +1,20 @@
+{
+    "type": "object",
+    "properties": {
+        "title": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "maxLength": 60
+        },
+        "limits": {
+            "$ref": "../models/limits.model.json"
+        }
+    },
+    "required": [
+        "title",
+        "limits"
+    ],
+    "additionalProperties": false
+}

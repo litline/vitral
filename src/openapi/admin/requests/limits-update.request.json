@@ -1,0 +1,35 @@
+{
+    "type": "object",
+    "properties": {
+        "quota": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "format": "int64",
+            "description": "Bytes that can be kept"
+        },
+        "maxFile": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "format": "int64",
+            "description": "Bytes of the biggest file that can be uploaded"
+        },
+        "maxLinks": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "Links that can be open at once"
+        }
+    },
+    "required": [
+        "quota",
+        "maxFile",
+        "maxLinks"
+    ],
+    "description": "`null`: it says nothing, and the next one that says something counts: person, profile, everybody",
+    "additionalProperties": false
+}

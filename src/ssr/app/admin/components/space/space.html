@@ -1,0 +1,94 @@
+@let storage = store.storage()!;
+<ll-card>
+    <ll-card-content>
+        <ll-meter
+            [segments]="24"
+            [value]="storage.limit ? (storage.used / storage.limit) * 24 : 24"
+            [label]="'admin.storage.used' | transloco"
+            [valueText]="'transfers.progress' | transloco: { done: storage.used | bytes, total: storage.limit | bytes }"
+        />
+        @if (storage.free !== undefined) {
+            <p class="ll-body-sm vitral-muted">
+                {{ 'admin.storage.disk' | transloco: { stored: storage.stored ?? 0 | bytes, free: storage.free | bytes } }}
+            </p>
+            @if (storage.limit - storage.used > storage.free) {
+                <ll-alert color="warning" icon="info">{{ 'admin.storage.warning' | transloco }}</ll-alert>
+            }
+        } @else {
+            <ll-alert color="error" icon="error">{{ 'admin.storage.down' | transloco }}</ll-alert>
+        }
+    </ll-card-content>
+</ll-card>
+<ll-card>
+    <form #form="ngForm" (ngSubmit)="save()">
+        <ll-card-content>
+            <ll-form-field>
+                <ll-label>{{ 'admin.storage.limit' | transloco }}</ll-label>
+                <input
+                    llInput
+                    type="number"
+                    name="limit"
+                    min="0"
+                    step="any"
+                    required
+                    [readonly]="!session.can('storage:manage')"
+                    [(ngModel)]="limit"
+                />
+                <span llSuffix>GB</span>
+            </ll-form-field>
+            <div>
+                <h2 class="ll-title-md">{{ 'admin.storage.each' | transloco }}</h2>
+                <p class="ll-body-sm vitral-muted">{{ 'admin.storage.hint' | transloco }}</p>
+            </div>
+            <ll-form-field>
+                <ll-label>{{ 'admin.limits.quota' | transloco }}</ll-label>
+                <input
+                    llInput
+                    type="number"
+                    name="defaultQuota"
+                    min="0"
+                    step="any"
+                    required
+                    [readonly]="!session.can('storage:manage')"
+                    [(ngModel)]="defaultQuota"
+                />
+                <span llSuffix>GB</span>
+            </ll-form-field>
+            <ll-form-field>
+                <ll-label>{{ 'admin.limits.maxFile' | transloco }}</ll-label>
+                <input
+                    llInput
+                    type="number"
+                    name="maxFile"
+                    min="0"
+                    step="any"
+                    [placeholder]="'admin.limits.none' | transloco"
+                    [readonly]="!session.can('storage:manage')"
+                    [(ngModel)]="maxFile"
+                />
+                <span llSuffix>GB</span>
+            </ll-form-field>
+            <ll-form-field>
+                <ll-label>{{ 'admin.limits.maxLinks' | transloco }}</ll-label>
+                <input
+                    llInput
+                    type="number"
+                    name="maxLinks"
+                    min="0"
+                    step="1"
+                    pattern="[0-9]*"
+                    [placeholder]="'admin.limits.none' | transloco"
+                    [readonly]="!session.can('storage:manage')"
+                    [(ngModel)]="maxLinks"
+                />
+            </ll-form-field>
+        </ll-card-content>
+        @if (session.can('storage:manage')) {
+            <ll-card-actions>
+                <button ll-button="filled" type="submit" [loading]="working()" [disabled]="form.invalid">
+                    {{ 'save' | transloco }}
+                </button>
+            </ll-card-actions>
+        }
+    </form>
+</ll-card>

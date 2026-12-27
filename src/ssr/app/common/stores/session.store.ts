@@ -1,11 +1,14 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 
-import { Me, MeUpdate } from '@package';
+import { Me, MeUpdate, Permission } from '@package';
 
 import { CommonTokens } from '../common.tokens';
 import { onceRendered } from '../functions/once-rendered.function';
 
 type Session = { state: 'anonymous' | 'error' } | { state: 'known'; me: Me };
+
+/** Each one opens a part of the administration. `configure` brings all of them */
+const ADMIN: Permission[] = ['people:view', 'storage:view', 'links:view', 'claims:view', 'activity:view'];
 
 /** Who is using Vitral, and what it can do */
 @Injectable({ providedIn: 'root' })
@@ -26,8 +29,18 @@ export class SessionStore {
             return this.session().state as 'anonymous' | 'error';
         }
 
-        return me.permissions.use ? 'ready' : 'forbidden';
+        return me.permissions.includes('use') ? 'ready' : 'forbidden';
     });
+
+    public readonly canUpload = computed(() => this.can('uploads:manage'));
+    /** To make links. The ones there are can always be seen and closed */
+    public readonly canShare = computed(() => this.can('sharing:manage') && this.me()?.limits.maxLinks !== 0);
+    /** Some part of the administration, at least */
+    public readonly administrates = computed(() => ADMIN.some((permission) => this.can(permission)));
+
+    public can(permission: Permission) {
+        return !!this.me()?.permissions.includes(permission);
+    }
 
     public async load() {
         this.session.set(await this.first());

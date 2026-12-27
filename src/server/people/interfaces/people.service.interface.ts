@@ -1,4 +1,4 @@
-import { MeUpdate, Person } from '../../../package';
+import { Limits, MeUpdate, Person } from '../../../package';
 
 export interface IUser {
     /** Identity of Ory */
@@ -7,18 +7,17 @@ export interface IUser {
     email?: string;
 }
 
-/** What each one chooses for itself, and whether whoever administrates lets it create links */
-export interface IPersonSettings extends MeUpdate {
-    canShare: boolean;
-}
+/** What we store of someone: its profiles are in Keto */
+export type IPerson = Omit<Person, 'limits' | 'profiles'>;
 
 export interface IPeopleService {
     /** Someone has just entered */
     save(user: IUser): Promise<void>;
-    list(): Promise<Person[]>;
+    list(): Promise<IPerson[]>;
     names(): Promise<Map<string, string>>;
-    /** `null`: the default one */
-    setQuota(id: string, quota: number | null): Promise<void>;
-    settings(id: string): Promise<IPersonSettings>;
+    /** Only its own ones. `null`: what its profiles say, or what everybody has */
+    setLimits(id: string, limits: Limits): Promise<void>;
+    /** What each one chooses for itself */
+    settings(id: string): Promise<MeUpdate>;
     setSettings(id: string, settings: MeUpdate): Promise<void>;
 }

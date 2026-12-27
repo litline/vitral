@@ -2,67 +2,6 @@
     display: contents;
 }
 
-.admin {
-    h1 {
-        margin-bottom: 22px;
-    }
-}
-
-.admin__table {
-    margin-top: 12px;
-}
-
-.admin__cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-    align-items: start;
-    gap: var(--ll-space-lg);
-    margin-top: 22px;
-}
-
-.admin__alert {
-    display: block;
-    margin-top: 22px;
-}
-
-.admin__break {
-    overflow-wrap: anywhere;
-}
-
-.admin__wide {
-    @media (max-width: 699px) {
-        display: none;
-    }
-}
-
-/* What does not fit in a column of its own */
-.admin__narrow {
-    @media (min-width: 700px) {
-        display: none;
-    }
-}
-
-.admin__sharing {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.admin__members {
-    display: grid;
-    gap: 6px;
-    margin: 8px 0 0;
-    padding: 0;
-    list-style: none;
-
-    li {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        min-height: 36px;
-    }
-
-    span {
-        flex: 1;
-    }
+.admin h1 {
+    margin-bottom: 22px;
 }

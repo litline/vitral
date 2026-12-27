@@ -1,0 +1,79 @@
+@if (store.links().length) {
+    <div class="ll-table-container">
+        <table ll-table [dataSource]="store.links()" [trackBy]="trackById">
+            <ng-container llColumnDef="title">
+                <th ll-header-cell *llHeaderCellDef>{{ 'shares.link' | transloco }}</th>
+                <td ll-cell *llCellDef="let link">
+                    <div class="links__title">
+                        <span class="vitral-break">{{ link.title }}</span>
+                        @if (link.hasPassword) {
+                            <ll-icon [size]="18" role="img" [attr.aria-label]="'shares.locked' | transloco">lock</ll-icon>
+                        }
+                    </div>
+                    <div class="ll-body-sm vitral-muted vitral-break links__narrow">
+                        {{ link.owner.name }}<br />
+                        <ng-container [ngTemplateOutlet]="state" [ngTemplateOutletContext]="{ $implicit: link }" />
+                    </div>
+                </td>
+            </ng-container>
+            <ng-container llColumnDef="owner">
+                <th ll-header-cell *llHeaderCellDef class="links__wide">{{ 'claims.owner' | transloco }}</th>
+                <td ll-cell *llCellDef="let link" class="links__wide vitral-break">{{ link.owner.name }}</td>
+            </ng-container>
+            <ng-container llColumnDef="files">
+                <th ll-header-cell *llHeaderCellDef class="links__wide">{{ 'files.title' | transloco }}</th>
+                <td ll-cell *llCellDef="let link" class="ll-cell--muted ll-tabular links__wide links__line">
+                    {{ link.files }} · {{ link.size | bytes }}
+                </td>
+            </ng-container>
+            <ng-container llColumnDef="opened">
+                <th ll-header-cell *llHeaderCellDef class="links__widest">{{ 'shares.opened.title' | transloco }}</th>
+                <td ll-cell *llCellDef="let link" class="ll-cell--muted links__widest">
+                    @if (link.openedAt) {
+                        {{ 'shares.opened.times' | transloco: { count: link.opened, when: ago(link.openedAt) } }}
+                    } @else {
+                        {{ 'shares.opened.never' | transloco }}
+                    }
+                </td>
+            </ng-container>
+            <ng-container llColumnDef="state">
+                <th ll-header-cell *llHeaderCellDef class="links__wide">{{ 'admin.links.state' | transloco }}</th>
+                <td ll-cell *llCellDef="let link" class="ll-cell--muted links__wide">
+                    <ng-container [ngTemplateOutlet]="state" [ngTemplateOutletContext]="{ $implicit: link }" />
+                </td>
+            </ng-container>
+            <ng-container llColumnDef="actions">
+                <th ll-header-cell *llHeaderCellDef class="ll-cell--end">
+                    <span class="vitral-hidden">{{ 'files.actions' | transloco }}</span>
+                </th>
+                <td ll-cell *llCellDef="let link" class="ll-cell--end">
+                    @if (session.can('links:manage')) {
+                        <button
+                            ll-button
+                            type="button"
+                            size="sm"
+                            [attr.aria-label]="'admin.links.closeOne' | transloco: { name: link.title }"
+                            (click)="close(link)"
+                        >
+                            {{ 'll.close' | transloco }}
+                        </button>
+                    }
+                </td>
+            </ng-container>
+            <tr ll-header-row *llHeaderRowDef="columns"></tr>
+            <tr ll-row *llRowDef="let row; columns: columns"></tr>
+        </table>
+    </div>
+} @else {
+    <p class="ll-body-md vitral-muted links__none">{{ 'admin.links.none' | transloco }}</p>
+}
+
+<ng-template #state let-link>
+    @if (link.paused) {
+        {{ 'admin.links.paused' | transloco }}
+    } @else if (link.expired) {
+        {{ 'shares.expired' | transloco }}
+    } @else {
+        {{ link.expiresAt ? left(link.expiresAt) : ('shares.duration.never' | transloco) }}
+    }
+</ng-template>

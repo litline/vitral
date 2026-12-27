@@ -1,0 +1,19 @@
+{
+    "type": "object",
+    "properties": {
+        "items": {
+            "type": "array",
+            "items": {
+                "$ref": "./activity.model.json"
+            }
+        },
+        "next": {
+            "type": "integer",
+            "format": "int64",
+            "description": "To ask for the ones before. Without it there are no more"
+        }
+    },
+    "required": [
+        "items"
+    ]
+}

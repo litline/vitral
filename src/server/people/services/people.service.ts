@@ -1,14 +1,14 @@
 import { inject, injectable } from 'inversify';
 
-import { MeUpdate, Person } from '../../../package';
+import { Limits, MeUpdate } from '../../../package';
 
 import { notFound } from '../../crosscutting/common/errors/http-error';
 import { DatabaseTokens, IDatabase } from '../../crosscutting/database';
 
-import { IPeopleService, IUser } from '../interfaces';
-import { IPersonSettings } from '../interfaces/people.service.interface';
+import { IPeopleService, IPerson, IUser } from '../interfaces';
 
-type PersonRow = Omit<Person, 'email' | 'lastSeenAt'> & { email: string | null; lastSeenAt: Date };
+type PersonRow = Omit<IPerson, 'email' | 'lastSeenAt' | 'own'> &
+    Limits & { email: string | null; lastSeenAt: Date };
 
 /** Who has entered some time. The accounts live in Ory: here is only what we need to show and to count */
 @injectable()
@@ -23,9 +23,9 @@ export class PeopleService implements IPeopleService {
         );
     }
 
-    public async list(): Promise<Person[]> {
+    public async list(): Promise<IPerson[]> {
         const rows = await this.database.query<PersonRow>(
-            `select id, name, email, quota, last_seen_at as "lastSeenAt", can_share as "canShare",
+            `select id, name, email, quota, max_file as "maxFile", max_links as "maxLinks", last_seen_at as "lastSeenAt",
                 (select count(*) from shares where owner_id = users.id and closed_at is null
                     and (expires_at is null or expires_at > now()))::int as shares,
                 (select count(*) from files where owner_id = users.id)::int as files,
@@ -34,10 +34,11 @@ export class PeopleService implements IPeopleService {
              from users order by lower(name), id`,
         );
 
-        return rows.map(({ email, lastSeenAt, ...row }) => ({
+        return rows.map(({ email, lastSeenAt, quota, maxFile, maxLinks, ...row }) => ({
             ...row,
             ...(email && { email }),
             lastSeenAt: lastSeenAt.toISOString(),
+            own: { quota, maxFile, maxLinks },
         }));
     }
 
@@ -47,8 +48,11 @@ export class PeopleService implements IPeopleService {
         return new Map(rows.map(({ id, name }) => [id, name]));
     }
 
-    public async setQuota(id: string, quota: number | null) {
-        const changed = await this.database.query('update users set quota = $2 where id = $1 returning id', [id, quota]);
+    public async setLimits(id: string, { quota, maxFile, maxLinks }: Limits) {
+        const changed = await this.database.query(
+            'update users set quota = $2, max_file = $3, max_links = $4 where id = $1 returning id',
+            [id, quota, maxFile, maxLinks],
+        );
 
         if (!changed.length) {
             throw notFound('Person');
@@ -56,12 +60,12 @@ export class PeopleService implements IPeopleService {
     }
 
     public async settings(id: string) {
-        const [settings] = await this.database.query<IPersonSettings>(
-            'select remove_location as "removeLocation", can_share as "canShare" from users where id = $1',
+        const [settings] = await this.database.query<MeUpdate>(
+            'select remove_location as "removeLocation" from users where id = $1',
             [id],
         );
 
-        return settings ?? { removeLocation: false, canShare: true };
+        return settings ?? { removeLocation: false };
     }
 
     public async setSettings(id: string, { removeLocation }: MeUpdate) {
