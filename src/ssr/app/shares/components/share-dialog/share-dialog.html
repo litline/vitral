@@ -1,0 +1,106 @@
+<!-- Always the same one: the dialog takes its name from it -->
+<ll-dialog-header>
+    <h2 llDialogTitle>{{ (created() ? 'shares.created.title' : share ? 'shares.change' : 'shares.new') | transloco }}</h2>
+</ll-dialog-header>
+@if (created(); as link) {
+<ll-dialog-content>
+    <ll-form-field>
+        <ll-label>{{ 'shares.link' | transloco }}</ll-label>
+        <input #address llInput mono readonly [value]="link.url ?? ''" (focus)="address.select()" />
+    </ll-form-field>
+    <p class="ll-body-md">
+        {{ (link.hasPassword ? 'shares.created.locked' : 'shares.created.open') | transloco }} @if (link.expiresAt; as
+        end) { {{ 'shares.created.until' | transloco: { date: (end | date: 'longDate') } }} }
+    </p>
+    <p class="ll-body-sm vitral-muted">{{ 'shares.created.later' | transloco }}</p>
+</ll-dialog-content>
+<ll-dialog-actions>
+    <button ll-button="text" type="button" (click)="ref.close()">{{ 'shares.created.close' | transloco }}</button>
+    <button appearance="filled" type="button" [llCopyButton]="link.url ?? ''">{{ 'shares.copy' | transloco }}</button>
+</ll-dialog-actions>
+} @else {
+<form #form="ngForm" (ngSubmit)="save()">
+    <ll-dialog-content>
+        @if (failure()) {
+        <ll-alert color="error" icon="error">{{ failure() | transloco }}</ll-alert>
+        } @if (!share) {
+        <p class="ll-body-md share-dialog__found" aria-live="polite">
+            @if (found(); as found) { {{ (found.files === 1 ? 'transfers.file' : 'transfers.files') | transloco: {
+            count: found.files } }} · {{ found.size | bytes }}
+            <span class="vitral-muted">{{ 'shares.snapshot' | transloco }}</span>
+            } @else if (!failure()) {
+            <span class="vitral-muted">{{ 'shares.looking' | transloco }}</span>
+            }
+        </p>
+        @if (found()?.blocked; as count) {
+        <ll-alert color="warning" icon="info">{{ 'shares.blocked' | transloco: { count } }}</ll-alert>
+        } }
+        <ll-form-field>
+            <ll-label>{{ 'shares.name' | transloco }}</ll-label>
+            <input llInput name="title" required maxlength="200" pattern=".*\S.*" [(ngModel)]="title" />
+            <ll-hint>{{ 'shares.nameHint' | transloco }}</ll-hint>
+        </ll-form-field>
+        <ll-form-field>
+            <ll-label>{{ 'shares.lasts' | transloco }}</ll-label>
+            <ll-select name="days" [(ngModel)]="days">
+                @for (one of durations; track one) {
+                <ll-option [value]="one">
+                    @if (one < 0) { {{ share?.expiresAt ? ('shares.duration.same' | transloco: { date: (share!.expiresAt
+                    | date: 'mediumDate') }) : ('shares.duration.never' | transloco) }} } @else { {{ 'shares.duration.'
+                    + (one || 'never') | transloco }} }
+                </ll-option>
+                }
+            </ll-select>
+        </ll-form-field>
+        <div class="share-dialog__option">
+            <ll-checkbox [(checked)]="locked">{{ 'shares.password.ask' | transloco }}</ll-checkbox>
+            @if (locked()) {
+            <ll-form-field>
+                <ll-label>{{ 'shares.password.label' | transloco }}</ll-label>
+                <input
+                    llInput
+                    name="password"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    minlength="4"
+                    maxlength="200"
+                    [required]="!share?.hasPassword"
+                    [(ngModel)]="password"
+                />
+                <ll-hint>
+                    {{ (share?.hasPassword ? 'shares.password.keep' : 'shares.password.hint') | transloco }}
+                </ll-hint>
+            </ll-form-field>
+            }
+        </div>
+        <ll-form-field>
+            <ll-label>{{ 'shares.note' | transloco }}</ll-label>
+            <input llInput name="note" maxlength="500" [(ngModel)]="note" />
+            <ll-hint>{{ 'shares.noteHint' | transloco }}</ll-hint>
+        </ll-form-field>
+        @if (found()?.located?.length; as count) {
+        <div class="share-dialog__option">
+            <ll-checkbox [(checked)]="withoutLocation"
+                >{{ 'shares.location.remove' | transloco: { count } }}</ll-checkbox
+            >
+            <p class="ll-caption vitral-muted">
+                @if (working() && withoutLocation()) { {{ 'shares.location.working' | transloco: { done: cleaned(),
+                total: count } }} } @else { {{ 'shares.location.text' | transloco }} }
+            </p>
+        </div>
+        }
+    </ll-dialog-content>
+    <ll-dialog-actions>
+        <button ll-button="text" type="button" (click)="ref.close()">{{ 'cancel' | transloco }}</button>
+        <button
+            ll-button="filled"
+            type="submit"
+            [loading]="working()"
+            [disabled]="form.invalid || useless() || (!share && !found())"
+        >
+            {{ (share ? 'save' : 'shares.create') | transloco }}
+        </button>
+    </ll-dialog-actions>
+</form>
+}

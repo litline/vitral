@@ -5,6 +5,7 @@ import { CommonTokens, IEnvironmentService, ILoggerService } from './crosscuttin
 import { DatabaseTokens, IDatabaseService } from './crosscutting/database';
 import { HTTPServer } from './crosscutting/http-server/classes/http-server.class';
 import { FilesTokens, ITrashService } from './files';
+import { IClaimService, SharesTokens } from './shares';
 import { IBlobDeletionService, ICleaningService, StorageTokens } from './storage';
 
 const MINUTE = 60_000;
@@ -17,6 +18,7 @@ export async function startBackground(container: Container, internalServer: HTTP
     const deletions = container.get<IBlobDeletionService>(StorageTokens.IBlobDeletionService);
     const cleaning = container.get<ICleaningService>(StorageTokens.ICleaningService);
     const trash = container.get<ITrashService>(FilesTokens.ITrashService);
+    const claims = container.get<IClaimService>(SharesTokens.IClaimService);
     const sessions = container.get<ISessionService>(AuthTokens.ISessionService);
 
     if (environment.transferSecret.length < 32) {
@@ -52,6 +54,7 @@ export async function startBackground(container: Container, internalServer: HTTP
         every(1, 'blob-deletion', () => deletions.run()),
         every(60, 'cleaning', () => cleaning.run()),
         every(60, 'trash', () => trash.expire()),
+        every(60, 'claims', () => claims.clean()),
         every(60, 'sessions', () => sessions.clean()),
     ];
 

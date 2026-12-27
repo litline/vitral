@@ -10,6 +10,9 @@ import { HTTPResponse, NoContentHTTPResponse } from '../../crosscutting/http-ser
 import { EHTTPMethod } from '../../crosscutting/http-server/enums/http-method.enum';
 import { IHTTPController, IHTTPRoute } from '../../crosscutting/http-server/interfaces';
 import { IPeopleService, IQuotaService, PeopleTokens } from '../../people';
+import type { IClaimService } from '../../shares/interfaces/claim.service.interface';
+// Not from its index: its controllers need the guard of this module
+import { SharesTokens } from '../../shares/shares.tokens';
 
 import { AuthTokens } from '../auth.tokens';
 import { currentUser } from '../functions/current-user.function';
@@ -33,6 +36,7 @@ export class MeController implements IHTTPController {
         @inject(PeopleTokens.IQuotaService) private readonly quotaService: Pick<IQuotaService, 'of'>,
         @inject(PeopleTokens.IPeopleService)
         private readonly peopleService: Pick<IPeopleService, 'setSettings' | 'settings'>,
+        @inject(SharesTokens.IClaimService) private readonly claimService: Pick<IClaimService, 'pending'>,
         @inject(CommonTokens.IEnvironmentService) private readonly environment: Pick<IEnvironmentService, 'authUrl'>,
     ) {
         this.routes = [
@@ -52,7 +56,14 @@ export class MeController implements IHTTPController {
             this.quotaService.of(user.id),
             this.peopleService.settings(user.id),
         ]);
-        const me: Me = { ...user, permissions, quota, ...settings, authUrl: this.environment.authUrl };
+        const me: Me = {
+            ...user,
+            permissions,
+            quota,
+            ...settings,
+            authUrl: this.environment.authUrl,
+            ...(permissions.configure && { pendingClaims: await this.claimService.pending() }),
+        };
 
         await new HTTPResponse(me, {}).reply(response);
     }

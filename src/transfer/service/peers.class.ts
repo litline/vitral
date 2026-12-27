@@ -4,11 +4,7 @@ import * as webrtc from 'node-datachannel';
 import { IOffer } from '../protocol/link.type';
 
 import { ChannelSession, IChannel, ISessionOptions } from './channel-session.class';
-
-/** Of each person. The browsers open up to 16, and two tabs are normal */
-const MAX_PER_USER = 40;
-/** Each one can have a part in memory, of 16 MiB */
-const MAX_PEERS = 120;
+import { hasRoom } from './has-room.function';
 
 /** Without an answer of a STUN server, what is known is sent anyway */
 const GATHERING_TIMEOUT = 3000;
@@ -37,9 +33,7 @@ export class Peers {
 
     /** Takes the offer of a browser. Returns the answer, or nothing when there are too many */
     public accept({ id, user, sdp, stunUrls }: IOffer): Promise<string | undefined> {
-        const mine = [...this.peers.values()].filter((other) => other === user).length;
-
-        if (mine >= MAX_PER_USER || this.peers.size >= MAX_PEERS) {
+        if (!hasRoom(user, [...this.peers.values()])) {
             return Promise.resolve(undefined);
         }
 

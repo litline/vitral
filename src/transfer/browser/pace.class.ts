@@ -17,6 +17,8 @@ export class Pace {
     private quickest = Infinity;
     private still = 0;
 
+    constructor(private readonly max = MAX) {}
+
     /** Every few seconds, with all of them working */
     public sample(speed: number, roundTrip?: number) {
         this.quickest = Math.min(this.quickest, roundTrip ?? Infinity);
@@ -29,7 +31,7 @@ export class Pace {
     }
 
     private change(step: number, speed: number) {
-        this.target = Math.min(MAX, Math.max(MIN, this.target + step));
+        this.target = Math.min(this.max, Math.max(MIN, this.target + step));
         this.best = speed;
         this.still = 0;
     }

@@ -1,0 +1,74 @@
+{
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "string",
+            "format": "uuid"
+        },
+        "title": {
+            "type": "string",
+            "description": "What whoever opens it sees"
+        },
+        "note": {
+            "type": "string",
+            "description": "Only for the owner"
+        },
+        "url": {
+            "type": "string",
+            "description": "The whole link. Without it, the key of the server has changed: it still works, but it can not be copied again"
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "expiresAt": {
+            "type": "string",
+            "description": "Nothing: it does not expire",
+            "format": "date-time"
+        },
+        "expired": {
+            "type": "boolean"
+        },
+        "hasPassword": {
+            "type": "boolean"
+        },
+        "files": {
+            "type": "integer",
+            "description": "The ones that are seen now"
+        },
+        "size": {
+            "type": "integer",
+            "format": "int64"
+        },
+        "closed": {
+            "type": "object",
+            "description": "Whoever administrates closed it, and it can not be opened again",
+            "properties": {
+                "by": {
+                    "type": "string",
+                    "enum": [
+                        "claim",
+                        "admin"
+                    ]
+                },
+                "reason": {
+                    "type": "string",
+                    "description": "What whoever administrates wrote"
+                }
+            },
+            "required": [
+                "by"
+            ]
+        }
+    },
+    "required": [
+        "id",
+        "title",
+        "note",
+        "createdAt",
+        "expired",
+        "hasPassword",
+        "files",
+        "size"
+    ]
+}

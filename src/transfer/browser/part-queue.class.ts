@@ -239,8 +239,8 @@ export class PartQueue {
             this.problem = this.explain(error);
             const { status } = error as { status?: number };
 
-            // The session is over: nobody will open anything
-            if (status === 401 || status === 403) {
+            // The session is over, or the link is closed: nobody will open anything
+            if (status === 401 || status === 403 || status === 404) {
                 [...this.jobs].forEach((job) => this.giveUp(job, error));
             } else {
                 this.retrying ??= setTimeout(() => this.wake(), this.backoff(this.failures - 1));

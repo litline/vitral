@@ -17,7 +17,8 @@
         "profile": "Your account",
         "settings": "Settings",
         "admin": "Administration",
-        "logout": "Sign out"
+        "logout": "Sign out",
+        "claims": "claims without an answer"
     },
     "welcome": {
         "text": "With tags. Folders are rules that choose them, and they fill themselves.",
@@ -195,7 +196,8 @@
             "confirm": "Remove"
         },
         "previous": "Previous file",
-        "next": "Next file"
+        "next": "Next file",
+        "links": "Shared in"
     },
     "settings": {
         "title": "Settings",
@@ -415,7 +417,10 @@
             "quota": "Space",
             "default": "(everyone's)",
             "seen": "Last visit",
-            "change": "Change the space of {{name}}"
+            "change": "Change the space of {{name}}",
+            "sharing": "Shares",
+            "share": "{{name}} can share",
+            "links": "Links: {{count}}"
         },
         "quota": {
             "title": "Space of {{name}}",
@@ -457,6 +462,11 @@
                 "confirm": "Remove",
                 "cancel": "Cancel"
             }
+        },
+        "sharing": {
+            "title": "Take away the permission to share",
+            "text": "The links of {{name}} will be closed, and can not be opened again: {{count}}.",
+            "confirm": "Take away"
         }
     },
     "ll": {
@@ -516,5 +526,185 @@
         "deb": "Linux (.deb)",
         "AppImage": "Linux (AppImage)",
         "apk": "Android"
+    },
+    "shares": {
+        "title": "Shared",
+        "text": "Links that anyone who has them can open, without an account. They show what was there when you made them: new files do not join by themselves.",
+        "off": "Whoever administrates Vitral has taken away your permission to share.",
+        "share": "Share",
+        "new": "Share with a link",
+        "change": "Change the link",
+        "edit": "Change",
+        "link": "Link",
+        "ends": "Expires",
+        "snapshot": "What you add later will not be in the link.",
+        "looking": "Looking at what is shared…",
+        "blocked": "These can not be shared because of a claim, and will be left out: {{count}}",
+        "name": "Title",
+        "nameHint": "Whoever opens the link sees it.",
+        "lasts": "Duration",
+        "duration": {
+            "same": "Until {{date}}, as it is now",
+            "1": "1 day",
+            "7": "7 days",
+            "30": "30 days",
+            "90": "90 days",
+            "365": "1 year",
+            "never": "It does not expire"
+        },
+        "password": {
+            "ask": "Ask for a password",
+            "label": "Password",
+            "hint": "At least 4 characters. Send it some other way than the link.",
+            "keep": "Leave it empty to keep the one it has. With another one, whoever had it open will have to type it."
+        },
+        "note": "Note for you",
+        "noteHint": "For instance, who it is for. Nobody else sees it.",
+        "location": {
+            "remove": "Remove the location first. Files that keep it: {{count}}",
+            "text": "Whoever downloads them can know where they were made. It is removed from your file too, and it can not be undone.",
+            "working": "Removing the location: {{done}} of {{total}}"
+        },
+        "create": "Create link",
+        "created": {
+            "title": "Link created",
+            "open": "Anyone who has it can open it.",
+            "locked": "Anyone who has it and knows the password can open it.",
+            "until": "It works until {{date}}.",
+            "later": "You can copy it again, change it or revoke it in “Shared”.",
+            "close": "Done"
+        },
+        "copy": "Copy link",
+        "copyOne": "Copy the link {{name}}",
+        "more": "More about {{name}}",
+        "locked": "With a password",
+        "expired": "Expired",
+        "empty": "No files, it does not open",
+        "closed": {
+            "claim": "Closed because of a claim",
+            "admin": "Closed by the administrator"
+        },
+        "reason": "Reason: {{reason}}",
+        "revoke": {
+            "title": "Revoke",
+            "text": "Nobody else will be able to open “{{name}}”, and what is being downloaded will stop in about 5 minutes. What was already downloaded can not be taken back. This can not be undone.",
+            "confirm": "Revoke"
+        },
+        "forget": "Remove from the list",
+        "forgetOne": "Remove {{name}} from the list",
+        "files": {
+            "see": "See what is in it",
+            "text": "Tick what you want to take out of the link. It stays in your Vitral.",
+            "remove": "Take out of the link ({{count}})"
+        },
+        "none": {
+            "title": "You are not sharing anything",
+            "text": "Open a folder or a file, or select several, and press Share.",
+            "go": "Go to Files"
+        },
+        "errors": {
+            "NOTHING_TO_SHARE": "There are no files that can be shared.",
+            "SHARE_CLOSED": "Whoever administrates Vitral has closed this link, and it can not be changed anymore.",
+            "SHARING_OFF": "Whoever administrates Vitral has taken away your permission to share.",
+            "TOO_MANY_FILES": "Too many files for one link: it holds 10,000. Share a subfolder."
+        }
+    },
+    "shared": {
+        "opening": "Opening the link…",
+        "password": {
+            "title": "This link has a password",
+            "text": "Ask whoever sent it to you.",
+            "open": "Open",
+            "wrong": "That is not the password.",
+            "wait": "Too many attempts. Try again in 15 minutes."
+        },
+        "gone": {
+            "title": "This link is not available anymore",
+            "text": "It may have expired, it may have been closed, or the address may be incomplete. Ask whoever sent it for another one."
+        },
+        "until": "until {{date}}",
+        "busy": "Many people are downloading. It will start by itself as soon as there is room.",
+        "apple": "Downloads on iPhone, iPad and Mac are untested, and may fail. You can try.",
+        "claim": {
+            "title": "Report copyright infringement",
+            "text": "Whoever administrates this Vitral will review it. Nothing is closed until they decide.",
+            "reason": "Reason",
+            "name": "Your name",
+            "email": "Your email",
+            "work": "Which work it is",
+            "why": "Why it is yours",
+            "what": "What is wrong",
+            "all": "All of them",
+            "which": "If it is only some of them, choose which.",
+            "truthful": "I declare that what I say is true.",
+            "send": "Send",
+            "many": "There are too many claims without an answer. Try again tomorrow.",
+            "gone": "This link is not available anymore, or it has changed. Open it again.",
+            "sent": {
+                "title": "Claim received",
+                "text": "The answer will be at this address. Vitral does not send emails.",
+                "address": "Your private address",
+                "keep": "Keep it: it will not be shown again.",
+                "copy": "Copy address"
+            }
+        }
+    },
+    "claims": {
+        "tab": "Claims",
+        "tabCount": "Claims ({{count}})",
+        "none": "Nobody has claimed anything.",
+        "reasons": {
+            "copyright": "Copyright",
+            "other": "Other illegal content"
+        },
+        "states": {
+            "open": "Without an answer",
+            "accepted": "Link closed",
+            "rejected": "Rejected"
+        },
+        "who": "Who claims",
+        "work": "Work",
+        "files": "Files",
+        "allFiles": "The whole link",
+        "owner": "Shared by",
+        "answer": "Reason",
+        "late": "Somebody had already answered it.",
+        "accept": {
+            "title": "Close the link",
+            "text": "“{{name}}” will not open anymore, and those files can not be shared again. They stay in the Vitral of their owner.",
+            "hint": "Whoever claims and whoever created the link will read it.",
+            "confirm": "Close the link"
+        },
+        "reject": {
+            "title": "Reject",
+            "text": "“{{name}}” will stay as it is.",
+            "hint": "Whoever claims will read it.",
+            "confirm": "Reject"
+        },
+        "unblock": {
+            "title": "Let them be shared",
+            "text": "Those files can be shared again. The link stays closed.",
+            "confirm": "Let them"
+        },
+        "sent": "Sent on {{date}}",
+        "decided": "Answered on {{date}}",
+        "status": {
+            "open": {
+                "title": "Claim received",
+                "text": "There is no answer yet. Look here again in a few days."
+            },
+            "accepted": {
+                "title": "The link has been closed",
+                "text": "It can not be opened anymore. This is what the administrator answered:"
+            },
+            "rejected": {
+                "title": "The claim has been rejected",
+                "text": "Nothing has been closed. This is what the administrator answered:"
+            },
+            "gone": {
+                "title": "There is no claim here",
+                "text": "The address may be incomplete, or a year may have passed since the answer."
+            }
+        }
     }
 }

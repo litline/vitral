@@ -82,6 +82,12 @@ export class DownloadButton {
     );
 
     protected press() {
+        // The rest is seen, and done, next to it
+        if (this.transfers.inPlace) {
+            this.transfers.download(this.file());
+            return;
+        }
+
         const status = this.item()?.status;
         const see = () => void this.router.navigate(['/transfers']);
 

@@ -138,6 +138,11 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+
+        /* Six of them in the narrowest phones */
+        @media (max-width: 399px) {
+            font-stretch: 85%;
+        }
     }
 
     .app-nav__meta {

@@ -1,0 +1,35 @@
+{
+    "type": "object",
+    "properties": {
+        "title": {
+            "type": "string"
+        },
+        "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "files": {
+            "type": "array",
+            "items": {
+                "$ref": "./share-file.model.json"
+            }
+        },
+        "pass": {
+            "type": "string",
+            "description": "To ask for its files. It lasts some hours, and less if the link is closed or its password changes"
+        },
+        "stunUrls": {
+            "type": "array",
+            "description": "They tell the browser the address it has outside",
+            "items": {
+                "type": "string"
+            }
+        }
+    },
+    "required": [
+        "title",
+        "files",
+        "pass",
+        "stunUrls"
+    ]
+}

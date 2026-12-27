@@ -1,0 +1,12 @@
+{
+    "type": "object",
+    "properties": {
+        "url": {
+            "type": "string",
+            "description": "Private address where the answer will be"
+        }
+    },
+    "required": [
+        "url"
+    ]
+}

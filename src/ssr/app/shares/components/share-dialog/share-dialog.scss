@@ -1,0 +1,13 @@
+p {
+    margin: 0;
+}
+
+/* It is known after asking, and the rest does not move */
+.share-dialog__found {
+    min-height: 3em;
+}
+
+.share-dialog__option {
+    display: grid;
+    gap: 10px;
+}

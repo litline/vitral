@@ -1,0 +1,63 @@
+{
+    "type": "object",
+    "description": "`name`, `email` and `work` are needed when the reason is `copyright`",
+    "properties": {
+        "secret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+        },
+        "reason": {
+            "type": "string",
+            "enum": [
+                "copyright",
+                "other"
+            ]
+        },
+        "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+        },
+        "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 320,
+            "pattern": "^\\S+@\\S+$"
+        },
+        "work": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Which one it is"
+        },
+        "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "Why it can not be there"
+        },
+        "fileIds": {
+            "type": "array",
+            "maxItems": 10000,
+            "uniqueItems": true,
+            "description": "Which ones. None: all of them",
+            "items": {
+                "type": "string",
+                "format": "uuid"
+            }
+        },
+        "truthful": {
+            "type": "boolean",
+            "const": true,
+            "description": "Whoever claims says that everything is true"
+        }
+    },
+    "required": [
+        "secret",
+        "reason",
+        "text",
+        "truthful"
+    ],
+    "additionalProperties": false
+}

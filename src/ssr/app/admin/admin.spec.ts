@@ -21,6 +21,8 @@ const person: Person = {
     used: 1_000_000,
     files: 1,
     lastSeenAt: '2026-12-25T10:00:00.000Z',
+    canShare: true,
+    shares: 0,
 };
 const storage: Storage = {
     limit: 80_000_000_000,

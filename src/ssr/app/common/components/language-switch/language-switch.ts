@@ -27,7 +27,8 @@ export class LanguageSwitch {
         return LANGUAGES.map((language) => {
             url.searchParams.set(LANGUAGE_PARAM, language);
 
-            return { language, href: `${url.pathname}${url.search}` };
+            // What is behind the `#` is the key of a link: without it, it would not open again
+            return { language, href: `${url.pathname}${url.search}${url.hash}` };
         });
     });
 }

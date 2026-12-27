@@ -1,0 +1,20 @@
+{
+    "type": "object",
+    "properties": {
+        "pass": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+        },
+        "sdp": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+        }
+    },
+    "required": [
+        "pass",
+        "sdp"
+    ],
+    "additionalProperties": false
+}

@@ -17,7 +17,7 @@ Un vitral son trozos de cristal de colores que, con la luz, forman una imagen. L
 | Guardar bytes, trocear, deduplicar | Block IO |
 | Ficheros, etiquetas, carpetas, cuotas y transferencias | **Este proyecto** |
 
-**Fuera de la v1:** compartir, versiones, cifrado en el navegador, API S3, y de Photron la zona pública, precios, pedidos y contactos.
+**Fuera de la v1:** compartir (diseñado en la [sección 9](#9-compartir)), versiones, cifrado en el navegador, API S3, y de Photron la zona pública, precios, pedidos y contactos.
 
 ## 2. Carpetas
 
@@ -417,7 +417,7 @@ El diseño de Block IO la describe como una pieza aparte sin usuarios; habrá qu
 
 - **OAuth2 con Hydra**, y las pantallas de Bia. El servidor guarda la sesión, y el navegador nunca ve los tokens.
 - **Entra quien tenga `use` sobre `Application:vitral`** en Keto. El modelo actual ya lo permite.
-- **Cada fichero es de su dueño, y eso está en PostgreSQL.** Nada por fichero en Keto mientras no se comparta.
+- **Cada fichero es de su dueño, y eso está en PostgreSQL.** Nada por fichero en Keto, tampoco al compartir con un enlace.
 - **La cuota cuenta lo que pesa el fichero**, no lo que ocupa tras deduplicar. Si no, dependería de lo que suban los demás.
 - Se reserva al empezar a subir, y cuentan la papelera y las subidas a medias. Hay además un límite total, menor que el disco.
 - **20 GB por persona y 80 GB entre todos**, para empezar. Se cambian en la pantalla de administración, también persona a persona.
@@ -435,17 +435,163 @@ La ve quien tenga `configure` sobre `Application:vitral`. No enseña los fichero
 
 **El servidor de Vitral solo lee los permisos.** Los cambios los hace el navegador llamando a Bia, con la sesión de quien está delante. Así, un fallo de Vitral no puede dar permisos a nadie.
 
-**Compartir, más adelante:** tu idea encaja como una etiqueta especial, "compartido con X", que nunca se pone sola.
-Así una etiqueta normal mal puesta no publica nada.
+## 9. Compartir
 
-## 9. Código
+Un enlace que abre cualquiera, sin cuenta, y que enseña unos ficheros concretos. Decidido el 2026-12-27.
+
+**Hecho**, menos lo de la [fase 7](#11-fases): el ZIP, los avisos de lo nuevo y lo reetiquetado, y las veces que se abre.
+
+### Una foto fija
+
+Compartir `Música/Ariete` con 5 canciones guarda **la lista de esas 5** y sus subcarpetas, no la regla ni una copia de los bytes. No gasta espacio.
+
+| Qué pasa después | Qué ve quien tiene el enlace |
+|---|---|
+| Entra una sexta canción en la carpeta | Sigue viendo 5. Vitral te dice que hay una nueva, y tú decides si añadirla al mismo enlace |
+| Una canción cambia de etiquetas y sale de la carpeta | La sigue viendo. Vitral te avisa y te ofrece quitarla del enlace |
+| La quitas del enlace | Desaparece, y no se te vuelve a ofrecer como nueva |
+| La tiras a la papelera | Desaparece. Si la recuperas, vuelve |
+| La borras del todo | Desaparece para siempre |
+| Renombras el fichero | El nombre nuevo |
+| Cambias, renombras o borras la carpeta | Lo mismo que antes: el enlace guarda su título y sus subcarpetas |
+
+- **Se puede compartir** una carpeta, un fichero o varios elegidos. Lo que está en "Por preparar" no entra.
+- **Cada fichero sale una sola vez**, en la subcarpeta más profunda que le toque, aunque en Vitral se vea en varias. Así la página y el ZIP dicen lo mismo.
+- **La etiqueta "compartido con X" queda descartada para esto:** una etiqueta cambia sola, y una foto fija no.
+
+### El enlace
+
+```
+https://<vitral>/s/<identificador>#<secreto>
+```
+
+- **El secreto va detrás de `#`**, y el navegador no manda esa parte al pedir una página. No queda en los registros de Cloudflare, ni lo recibe quien prepara la vista previa de un chat, que enseña la de siempre, sin decir qué hay dentro.
+- **Contraseña opcional**, para mandarla por otro lado. Se guarda con `scrypt`, y tras 10 fallos en 15 minutos ese enlace espera.
+- **No es cifrado de extremo a extremo**, como el de Mega: el servidor puede leer los ficheros.
+- **Dura 30 días** si no se cambia. Se puede ampliar, acortar o dejar sin fecha.
+- **Se puede volver a copiar**, así que el secreto se guarda: cifrado con una clave del servidor, y aparte su huella para comprobarlo.
+- **Varios enlaces de lo mismo**, cada uno con una nota privada ("para Ana"), para revocar uno sin tocar los demás.
+- **Los buscadores no lo guardan:** la página lleva `noindex`.
+
+### Revocar
+
+1. **Al momento nadie nuevo entra**, ni se da ningún permiso más.
+2. **Lo que se está bajando se corta en unos 5 minutos.** El servicio de transferencias se fía de la firma y no pregunta, así que los permisos de un enlace duran 5 minutos y no 1 hora. El cliente ya sabe pedir otro cuando caduca.
+3. **No se deshace.** Para volver a compartir, se crea otro enlace.
+
+Lo mismo ocurre si caduca, si le cambias la contraseña, si te quitan el permiso de compartir o si pierdes el acceso a Vitral.
+
+Un enlace caducado, revocado, vacío o inventado enseña la misma página: "ya no está disponible".
+
+**Lo que ya se descargó no se recupera.** La pantalla lo dice al revocar.
+
+### Qué se enseña
+
+| Quien abre el enlace ve | Nunca ve |
+|---|---|
+| Título, subcarpetas, nombre, tamaño y tipo de cada fichero, y hasta cuándo dura | Etiquetas, descripción, ruta de tu disco, metadatos, y quién lo comparte |
+
+- **El contenido sí se entrega tal cual.** Una foto lleva dentro su cámara, y su ubicación si la conserva. Antes de crear el enlace se dice cuántas la tienen y se ofrece quitarla.
+- **Tú ves** cuántas veces se ha abierto y cuándo fue la última. No se guarda quién.
+
+### Quién puede compartir
+
+**Cualquiera que use Vitral.** Quien administra puede quitárselo a una persona, y con eso se cierran todos sus enlaces.
+
+Es una marca en la tabla de Vitral, como la cuota, y no un permiso de Keto: el servidor de Vitral solo lee Keto ([sección 8](#administración)).
+
+### Reclamar derechos de autor
+
+La página de cada enlace lleva un botón, **"Reclamar derechos de autor"**. No hace falta cuenta ni saber la contraseña.
+
+1. **Quien reclama rellena** su nombre, su correo, qué obra es, por qué es suya, qué ficheros del enlace, si los ve, y declara que lo que dice es cierto. La dirección del enlace va sola.
+2. **Recibe en pantalla una dirección privada** para ver que ha llegado y qué se decide. Vitral no manda correos.
+3. **Quien administra lo ve en Administrar → Reclamaciones**, y en el menú sale cuántas esperan.
+4. **Decide:** cerrar el enlace, o rechazar la reclamación. En los dos casos escribe el motivo.
+
+**Al cerrar un enlace:**
+
+- Se cierra como al revocar, y quien lo creó no puede reabrirlo. Ve el motivo en "Compartidos".
+- **Los ficheros siguen en su Vitral.** Solo dejan de estar compartidos.
+- **Los ficheros reclamados no se pueden volver a compartir**, ni en otro enlace. Quien administra puede levantarlo. Volver a subirlos lo esquiva: si alguien insiste, se le quita el permiso de compartir.
+
+**Lo que hay que respetar:**
+
+- **Una reclamación no cierra nada sola.** Si no, cualquiera podría tirar los enlaces de otro.
+- **Quien administra ve los nombres de los ficheros de ese enlace** y quién lo creó, solo si hay una reclamación. Es la única excepción a "no enseña los ficheros de nadie". No puede abrirlos.
+- **Con límite:** 3 abiertas por enlace y 20 al día en total. Las siguientes se rechazan diciéndolo.
+- **Los datos de quien reclama** solo los ve quien administra, y se borran un año después de decidir. A quien creó el enlace se le dice el motivo, no quién reclamó.
+- **El mismo formulario sirve para otro contenido ilegal**, con un campo de motivo. En ese caso el nombre y el correo no son obligatorios.
+
+Los campos salen de la norma europea de servicios digitales: el [artículo 16][dsa16] dice qué debe poder llevar un aviso, que se confirme que ha llegado y que se comunique la decisión;
+el [17][dsa17], que se explique a quien se le retira algo. Leídos en una copia no oficial. **No está comprobado si obligan a un Vitral personal**, ni si confirmar en pantalla basta. Antes de abrirlo a cualquiera, consúltalo con alguien que sepa de leyes.
+
+### Descargar
+
+- **Fichero a fichero**, con lo que ya hay.
+- **Todo en un ZIP**, que monta el navegador de quien descarga. Por el servidor no pasa nada distinto.
+  - **Sin comprimir.** Fotos, vídeo y música ya lo están, y así se sabe de antemano el tamaño y el sitio de cada fichero: las partes pueden llegar desordenadas y seguir tras un corte.
+  - Tiene que aguantar más de 4 GB (ZIP64), y dos ficheros con el mismo nombre en el mismo sitio: el segundo se llama `canción (2).mp3`.
+  - Necesita el mismo sitio en el dispositivo que cualquier descarga grande ([sección 4](#guardar-en-el-dispositivo)).
+  - Si un fichero se quita del enlace a mitad, el ZIP falla y lo dice. Nunca se entrega uno incompleto como si estuviera entero.
+
+### Abrirse a desconocidos
+
+Hoy todas las rutas de ficheros y conexiones exigen haber entrado. Esto es la primera puerta sin cuenta.
+
+- **Rutas aparte**, `/api/shared`, que solo saben leer lo que está en ese enlace. Las de siempre no cambian.
+- **La conexión directa no se da hasta abrir el enlace**, con su contraseña si la tiene.
+- **Sitio reservado para quien tiene cuenta.** El servicio de los navegadores admite 120 conexiones, y cada uno abre hasta 12: con 10 desconocidos se llena. Reparto:
+
+| | Conexiones |
+|---|---|
+| Cada visitante | 8, en lugar de 12 |
+| Cada enlace, entre todos sus visitantes | 40 |
+| Todos los enlaces juntos | 80. Las otras 40 quedan para quien tiene cuenta |
+
+- Si no hay sitio se dice "hay mucha gente descargando", y se reintenta solo.
+
+**Lo que no tiene arreglo sin pagar un intermediario:**
+
+- **Quien abre un enlace puede ver la IP pública de tu casa.** La conexión es directa. Hoy solo la ve quien tiene cuenta, y Cloudflare la esconde del resto. No abre ningún puerto, pero dice por dónde estás y permite saturar tu fibra.
+- **Algunas redes no permiten la conexión directa.** A esa persona la web solo puede decirle que pruebe con otra.
+
+**iPhone y Mac siguen sin soporte**, pero con enlaces públicos llegarán. La página se lo dice, y les deja intentarlo.
+
+### Las pantallas
+
+| Dónde | Qué cambia |
+|---|---|
+| Carpeta, fichero o selección | Botón "Compartir". Pide título, duración, contraseña y nota, avisa de las ubicaciones, y acaba en el enlace con "Copiar" |
+| Compartidos, en el menú | Todos tus enlaces: qué son, cuánto les queda, cuántas veces se han abierto, y si hay algo nuevo por añadir. Desde aquí se cambian y se revocan |
+| Detalle de un fichero | En qué enlaces está |
+| Página del enlace | Sin menú ni sesión: título, lista, "Descargar todo", y al pie "Reclamar derechos de autor" |
+| Administrar | Apartado "Reclamaciones", y en Personas quién puede compartir |
+
+El color solo señala: aviso si está a punto de caducar, error si se cerró por una reclamación. En el móvil, "Compartidos" cabe en la barra de abajo.
+
+### Tablas nuevas
+
+| Tabla | Qué guarda |
+|---|---|
+| `shares` | Dueño, título, nota, carpeta de origen (para avisar de lo nuevo), huella y copia cifrada del secreto, contraseña, caducidad, y cuándo y por qué se cerró |
+| `share_files` | Enlace, fichero, subcarpeta en la que sale, y si lo has quitado. Al borrar un fichero se va con él |
+| `claims`, `claim_files` | Enlace, quién reclama, qué dice, qué se decidió, si bloquea (`blocking`), y qué ficheros |
+
+Además, en `users`, si puede compartir. Las veces que se abre un enlace llegan con la fase 7.
+
+### Más adelante
+
+Compartir con una persona que tiene cuenta, "guardar en mi Vitral", abrir los enlaces en la aplicación, ver u oír sin descargar, y que otros suban ficheros a un enlace tuyo.
+
+## 10. Código
 
 Mismo stack y organización que Bia: Angular con SSR y [Litline](https://github.com/litline/design), Express, Inversify, contrato OpenAPI con cliente tipado, y Vitest.
 
 - **Dos programas:** la web con su API, y el servicio de transferencias. Van en la misma imagen, para que siempre tengan la misma versión.
 - Traducir una regla a SQL es una función pura, y lo que más pruebas llevará.
 
-## 10. Fases
+## 11. Fases
 
 | Fase | Resultado | Se da por buena cuando |
 |---|---|---|
@@ -455,6 +601,8 @@ Mismo stack y organización que Bia: Angular con SSR y [Litline](https://github.
 | 3 | Reanudar tras cerrar, subir carpetas, metadatos, quitar la ubicación de las fotos | ✅ Una carpeta con fotos, vídeo, música y un PDF llegó idéntica y clasificada, y una subida y una bajada siguieron tras cerrar la página. **Terminada**, a falta de ver el permiso de Chrome y las fotos de Android en un equipo real |
 | 4 | Aplicación para Linux y Windows, con QUIC. Después, Android | ✅ En Linux: carpetas, cortes, pausas y descargas, con contenido idéntico. ✅ En un móvil real con Android 17: entrar, subir, bajar, compartir, segundo plano y paso de wifi a datos. **Falta** medirla contra la web en una red real, y probar Windows |
 | 5 | En el clúster, de verdad | Lo usas tú a diario. **Con copias de seguridad antes de guardar algo único** |
+| 6 | [Enlaces](#9-compartir): crear, abrir, caducar y revocar, con contraseña, límites y reclamaciones. Descarga de ficheros sueltos | ✅ Un fichero nuevo en la carpeta no aparece en el enlace. ✅ Una bajada en pausa ya no sigue a los 5 minutos de revocar. ✅ Con los enlaces llenos queda sitio para quien tiene cuenta, en las pruebas automáticas. **Falta** verlo desplegado: desde otra red, y con una bajada larga en marcha |
+| 7 | Descargar todo en un ZIP, avisos de lo nuevo y lo reetiquetado, y veces que se abre | Un ZIP de más de 4 GB, con nombres repetidos y un corte a mitad, se abre y su contenido es idéntico |
 
 ### En el clúster
 
@@ -478,3 +626,5 @@ En su propio *namespace*, `vitral`. Los manifiestos y los pasos están en [despl
 [alerts]: https://developers.cloudflare.com/billing/manage/budget-alerts/
 [iroh-relay]: https://iroh.computer/blog/v1
 [turn]: https://developers.cloudflare.com/realtime/sfu/platform/pricing/
+[dsa16]: https://www.eu-digital-services-act.com/Digital_Services_Act_Article_16.html
+[dsa17]: https://www.eu-digital-services-act.com/Digital_Services_Act_Article_17.html

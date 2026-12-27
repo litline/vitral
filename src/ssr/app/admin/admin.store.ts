@@ -1,6 +1,6 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 
-import { Access, AccessMember, AccessRole, Person, Storage, StorageUpdate } from '@package';
+import { Access, AccessMember, AccessRole, Claim, ClaimDecision, Person, Storage, StorageUpdate } from '@package';
 
 import { CommonTokens } from '@common/common.tokens';
 import { SessionStore } from '@common/stores/session.store';
@@ -26,21 +26,26 @@ export class AdminStore {
     private readonly bia = inject(BIA)(this.session.me()?.authUrl ?? '');
 
     public readonly people = signal<Person[]>([]);
+    /** The ones that wait, first */
+    public readonly claims = signal<Claim[]>([]);
+    public readonly pending = computed(() => this.claims().filter(({ state }) => state === 'open').length);
     public readonly storage = signal<Storage | undefined>(undefined);
     public readonly access = signal<Access | undefined>(undefined);
     /** Only administrators of Bia can give and take permissions */
     public readonly grants = signal(false);
 
     public async load() {
-        const [people, storage, access] = await Promise.all([
+        const [people, storage, access, claims] = await Promise.all([
             this.api.admin.people(),
             this.api.admin.storage(),
             this.api.admin.access(),
+            this.api.admin.claims(),
         ]);
 
         this.people.set(people);
         this.storage.set(storage);
         this.access.set(access);
+        this.claims.set(claims);
         this.grants.set(
             await this.bia.me
                 .get()
@@ -52,6 +57,20 @@ export class AdminStore {
     public async setQuota({ id }: Person, quota: number | null) {
         await this.api.admin.setQuota(id, quota);
         this.people.set(await this.api.admin.people());
+    }
+
+    public async setSharing({ id }: Person, allowed: boolean) {
+        await this.api.admin.setSharing(id, allowed);
+        this.people.set(await this.api.admin.people());
+    }
+
+    public decide({ id }: Claim, decision: ClaimDecision) {
+        return this.changeClaims(() => this.api.admin.decideClaim(id, decision));
+    }
+
+    /** Its files can be shared again */
+    public unblock({ id }: Claim) {
+        return this.changeClaims(() => this.api.admin.unblockClaim(id));
     }
 
     public async setStorage(limits: StorageUpdate) {
@@ -91,5 +110,16 @@ export class AdminStore {
             },
         ]);
         this.access.set(await this.api.admin.access());
+    }
+
+    private async changeClaims(work: () => Promise<void>) {
+        try {
+            await work();
+        } finally {
+            // Also when somebody else was faster
+            this.claims.set(await this.api.admin.claims());
+            // The menu says how many are left
+            await this.session.refresh();
+        }
     }
 }

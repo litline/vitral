@@ -6,8 +6,20 @@ import { translationResolver } from '@common/resolvers/translation-resolver';
 
 import { filesResolver, libraryResolver } from './files/files.resolver';
 import { Layout } from './layout/layout';
+import { sharesResolver } from './shares/shares.resolver';
 
 export const routes: Routes = [
+    // For whoever has a link, without a session. What opens them is behind the `#`, which only the browser knows
+    {
+        path: 's/:id',
+        resolve: { translation: translationResolver },
+        loadComponent: () => import('./shared/shared').then((c) => c.SharedPage),
+    },
+    {
+        path: 'claims/:id',
+        resolve: { translation: translationResolver },
+        loadComponent: () => import('./shared/claim-page').then((c) => c.ClaimPage),
+    },
     {
         path: '',
         resolve: { translation: translationResolver, session: sessionResolver, installers: installersResolver },
@@ -38,6 +50,11 @@ export const routes: Routes = [
                         path: 'tags',
                         resolve: { library: libraryResolver },
                         loadComponent: () => import('./tags/tags').then((c) => c.Tags),
+                    },
+                    {
+                        path: 'shares',
+                        resolve: { library: libraryResolver, shares: sharesResolver },
+                        loadComponent: () => import('./shares/shares').then((c) => c.Shares),
                     },
                     {
                         path: 'transfers',

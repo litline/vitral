@@ -1,0 +1,15 @@
+{
+    "description": "Too many times. `code` says of what",
+    "content": {
+        "application/json": {
+            "schema": {
+                "$ref": "../models/error-response.model.json"
+            },
+            "example": {
+                "code": "TOO_MANY_ATTEMPTS",
+                "message": "Too many times. `code` says of what",
+                "reason": "Too many times. `code` says of what"
+            }
+        }
+    }
+}

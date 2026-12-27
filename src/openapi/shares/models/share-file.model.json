@@ -1,0 +1,34 @@
+{
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "string",
+            "format": "uuid"
+        },
+        "name": {
+            "type": "string"
+        },
+        "size": {
+            "type": "integer",
+            "format": "int64"
+        },
+        "type": {
+            "type": "string",
+            "description": "Media type. Empty when the browser did not know it"
+        },
+        "path": {
+            "type": "array",
+            "description": "Folders inside of the link where it is seen. Empty: at the top",
+            "items": {
+                "type": "string"
+            }
+        }
+    },
+    "required": [
+        "id",
+        "name",
+        "size",
+        "type",
+        "path"
+    ]
+}

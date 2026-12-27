@@ -100,10 +100,10 @@ describe('People and their space', () => {
     });
 
     it('should remember what each one chooses', async () => {
-        await expect(people.settings(ADA)).resolves.toStrictEqual({ removeLocation: false });
+        await expect(people.settings(ADA)).resolves.toStrictEqual({ removeLocation: false, canShare: true });
         await people.setSettings(ADA, { removeLocation: true });
 
-        await expect(people.settings(ADA)).resolves.toStrictEqual({ removeLocation: true });
-        await expect(people.settings(BOB)).resolves.toStrictEqual({ removeLocation: false });
+        await expect(people.settings(ADA)).resolves.toStrictEqual({ removeLocation: true, canShare: true });
+        await expect(people.settings(BOB)).resolves.toStrictEqual({ removeLocation: false, canShare: true });
     });
 });

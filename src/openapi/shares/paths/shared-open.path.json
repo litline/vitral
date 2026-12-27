@@ -1,0 +1,61 @@
+{
+    "post": {
+        "tags": [
+            "Links"
+        ],
+        "operationId": "openShared",
+        "summary": "What is in a link. `NOT_FOUND`: it does not exist, or not anymore. It never says which. `PASSWORD_NEEDED`, `PASSWORD_WRONG`, `TOO_MANY_ATTEMPTS`",
+        "security": [],
+        "parameters": [
+            {
+                "name": "id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "format": "uuid"
+                }
+            }
+        ],
+        "requestBody": {
+            "required": true,
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "$ref": "../requests/shared-open.request.json"
+                    }
+                }
+            }
+        },
+        "responses": {
+            "200": {
+                "description": "Done",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "../models/shared.model.json"
+                        }
+                    }
+                }
+            },
+            "400": {
+                "$ref": "../../common/responses/bad-request.response.json"
+            },
+            "403": {
+                "$ref": "../../common/responses/forbidden.response.json"
+            },
+            "404": {
+                "$ref": "../../common/responses/not-found.response.json"
+            },
+            "429": {
+                "$ref": "../../common/responses/too-many.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            },
+            "503": {
+                "$ref": "../../common/responses/unavailable.response.json"
+            }
+        }
+    }
+}

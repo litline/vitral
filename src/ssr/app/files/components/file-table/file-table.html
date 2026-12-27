@@ -9,6 +9,11 @@
             <button ll-button type="button" size="sm" (click)="edited.emit(selected())">
                 <ll-icon>sell</ll-icon> {{ 'files.prepare' | transloco }}
             </button>
+            @if (shareable()) {
+                <button ll-button type="button" size="sm" (click)="shared.emit(selected())">
+                    <ll-icon>share</ll-icon> {{ 'shares.share' | transloco }}
+                </button>
+            }
             <button ll-button type="button" size="sm" (click)="trashed.emit(selected()); clear()">
                 <ll-icon>delete</ll-icon> {{ 'trash.move' | transloco }}
             </button>

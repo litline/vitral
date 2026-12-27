@@ -45,6 +45,14 @@
             "description": "Direct connection with the transfer service. The bytes of the files never go through this API"
         },
         {
+            "name": "Sharing",
+            "description": "Links that open some files without an account"
+        },
+        {
+            "name": "Links",
+            "description": "For whoever has a link. Without a session"
+        },
+        {
             "name": "Installers",
             "description": "The app for each system"
         },
@@ -108,6 +116,33 @@
         "/api/connections/node": {
             "$ref": "./connections/paths/connections-node.path.json"
         },
+        "/api/shares": {
+            "$ref": "./shares/paths/shares.path.json"
+        },
+        "/api/shares/check": {
+            "$ref": "./shares/paths/share-check.path.json"
+        },
+        "/api/shares/{id}": {
+            "$ref": "./shares/paths/share.path.json"
+        },
+        "/api/shares/{id}/files": {
+            "$ref": "./shares/paths/share-files.path.json"
+        },
+        "/api/shared/{id}/open": {
+            "$ref": "./shares/paths/shared-open.path.json"
+        },
+        "/api/shared/{id}/files/{fileId}/download": {
+            "$ref": "./shares/paths/shared-download.path.json"
+        },
+        "/api/shared/{id}/connections": {
+            "$ref": "./shares/paths/shared-connection.path.json"
+        },
+        "/api/shared/{id}/claims": {
+            "$ref": "./shares/paths/shared-claims.path.json"
+        },
+        "/api/claims/{id}": {
+            "$ref": "./shares/paths/shared-claim.path.json"
+        },
         "/api/installers": {
             "$ref": "./installers/paths/installers.path.json"
         },
@@ -117,11 +152,23 @@
         "/api/admin/people/{id}/quota": {
             "$ref": "./admin/paths/quota.path.json"
         },
+        "/api/admin/people/{id}/sharing": {
+            "$ref": "./admin/paths/sharing.path.json"
+        },
         "/api/admin/storage": {
             "$ref": "./admin/paths/storage.path.json"
         },
         "/api/admin/access": {
             "$ref": "./admin/paths/access.path.json"
+        },
+        "/api/admin/claims": {
+            "$ref": "./shares/paths/claims.path.json"
+        },
+        "/api/admin/claims/{id}/decision": {
+            "$ref": "./shares/paths/claim-decision.path.json"
+        },
+        "/api/admin/claims/{id}/block": {
+            "$ref": "./shares/paths/claim-block.path.json"
         }
     },
     "components": {

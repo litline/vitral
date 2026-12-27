@@ -1,0 +1,23 @@
+{
+    "type": "object",
+    "properties": {
+        "partSize": {
+            "type": "integer",
+            "description": "Bytes of every part but the last one",
+            "format": "int64"
+        },
+        "token": {
+            "type": "string",
+            "description": "Permission to ask the transfer service for parts of this file. It lasts some minutes"
+        },
+        "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+        }
+    },
+    "required": [
+        "partSize",
+        "token",
+        "expiresAt"
+    ]
+}

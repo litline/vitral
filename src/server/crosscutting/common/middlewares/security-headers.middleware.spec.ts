@@ -31,5 +31,19 @@ describe('SecurityHeaders', () => {
 
             expect(response.header).not.toHaveBeenCalledWith('Cache-Control', expect.anything());
         });
+
+        it.each([
+            ['/s/id', true],
+            ['/claims/id', true],
+            ['/shares', false],
+            ['/', false],
+        ])('should keep the links out of the search engines: %s', (path, hidden) => {
+            const response = getResponse();
+
+            new SecurityHeaders().handle(getRequest({ path }), response, vi.fn());
+
+            const headers = vi.mocked(response.header).mock.calls.map(([name]) => String(name));
+            expect(headers.includes('X-Robots-Tag')).toBe(hidden);
+        });
     });
 });

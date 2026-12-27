@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { TranslocoPipe } from '@jsverse/transloco';
 
+import { LlSpark } from '@litline/design/badge';
 import { LlIconButton } from '@litline/design/button';
 import { LlDialog } from '@litline/design/dialog';
 import { LlDivider } from '@litline/design/divider';
@@ -22,7 +23,7 @@ const PATIENCE = 3000;
 /** Who has entered, and what it can do besides its files */
 @Component({
     selector: 'app-account-menu',
-    imports: [...LL_MENU, LlDivider, LlIcon, LlIconButton, RouterLink, TranslocoPipe],
+    imports: [...LL_MENU, LlDivider, LlIcon, LlIconButton, LlSpark, RouterLink, TranslocoPipe],
     template: `
         @if (session.me(); as me) {
             <button
@@ -32,6 +33,9 @@ const PATIENCE = 3000;
                 [llMenuTriggerFor]="menu"
             >
                 <ll-icon>account_circle</ll-icon>
+                @if (me.pendingClaims) {
+                    <ll-spark class="account-menu__spark" color="warning" />
+                }
             </button>
             <!-- With a form, because only a POST of our own page can close the session -->
             <form #logout method="post" action="/auth/logout" hidden></form>
@@ -52,7 +56,14 @@ const PATIENCE = 3000;
                         </button>
                     }
                     @if (me.permissions.configure) {
-                        <a ll-menu-item routerLink="/admin"><ll-icon>tune</ll-icon> {{ 'account.admin' | transloco }}</a>
+                        <a ll-menu-item routerLink="/admin"><ll-icon>tune</ll-icon> {{ 'account.admin' | transloco }}
+                            @if (me.pendingClaims; as count) {
+                                <span class="account-menu__claims ll-tabular"
+                                    ><ll-spark color="warning" /> {{ count }}
+                                    <span class="vitral-hidden">{{ 'account.claims' | transloco }}</span></span
+                                >
+                            }</a
+                        >
                     }
                     <ll-divider />
                     <button ll-menu-item type="button" (triggered)="leave()">
@@ -60,6 +71,25 @@ const PATIENCE = 3000;
                     </button>
                 </ll-menu>
             </ng-template>
+        }
+    `,
+    styles: `
+        [ll-icon-button] {
+            position: relative;
+        }
+
+        /* Something waits inside. The menu says what */
+        .account-menu__spark {
+            position: absolute;
+            top: 6px;
+            inset-inline-end: 6px;
+        }
+
+        .account-menu__claims {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-inline-start: 10px;
         }
     `,
 })

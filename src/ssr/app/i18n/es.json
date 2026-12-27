@@ -17,7 +17,8 @@
         "profile": "Tu cuenta",
         "settings": "Ajustes",
         "admin": "Administrar",
-        "logout": "Cerrar sesión"
+        "logout": "Cerrar sesión",
+        "claims": "reclamaciones sin responder"
     },
     "welcome": {
         "text": "Con etiquetas. Las carpetas son reglas que los eligen, y se llenan solas.",
@@ -195,7 +196,8 @@
             "confirm": "Quitar"
         },
         "previous": "Fichero anterior",
-        "next": "Fichero siguiente"
+        "next": "Fichero siguiente",
+        "links": "Compartido en"
     },
     "settings": {
         "title": "Ajustes",
@@ -415,7 +417,10 @@
             "quota": "Espacio",
             "default": "(el de todos)",
             "seen": "Última visita",
-            "change": "Cambiar el espacio de {{name}}"
+            "change": "Cambiar el espacio de {{name}}",
+            "sharing": "Comparte",
+            "share": "{{name}} puede compartir",
+            "links": "Enlaces: {{count}}"
         },
         "quota": {
             "title": "Espacio de {{name}}",
@@ -457,6 +462,11 @@
                 "confirm": "Quitar",
                 "cancel": "Cancelar"
             }
+        },
+        "sharing": {
+            "title": "Quitar el permiso de compartir",
+            "text": "Se cerrarán los enlaces de {{name}}, y no se podrán volver a abrir: {{count}}.",
+            "confirm": "Quitar"
         }
     },
     "ll": {
@@ -516,5 +526,185 @@
         "deb": "Linux (.deb)",
         "AppImage": "Linux (AppImage)",
         "apk": "Android"
+    },
+    "shares": {
+        "title": "Compartidos",
+        "text": "Enlaces que abre cualquiera que los tenga, sin cuenta. Enseñan lo que había al crearlos: lo nuevo no entra solo.",
+        "off": "Quien administra Vitral ha quitado a tu cuenta el permiso de compartir.",
+        "share": "Compartir",
+        "new": "Compartir con un enlace",
+        "change": "Cambiar el enlace",
+        "edit": "Cambiar",
+        "link": "Enlace",
+        "ends": "Caduca",
+        "snapshot": "Lo que añadas después no entrará en el enlace.",
+        "looking": "Mirando qué se comparte…",
+        "blocked": "No se pueden compartir por una reclamación, y no entrarán: {{count}}",
+        "name": "Título",
+        "nameHint": "Lo ve quien abre el enlace.",
+        "lasts": "Duración",
+        "duration": {
+            "same": "Hasta el {{date}}, como ahora",
+            "1": "1 día",
+            "7": "7 días",
+            "30": "30 días",
+            "90": "90 días",
+            "365": "1 año",
+            "never": "No caduca"
+        },
+        "password": {
+            "ask": "Pedir una contraseña",
+            "label": "Contraseña",
+            "hint": "Al menos 4 caracteres. Mándala por otro sitio que el enlace.",
+            "keep": "Déjala vacía para seguir con la de antes. Con otra, quien ya lo tenía abierto tendrá que escribirla."
+        },
+        "note": "Nota para ti",
+        "noteHint": "Por ejemplo, para quién es. Nadie más la ve.",
+        "location": {
+            "remove": "Quitar antes la ubicación. Ficheros que la guardan: {{count}}",
+            "text": "Quien los descargue podrá saber dónde se hicieron. Se quita también de tu fichero, y no se puede deshacer.",
+            "working": "Quitando la ubicación: {{done}} de {{total}}"
+        },
+        "create": "Crear enlace",
+        "created": {
+            "title": "Enlace creado",
+            "open": "Lo abre cualquiera que lo tenga.",
+            "locked": "Lo abre cualquiera que lo tenga y sepa la contraseña.",
+            "until": "Funciona hasta el {{date}}.",
+            "later": "Puedes copiarlo otra vez, cambiarlo o revocarlo en «Compartidos».",
+            "close": "Listo"
+        },
+        "copy": "Copiar enlace",
+        "copyOne": "Copiar el enlace {{name}}",
+        "more": "Más sobre {{name}}",
+        "locked": "Con contraseña",
+        "expired": "Caducado",
+        "empty": "Sin ficheros, no se abre",
+        "closed": {
+            "claim": "Cerrado por una reclamación",
+            "admin": "Cerrado por quien administra"
+        },
+        "reason": "Motivo: {{reason}}",
+        "revoke": {
+            "title": "Revocar",
+            "text": "Nadie más podrá abrir «{{name}}», y lo que se esté descargando se cortará en unos 5 minutos. Lo que ya se descargó no se puede recuperar. No se puede deshacer.",
+            "confirm": "Revocar"
+        },
+        "forget": "Quitar de la lista",
+        "forgetOne": "Quitar {{name}} de la lista",
+        "files": {
+            "see": "Ver qué tiene",
+            "text": "Marca lo que quieras quitar del enlace. En tu Vitral se queda.",
+            "remove": "Quitar del enlace ({{count}})"
+        },
+        "none": {
+            "title": "No compartes nada",
+            "text": "Abre una carpeta o un fichero, o selecciona varios, y pulsa Compartir.",
+            "go": "Ir a Ficheros"
+        },
+        "errors": {
+            "NOTHING_TO_SHARE": "No hay ningún fichero que se pueda compartir.",
+            "SHARE_CLOSED": "Quien administra Vitral ha cerrado este enlace, y ya no se puede cambiar.",
+            "SHARING_OFF": "Quien administra Vitral ha quitado a tu cuenta el permiso de compartir.",
+            "TOO_MANY_FILES": "Son demasiados ficheros para un enlace: caben 10.000. Comparte una subcarpeta."
+        }
+    },
+    "shared": {
+        "opening": "Abriendo el enlace…",
+        "password": {
+            "title": "Este enlace tiene contraseña",
+            "text": "Pídesela a quien te lo mandó.",
+            "open": "Abrir",
+            "wrong": "Esa no es la contraseña.",
+            "wait": "Demasiados intentos. Vuelve a probar dentro de 15 minutos."
+        },
+        "gone": {
+            "title": "Este enlace ya no está disponible",
+            "text": "Puede que haya caducado, que lo hayan cerrado o que la dirección esté incompleta. Pide otro a quien te lo mandó."
+        },
+        "until": "hasta el {{date}}",
+        "busy": "Hay mucha gente descargando. Empezará sola en cuanto haya sitio.",
+        "apple": "Las descargas en iPhone, iPad y Mac están sin probar, y pueden fallar. Puedes intentarlo.",
+        "claim": {
+            "title": "Reclamar derechos de autor",
+            "text": "Lo revisará quien administra este Vitral. No se cierra nada hasta que decida.",
+            "reason": "Motivo",
+            "name": "Tu nombre",
+            "email": "Tu correo",
+            "work": "Qué obra es",
+            "why": "Por qué es tuya",
+            "what": "Qué ocurre",
+            "all": "Todos",
+            "which": "Si solo son algunos, elígelos.",
+            "truthful": "Declaro que lo que digo es cierto.",
+            "send": "Enviar",
+            "many": "Hay demasiadas reclamaciones sin responder. Vuelve a intentarlo mañana.",
+            "gone": "Este enlace ya no está disponible, o ha cambiado. Vuelve a abrirlo.",
+            "sent": {
+                "title": "Reclamación recibida",
+                "text": "En esta dirección verás la respuesta. Vitral no manda correos.",
+                "address": "Tu dirección privada",
+                "keep": "Guárdala: no se puede volver a ver.",
+                "copy": "Copiar dirección"
+            }
+        }
+    },
+    "claims": {
+        "tab": "Reclamaciones",
+        "tabCount": "Reclamaciones ({{count}})",
+        "none": "Nadie ha reclamado nada.",
+        "reasons": {
+            "copyright": "Derechos de autor",
+            "other": "Otro contenido ilegal"
+        },
+        "states": {
+            "open": "Sin responder",
+            "accepted": "Enlace cerrado",
+            "rejected": "Rechazada"
+        },
+        "who": "Quién reclama",
+        "work": "Obra",
+        "files": "Ficheros",
+        "allFiles": "Todo el enlace",
+        "owner": "Lo comparte",
+        "answer": "Motivo",
+        "late": "Alguien ya la había respondido.",
+        "accept": {
+            "title": "Cerrar el enlace",
+            "text": "«{{name}}» dejará de abrirse, y esos ficheros no se podrán volver a compartir. Siguen en el Vitral de su dueño.",
+            "hint": "Lo leen quien reclama y quien creó el enlace.",
+            "confirm": "Cerrar el enlace"
+        },
+        "reject": {
+            "title": "Rechazar",
+            "text": "«{{name}}» seguirá como está.",
+            "hint": "Lo lee quien reclama.",
+            "confirm": "Rechazar"
+        },
+        "unblock": {
+            "title": "Dejar que se compartan",
+            "text": "Esos ficheros se podrán volver a compartir. El enlace sigue cerrado.",
+            "confirm": "Dejar"
+        },
+        "sent": "Enviada el {{date}}",
+        "decided": "Respondida el {{date}}",
+        "status": {
+            "open": {
+                "title": "Reclamación recibida",
+                "text": "Todavía no hay respuesta. Vuelve a mirar aquí dentro de unos días."
+            },
+            "accepted": {
+                "title": "El enlace se ha cerrado",
+                "text": "Ya no se puede abrir. Esto es lo que ha respondido quien administra:"
+            },
+            "rejected": {
+                "title": "La reclamación se ha rechazado",
+                "text": "No se ha cerrado nada. Esto es lo que ha respondido quien administra:"
+            },
+            "gone": {
+                "title": "No hay ninguna reclamación aquí",
+                "text": "Puede que la dirección esté incompleta, o que haya pasado un año desde la respuesta."
+            }
+        }
     }
 }

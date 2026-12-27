@@ -1,0 +1,58 @@
+{
+    "post": {
+        "tags": [
+            "Links"
+        ],
+        "operationId": "createClaim",
+        "summary": "Says that something can not be there. `NOT_FOUND`: it does not exist, or not anymore. It never says which. `TOO_MANY_CLAIMS`",
+        "security": [],
+        "parameters": [
+            {
+                "name": "id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "format": "uuid"
+                }
+            }
+        ],
+        "requestBody": {
+            "required": true,
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "$ref": "../requests/claim-create.request.json"
+                    }
+                }
+            }
+        },
+        "responses": {
+            "201": {
+                "description": "Done",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "../models/claim-receipt.model.json"
+                        }
+                    }
+                }
+            },
+            "400": {
+                "$ref": "../../common/responses/bad-request.response.json"
+            },
+            "404": {
+                "$ref": "../../common/responses/not-found.response.json"
+            },
+            "429": {
+                "$ref": "../../common/responses/too-many.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            },
+            "503": {
+                "$ref": "../../common/responses/unavailable.response.json"
+            }
+        }
+    }
+}

@@ -6,6 +6,7 @@ import { notFound } from '../../crosscutting/common/errors/http-error';
 import { DatabaseTokens, IDatabase } from '../../crosscutting/database';
 
 import { IPeopleService, IUser } from '../interfaces';
+import { IPersonSettings } from '../interfaces/people.service.interface';
 
 type PersonRow = Omit<Person, 'email' | 'lastSeenAt'> & { email: string | null; lastSeenAt: Date };
 
@@ -24,7 +25,9 @@ export class PeopleService implements IPeopleService {
 
     public async list(): Promise<Person[]> {
         const rows = await this.database.query<PersonRow>(
-            `select id, name, email, quota, last_seen_at as "lastSeenAt",
+            `select id, name, email, quota, last_seen_at as "lastSeenAt", can_share as "canShare",
+                (select count(*) from shares where owner_id = users.id and closed_at is null
+                    and (expires_at is null or expires_at > now()))::int as shares,
                 (select count(*) from files where owner_id = users.id)::int as files,
                 ((select coalesce(sum(size), 0) from files where owner_id = users.id)
                     + (select coalesce(sum(size), 0) from uploads where owner_id = users.id))::bigint as used
@@ -53,12 +56,12 @@ export class PeopleService implements IPeopleService {
     }
 
     public async settings(id: string) {
-        const [settings] = await this.database.query<MeUpdate>(
-            'select remove_location as "removeLocation" from users where id = $1',
+        const [settings] = await this.database.query<IPersonSettings>(
+            'select remove_location as "removeLocation", can_share as "canShare" from users where id = $1',
             [id],
         );
 
-        return settings ?? { removeLocation: false };
+        return settings ?? { removeLocation: false, canShare: true };
     }
 
     public async setSettings(id: string, { removeLocation }: MeUpdate) {

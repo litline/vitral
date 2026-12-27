@@ -1,0 +1,28 @@
+{
+    "type": "object",
+    "properties": {
+        "state": {
+            "type": "string",
+            "enum": [
+                "open",
+                "accepted",
+                "rejected"
+            ]
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "answer": {
+            "type": "string"
+        }
+    },
+    "required": [
+        "state",
+        "createdAt"
+    ]
+}

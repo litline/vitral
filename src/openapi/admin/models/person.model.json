@@ -32,6 +32,13 @@
         "lastSeenAt": {
             "type": "string",
             "format": "date-time"
+        },
+        "canShare": {
+            "type": "boolean"
+        },
+        "shares": {
+            "type": "integer",
+            "description": "Links that are open"
         }
     },
     "required": [
@@ -40,6 +47,8 @@
         "quota",
         "used",
         "files",
-        "lastSeenAt"
+        "lastSeenAt",
+        "canShare",
+        "shares"
     ]
 }

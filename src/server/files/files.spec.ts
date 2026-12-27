@@ -47,7 +47,7 @@ describe('Files', () => {
     });
     afterAll(() => database.close());
     beforeEach(async () => {
-        await database.query('truncate files, uploads, upload_parts, folders');
+        await database.query('truncate files, uploads, upload_parts, folders cascade');
         const service = new FileService(database, folders, { transferSecret: 'secret' });
         trash = new TrashService(database, deletions, getLoggerService());
         ({ call } = await serve({

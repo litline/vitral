@@ -7,6 +7,11 @@ export interface IUser {
     email?: string;
 }
 
+/** What each one chooses for itself, and whether whoever administrates lets it create links */
+export interface IPersonSettings extends MeUpdate {
+    canShare: boolean;
+}
+
 export interface IPeopleService {
     /** Someone has just entered */
     save(user: IUser): Promise<void>;
@@ -14,7 +19,6 @@ export interface IPeopleService {
     names(): Promise<Map<string, string>>;
     /** `null`: the default one */
     setQuota(id: string, quota: number | null): Promise<void>;
-    /** What each one chooses for itself */
-    settings(id: string): Promise<MeUpdate>;
+    settings(id: string): Promise<IPersonSettings>;
     setSettings(id: string, settings: MeUpdate): Promise<void>;
 }

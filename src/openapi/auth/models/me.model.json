@@ -55,6 +55,14 @@
         "removeLocation": {
             "type": "boolean",
             "description": "Photos and videos are uploaded without the place where they were made, unless the user says otherwise"
+        },
+        "canShare": {
+            "type": "boolean",
+            "description": "Can create links"
+        },
+        "pendingClaims": {
+            "type": "integer",
+            "description": "Claims without an answer. Only for whoever administrates"
         }
     },
     "required": [
@@ -62,6 +70,7 @@
         "name",
         "permissions",
         "quota",
-        "removeLocation"
+        "removeLocation",
+        "canShare"
     ]
 }

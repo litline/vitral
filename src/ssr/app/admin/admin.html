@@ -28,8 +28,10 @@
                                 </td>
                             </ng-container>
                             <ng-container llColumnDef="used">
-                                <th ll-header-cell *llHeaderCellDef>{{ 'admin.people.used' | transloco }}</th>
-                                <td ll-cell *llCellDef="let person" class="ll-cell--muted">
+                                <th ll-header-cell *llHeaderCellDef class="admin__wide">
+                                    {{ 'admin.people.used' | transloco }}
+                                </th>
+                                <td ll-cell *llCellDef="let person" class="ll-cell--muted admin__wide">
                                     {{ person.used | bytes }}
                                 </td>
                             </ng-container>
@@ -40,6 +42,27 @@
                                     @if (person.quota === null) {
                                         <span class="ll-body-sm admin__wide">{{ 'admin.people.default' | transloco }}</span>
                                     }
+                                    <div class="ll-body-sm admin__narrow">
+                                        {{ 'admin.people.used' | transloco }}: {{ person.used | bytes }}
+                                    </div>
+                                </td>
+                            </ng-container>
+                            <ng-container llColumnDef="sharing">
+                                <th ll-header-cell *llHeaderCellDef>{{ 'admin.people.sharing' | transloco }}</th>
+                                <td ll-cell *llCellDef="let person" class="ll-cell--muted">
+                                    <div class="admin__sharing">
+                                        <ll-slide-toggle
+                                            #toggle="llSlideToggle"
+                                            [checked]="person.canShare"
+                                            [aria-label]="'admin.people.share' | transloco: { name: person.name }"
+                                            (change)="changeSharing(person, toggle)"
+                                        />
+                                        @if (person.shares; as count) {
+                                            <span class="ll-body-sm admin__wide">
+                                                {{ 'admin.people.links' | transloco: { count } }}
+                                            </span>
+                                        }
+                                    </div>
                                 </td>
                             </ng-container>
                             <ng-container llColumnDef="seen">
@@ -200,6 +223,16 @@
                             </ll-card>
                         }
                     </div>
+                </ll-tab>
+
+                <ll-tab
+                    [label]="
+                        store.pending()
+                            ? ('claims.tabCount' | transloco: { count: store.pending() })
+                            : ('claims.tab' | transloco)
+                    "
+                >
+                    <app-claims />
                 </ll-tab>
             </ll-tab-group>
         }

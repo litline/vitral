@@ -10,6 +10,7 @@ import { IConnection } from '../../../transfer/browser/connection.interface';
 import { DownloadTransfer } from '../../../transfer/browser/download-transfer.class';
 import { IDownloadRecord, IUploadRecord } from '../../../transfer/browser/memory/memory-record.type';
 import { TransferMemory } from '../../../transfer/browser/memory/transfer-memory.class';
+import { Pace } from '../../../transfer/browser/pace.class';
 import { PartQueue, QueueState } from '../../../transfer/browser/part-queue.class';
 import { factsOf, fileKey } from '../../../transfer/browser/picker/file-key.function';
 import { openAgain } from '../../../transfer/browser/picker/pick.function';
@@ -34,6 +35,7 @@ import { SessionStore } from '@common/stores/session.store';
 
 import { IBatchView, UploadBatch } from './upload-batch.class';
 import { uploadKey } from './upload-key.function';
+import { TRANSFER_SOURCE } from './transfer-source.token';
 import { createPrivateWorker } from './create-private-worker.function';
 
 export interface ITransferItem extends ITransferView {
@@ -112,6 +114,7 @@ function measure(meter: IMeter, bytes: number, moving: boolean, now: number) {
 export class TransfersStore {
     private readonly api = inject(CommonTokens.API);
     private readonly session = inject(SessionStore);
+    private readonly source = inject(TRANSFER_SOURCE);
     private readonly injector = inject(Injector);
     private readonly transloco = inject(TranslocoService);
     private readonly theme = inject(LlTheme);
@@ -207,28 +210,30 @@ export class TransfersStore {
     private readonly queue = new PartQueue({
         open: () => this.open(),
         onState: (state) => this.queueState.set(state),
+        pace: new Pace(this.source.connections),
     });
+
+    /** Each one is seen where its file is, and there is no other screen for them */
+    public readonly inPlace = !!this.source.inPlace;
 
     /** What the app does better than a browser. Nothing in a browser */
     public get app(): Promise<NativeApp> | undefined {
         return isApp() ? (this.native ??= this.loadApp()) : undefined;
     }
 
+    /** For whoever comes with a link: nothing is remembered for another visit. Only in the browser */
+    public initGuest() {
+        this.listen();
+        // This browser may also have an account, which remembers its own
+        void this.memory
+            .all()
+            .then((all) => PrivateStore.clean(all.map(({ id }) => id)))
+            .catch(() => {});
+    }
+
     /** Listeners of the page. Only in the browser */
     public init() {
-        addEventListener('online', () => this.queue.wake());
-        addEventListener('beforeunload', (event) => {
-            if (this.running()) {
-                event.preventDefault();
-            }
-        });
-        // Browsers release it when the page is hidden
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') {
-                this.wakeLock = undefined;
-                this.stayAwake();
-            }
-        });
+        this.listen();
 
         if (isPhoneApp()) {
             effect(
@@ -437,7 +442,7 @@ export class TransfersStore {
             (onChange) =>
                 new DownloadTransfer(
                     file,
-                    (id) => this.api.files.download(id),
+                    (id) => this.source.download(id),
                     (target) => this.openStore(target),
                     this.queue,
                     onChange,
@@ -557,6 +562,22 @@ export class TransfersStore {
         if (store) {
             await transfer.saveIn(store);
         }
+    }
+
+    private listen() {
+        addEventListener('online', () => this.queue.wake());
+        addEventListener('beforeunload', (event) => {
+            if (this.running()) {
+                event.preventDefault();
+            }
+        });
+        // Browsers release it when the page is hidden
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                this.wakeLock = undefined;
+                this.stayAwake();
+            }
+        });
     }
 
     private some(batch?: string): Transfer[] {
@@ -760,7 +781,7 @@ export class TransfersStore {
             this.entries.push({
                 transfer: new DownloadTransfer(
                     file,
-                    (fileId) => this.api.files.download(fileId),
+                    (fileId) => this.source.download(fileId),
                     (target) => this.openStore(target),
                     this.queue,
                     (status) => this.changed(status),
@@ -944,7 +965,7 @@ export class TransfersStore {
         try {
             return await RtcConnection.open(
                 await this.settings(),
-                async (sdp) => (await this.api.connections.connect(sdp)).sdp,
+                (sdp) => this.source.connect(sdp),
             );
         } catch (error) {
             this.stunUrls = undefined;
@@ -953,13 +974,10 @@ export class TransfersStore {
     }
 
     private settings() {
-        return (this.stunUrls ??= this.api.connections
-            .settings()
-            .then(({ stunUrls }) => stunUrls)
-            .catch((error) => {
-                this.stunUrls = undefined;
-                throw error;
-            }));
+        return (this.stunUrls ??= this.source.stunUrls().catch((error) => {
+            this.stunUrls = undefined;
+            throw error;
+        }));
     }
 
     private async openStore({ name, size, type }: VitralFile): Promise<IDownloadStore | undefined> {

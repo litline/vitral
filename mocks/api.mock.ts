@@ -18,8 +18,28 @@ export function getApi() {
         folders: { list: no(), create: no(), update: no(), delete: no() },
         uploads: { list: no(), known: vi.fn().mockResolvedValue([]), create: no(), get: no(), complete: no(), cancel: no() },
         connections: { settings: no(), connect: no(), node: no() },
+        shares: {
+            list: vi.fn().mockResolvedValue([]),
+            check: no(),
+            create: no(),
+            update: no(),
+            close: no(),
+            files: no(),
+            removeFiles: no(),
+        },
+        shared: { open: no(), download: no(), connect: no(), claim: no(), claimStatus: no() },
         installers: vi.fn().mockResolvedValue([]),
-        admin: { people: no(), setQuota: no(), storage: no(), setStorage: no(), access: no() },
+        admin: {
+            people: no(),
+            setQuota: no(),
+            storage: no(),
+            setStorage: no(),
+            access: no(),
+            setSharing: no(),
+            claims: vi.fn().mockResolvedValue([]),
+            decideClaim: no(),
+            unblockClaim: no(),
+        },
     } as unknown as Mocked<Pick<VitralApiClient, keyof VitralApiClient>>;
 }
 
@@ -31,4 +51,5 @@ export const ADA_ME: Me = {
     quota: { limit: 20_000_000_000, used: 5_000_000_000 },
     authUrl: 'http://bia',
     removeLocation: false,
+    canShare: true,
 };

@@ -1,0 +1,79 @@
+<app-public-page>
+    @switch (store.state()) { @case ('opening') {
+    <h1 class="ll-headline-lg">{{ 'shared.opening' | transloco }}</h1>
+    <ll-progress-bar class="shared__opening" mode="indeterminate" [attr.aria-label]="'ll.loading' | transloco" />
+    } @case ('password') {
+    <h1 class="ll-headline-lg">{{ 'shared.password.title' | transloco }}</h1>
+    <p class="ll-body-md vitral-muted shared__text">{{ 'shared.password.text' | transloco }}</p>
+    <form #form="ngForm" class="shared__password" (ngSubmit)="enter()">
+        @if (store.failure(); as failure) {
+        <ll-alert color="error" icon="error">{{ 'shared.password.' + failure | transloco }}</ll-alert>
+        }
+        <ll-form-field>
+            <ll-label>{{ 'shares.password.label' | transloco }}</ll-label>
+            <input
+                #field
+                llInput
+                type="password"
+                name="password"
+                autocomplete="off"
+                required
+                maxlength="200"
+                [(ngModel)]="password"
+            />
+            <button llSuffix llPasswordToggle type="button" [for]="field"></button>
+        </ll-form-field>
+        <button ll-button="filled" type="submit" [loading]="entering()" [disabled]="form.invalid">
+            {{ 'shared.password.open' | transloco }}
+        </button>
+    </form>
+    } @case ('gone') {
+    <h1 class="ll-headline-lg">{{ 'shared.gone.title' | transloco }}</h1>
+    <p class="ll-body-md vitral-muted shared__text">{{ 'shared.gone.text' | transloco }}</p>
+    } @case ('broken') {
+    <h1 class="ll-headline-lg">{{ 'broken.title' | transloco }}</h1>
+    <p class="ll-body-md vitral-muted shared__text">{{ 'broken.text' | transloco }}</p>
+    <button ll-button type="button" class="shared__retry" (click)="store.retry()">
+        <ll-icon>refresh</ll-icon> {{ 'broken.retry' | transloco }}
+    </button>
+    } @case ('ready') { @let shared = store.shared()!;
+    <h1 class="ll-headline-lg vitral-break">{{ shared.title }}</h1>
+    <p class="ll-body-md vitral-muted shared__text">
+        {{ (shared.files.length === 1 ? 'transfers.file' : 'transfers.files') | transloco: { count: shared.files.length
+        } }} · {{ size() | bytes }} @if (shared.expiresAt; as end) { · {{ 'shared.until' | transloco: { date: (end |
+        date: 'longDate') } }} }
+    </p>
+    @if (apple()) {
+    <ll-alert class="shared__alert" color="info" icon="info">{{ 'shared.apple' | transloco }}</ll-alert>
+    } @if (problem(); as problem) {
+    <ll-alert class="shared__alert" color="warning" icon="info">
+        {{ (problem === 'unavailable' ? 'shared.busy' : 'transfers.problems.' + problem) | transloco }}
+    </ll-alert>
+    } @for (folder of visible(); track folder.path.join('/')) { @if (folder.path.length) {
+    <h2 class="ll-title-md shared__folder vitral-break">
+        <ll-icon>folder_open</ll-icon> {{ folder.path.join(' / ') }}
+    </h2>
+    }
+    <ul class="shared__files" [class.shared__files--first]="!folder.path.length">
+        @for (file of folder.files; track file.id) {
+        <li>
+            <div class="shared__file">
+                <ll-icon>{{ icon(file) }}</ll-icon>
+                <span class="ll-body-md shared__name">{{ file.name }}</span>
+                <span class="ll-body-sm vitral-muted ll-tabular">{{ file.size | bytes }}</span>
+                <app-download-button [file]="file" />
+            </div>
+            @if (card(file); as item) {
+            <app-transfer-card class="shared__card" [item]="item" />
+            }
+        </li>
+        }
+    </ul>
+    } @if (shared.files.length > shown()) {
+    <button ll-button type="button" class="shared__retry" (click)="more()">{{ 'files.more' | transloco }}</button>
+    } } } @if (store.state() === 'ready' || store.state() === 'password') {
+    <button foot ll-button="text" size="sm" type="button" class="shared__claim" (click)="claim()">
+        {{ 'shared.claim.title' | transloco }}
+    </button>
+    }
+</app-public-page>

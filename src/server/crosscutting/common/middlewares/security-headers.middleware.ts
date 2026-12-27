@@ -13,6 +13,11 @@ export class SecurityHeaders implements IHTTPMiddleware {
         response.header('X-Content-Type-Options', 'nosniff');
         response.header('Referrer-Policy', 'strict-origin-when-cross-origin');
 
+        // Only for whoever has the link
+        if (/^\/(s|claims)\//.test(request.path)) {
+            response.header('X-Robots-Tag', 'noindex');
+        }
+
         // Screens and API carry personal data: only static files can be cached
         if (!extname(request.path)) {
             response.header('Cache-Control', 'no-store');

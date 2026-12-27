@@ -1,5 +1,15 @@
 import { DatePipe } from '@angular/common';
-import { afterNextRender, Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
+import {
+    afterNextRender,
+    afterRenderEffect,
+    Component,
+    computed,
+    ElementRef,
+    inject,
+    input,
+    output,
+    signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -8,7 +18,7 @@ import { LlButton, LlIconButton } from '@litline/design/button';
 import { LlIcon } from '@litline/design/icon';
 import { LlTag, LlTagSet } from '@litline/design/tag';
 
-import { VitralFile } from '@package';
+import { Share, VitralFile } from '@package';
 
 import { foldersOf } from '../../../../../rules/folders-of.function';
 
@@ -16,8 +26,10 @@ import { fileIcon } from '@common/functions/file-icon.function';
 import { formatDuration } from '@common/functions/format-duration.function';
 import { BytesPipe } from '@common/pipes/bytes.pipe';
 import { FeedbackService } from '@common/services/feedback.service';
+import { SessionStore } from '@common/stores/session.store';
 
 import { LibraryStore } from '../../../library/library.store';
+import { SharesStore } from '../../../shares/shares.store';
 
 import { FilesStore } from '../../files.store';
 
@@ -51,13 +63,18 @@ export class FileDetails {
     public readonly closed = output<void>();
     public readonly moved = output<'previous' | 'next'>();
     public readonly edited = output<void>();
+    public readonly shared = output<void>();
     public readonly trashed = output<void>();
 
     protected readonly library = inject(LibraryStore);
+    protected readonly session = inject(SessionStore);
+    /** The ones that have this file */
+    protected readonly links = signal<Share[]>([]);
     protected readonly working = signal(false);
     protected readonly icon = fileIcon;
 
     private readonly feedback = inject(FeedbackService);
+    private readonly shares = inject(SharesStore);
     private readonly store = inject(FilesStore);
 
     protected readonly folders = computed(() => {
@@ -86,6 +103,20 @@ export class FileDetails {
 
         // For the keyboard: the arrows and Escape are for it from now on
         afterNextRender(() => nativeElement.focus({ preventScroll: true }));
+        // Only in the browser: the rest does not wait for it
+        afterRenderEffect(() => {
+            this.shares.version();
+            void this.findLinks(this.file().id);
+        });
+    }
+
+    private async findLinks(id: string) {
+        const links = await this.shares.withFile(id).catch(() => []);
+
+        // It may be another one by now
+        if (this.file().id === id) {
+            this.links.set(links);
+        }
     }
 
     protected async removeLocation() {

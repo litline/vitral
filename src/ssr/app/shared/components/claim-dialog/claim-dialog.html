@@ -1,0 +1,92 @@
+<!-- Always the same one: the dialog takes its name from it -->
+<ll-dialog-header>
+    <h2 llDialogTitle>{{ (receipt() ? 'shared.claim.sent.title' : 'shared.claim.title') | transloco }}</h2>
+</ll-dialog-header>
+@if (receipt()) {
+<ll-dialog-content>
+    <p class="ll-body-md">{{ 'shared.claim.sent.text' | transloco }}</p>
+    <ll-form-field>
+        <ll-label>{{ 'shared.claim.sent.address' | transloco }}</ll-label>
+        <input #address llInput mono readonly [value]="receipt()" (focus)="address.select()" />
+        <ll-hint>{{ 'shared.claim.sent.keep' | transloco }}</ll-hint>
+    </ll-form-field>
+</ll-dialog-content>
+<ll-dialog-actions>
+    <button ll-button="text" type="button" (click)="ref.close()">{{ 'details.close' | transloco }}</button>
+    <button appearance="filled" type="button" [llCopyButton]="receipt()">
+        {{ 'shared.claim.sent.copy' | transloco }}
+    </button>
+</ll-dialog-actions>
+} @else {
+<form #form="ngForm" (ngSubmit)="send()">
+    <ll-dialog-content>
+        @if (failure()) {
+        <ll-alert color="error" icon="error">{{ failure() | transloco }}</ll-alert>
+        }
+        <p class="ll-body-md vitral-muted">{{ 'shared.claim.text' | transloco }}</p>
+        <ll-radio-group name="reason" [attr.aria-label]="'shared.claim.reason' | transloco" [(ngModel)]="reason">
+            <ll-radio-button value="copyright">{{ 'claims.reasons.copyright' | transloco }}</ll-radio-button>
+            <ll-radio-button value="other">{{ 'claims.reasons.other' | transloco }}</ll-radio-button>
+        </ll-radio-group>
+        @let needed = reason() === 'copyright';
+        <ll-form-field>
+            <ll-label>{{ 'shared.claim.name' | transloco }}</ll-label>
+            <input
+                llInput
+                name="name"
+                autocomplete="name"
+                maxlength="200"
+                pattern=".*\S.*"
+                [required]="needed"
+                [(ngModel)]="name"
+            />
+        </ll-form-field>
+        <ll-form-field>
+            <ll-label>{{ 'shared.claim.email' | transloco }}</ll-label>
+            <input
+                llInput
+                type="email"
+                name="email"
+                autocomplete="email"
+                maxlength="320"
+                pattern="\s*\S+@\S+\s*"
+                [required]="needed"
+                [(ngModel)]="email"
+            />
+        </ll-form-field>
+        @if (needed) {
+        <ll-form-field>
+            <ll-label>{{ 'shared.claim.work' | transloco }}</ll-label>
+            <input llInput name="work" required maxlength="500" pattern=".*\S.*" [(ngModel)]="work" />
+        </ll-form-field>
+        }
+        <ll-form-field>
+            <ll-label>{{ (needed ? 'shared.claim.why' : 'shared.claim.what') | transloco }}</ll-label>
+            <textarea llInput name="text" rows="3" required maxlength="4000" [(ngModel)]="text"></textarea>
+        </ll-form-field>
+        @if (files.length > 1) {
+        <ll-form-field>
+            <ll-label>{{ 'files.title' | transloco }}</ll-label>
+            <ll-select name="files" multiple [placeholder]="'shared.claim.all' | transloco" [(ngModel)]="chosen">
+                @for (file of files; track file.id) {
+                <ll-option [value]="file.id">{{ file.name }}</ll-option>
+                }
+            </ll-select>
+            <ll-hint>{{ 'shared.claim.which' | transloco }}</ll-hint>
+        </ll-form-field>
+        }
+        <ll-checkbox [(checked)]="truthful">{{ 'shared.claim.truthful' | transloco }}</ll-checkbox>
+    </ll-dialog-content>
+    <ll-dialog-actions>
+        <button ll-button="text" type="button" (click)="ref.close()">{{ 'cancel' | transloco }}</button>
+        <button
+            ll-button="filled"
+            type="submit"
+            [loading]="sending()"
+            [disabled]="form.invalid || !truthful() || !text().trim()"
+        >
+            {{ 'shared.claim.send' | transloco }}
+        </button>
+    </ll-dialog-actions>
+</form>
+}

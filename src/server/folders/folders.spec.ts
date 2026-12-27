@@ -34,7 +34,7 @@ describe('Tags and folders', () => {
     });
     afterAll(() => database.close());
     beforeEach(async () => {
-        await database.query('truncate files, uploads, upload_parts, folders, tags');
+        await database.query('truncate files, uploads, upload_parts, folders, tags cascade');
         const folders = new FoldersController(new FolderService(database), getGuard());
         const tags = new TagsController(new TagService(database), getGuard());
         ({ call } = await serve({ path: '', routes: [], subControllers: [folders, tags] }));

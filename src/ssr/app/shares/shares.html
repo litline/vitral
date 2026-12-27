@@ -1,0 +1,126 @@
+<main class="vitral-main">
+    <header class="vitral-header">
+        <div>
+            <h1 class="ll-headline-lg">{{ 'shares.title' | transloco }}</h1>
+            <p class="ll-body-md vitral-muted">
+                {{ (session.me()?.canShare ? 'shares.text' : 'shares.off') | transloco }}
+            </p>
+        </div>
+    </header>
+    @if (store.shares().length) {
+    <div class="ll-table-container shares__table">
+        <table ll-table [dataSource]="store.shares()" [trackBy]="trackById">
+            <ng-container llColumnDef="name">
+                <th ll-header-cell *llHeaderCellDef>{{ 'shares.link' | transloco }}</th>
+                <td ll-cell *llCellDef="let share">
+                    <div class="shares__name">
+                        <span class="vitral-break">{{ share.title }}</span>
+                        @if (share.hasPassword) {
+                        <ll-icon [size]="18" role="img" [attr.aria-label]="'shares.locked' | transloco">lock</ll-icon>
+                        }
+                    </div>
+                    @if (share.note) {
+                    <div class="ll-body-sm vitral-muted vitral-break">{{ share.note }}</div>
+                    } @if (share.closed?.reason; as reason) {
+                    <div class="ll-body-sm shares__reason vitral-break">
+                        {{ 'shares.reason' | transloco: { reason } }}
+                    </div>
+                    }
+                    <div class="ll-body-sm vitral-muted shares__narrow">
+                        <ng-container [ngTemplateOutlet]="state" [ngTemplateOutletContext]="{ $implicit: share }" />
+                    </div>
+                </td>
+            </ng-container>
+            <ng-container llColumnDef="files">
+                <th ll-header-cell *llHeaderCellDef class="shares__wide">{{ 'files.title' | transloco }}</th>
+                <td ll-cell *llCellDef="let share" class="ll-cell--muted shares__wide shares__line">
+                    @if (!share.closed) {
+                            {{ share.files }} · {{ share.size | bytes }}
+                        }
+                </td>
+            </ng-container>
+            <ng-container llColumnDef="ends">
+                <th ll-header-cell *llHeaderCellDef class="shares__wide">{{ 'shares.ends' | transloco }}</th>
+                <td ll-cell *llCellDef="let share" class="shares__wide shares__line">
+                    <ng-container [ngTemplateOutlet]="state" [ngTemplateOutletContext]="{ $implicit: share }" />
+                </td>
+            </ng-container>
+            <ng-container llColumnDef="actions">
+                <th ll-header-cell *llHeaderCellDef class="ll-cell--end">
+                    <span class="vitral-hidden">{{ 'files.actions' | transloco }}</span>
+                </th>
+                <td ll-cell *llCellDef="let share" class="ll-cell--end shares__line">
+                    @if (!share.closed) { @if (share.url && !share.expired) {
+                    <button
+                        appearance="text"
+                        type="button"
+                        [llCopyButton]="share.url"
+                        [attr.aria-label]="'shares.copyOne' | transloco: { name: share.title }"
+                    ></button>
+                    }
+                    <button
+                        ll-icon-button="text"
+                        type="button"
+                        [attr.aria-label]="'shares.more' | transloco: { name: share.title }"
+                        [llMenuTriggerFor]="menu"
+                    >
+                        <ll-icon>more_vert</ll-icon>
+                    </button>
+                    <ng-template #menu>
+                        <ll-menu>
+                            <button ll-menu-item type="button" (triggered)="change(share)">
+                                <ll-icon>edit</ll-icon> {{ 'shares.edit' | transloco }}
+                            </button>
+                            <button ll-menu-item type="button" (triggered)="files(share)">
+                                <ll-icon>list</ll-icon> {{ 'shares.files.see' | transloco }}
+                            </button>
+                            <button ll-menu-item type="button" (triggered)="close(share)">
+                                <ll-icon>link_off</ll-icon>
+                                {{ (share.expired ? 'shares.forget' : 'shares.revoke.title') | transloco }}
+                            </button>
+                        </ll-menu>
+                    </ng-template>
+                    } @else {
+                    <button
+                        ll-icon-button="text"
+                        type="button"
+                        [attr.aria-label]="'shares.forgetOne' | transloco: { name: share.title }"
+                        (click)="close(share)"
+                    >
+                        <ll-icon>close</ll-icon>
+                    </button>
+                    }
+                </td>
+            </ng-container>
+            <tr ll-header-row *llHeaderRowDef="columns"></tr>
+            <tr ll-row *llRowDef="let row; columns: columns"></tr>
+        </table>
+    </div>
+    } @else {
+    <div class="vitral-empty">
+        <ll-icon [size]="32">link</ll-icon>
+        <p class="ll-title-md">{{ 'shares.none.title' | transloco }}</p>
+        <p class="ll-body-md vitral-muted">{{ 'shares.none.text' | transloco }}</p>
+        <a ll-button routerLink="/">{{ 'shares.none.go' | transloco }}</a>
+    </div>
+    }
+</main>
+
+<!-- Colour only when there is something to look at -->
+<ng-template #state let-share>
+    @if (share.closed; as closed) {
+    <span class="shares__state"> <ll-spark color="error" /> {{ 'shares.closed.' + closed.by | transloco }} </span>
+    } @else if (share.expired) {
+    <span class="vitral-muted">{{ 'shares.expired' | transloco }}</span>
+    } @else if (!share.files) {
+    <span class="shares__state"><ll-spark color="warning" /> {{ 'shares.empty' | transloco }}</span>
+    } @else if (share.expiresAt) { @let end = left(share.expiresAt);
+    <span class="shares__state">
+        @if (end.soon) {
+        <ll-spark color="warning" />
+        } {{ end.text }}
+    </span>
+    } @else {
+    <span class="vitral-muted">{{ 'shares.duration.never' | transloco }}</span>
+    }
+</ng-template>

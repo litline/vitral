@@ -1,0 +1,37 @@
+.shares__table {
+    margin-top: var(--ll-space-lg);
+}
+
+.shares__name,
+.shares__state {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.shares__name ll-icon {
+    color: var(--ll-ink-soft);
+}
+
+.shares__reason {
+    max-width: 60ch;
+}
+
+.shares__line {
+    white-space: nowrap;
+}
+
+.shares__narrow {
+    display: none;
+    margin-top: 4px;
+}
+
+@media (max-width: 699px) {
+    .shares__wide {
+        display: none;
+    }
+
+    .shares__narrow {
+        display: block;
+    }
+}

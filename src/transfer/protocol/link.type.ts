@@ -1,10 +1,14 @@
+/** Whoever comes with a link has no account: all of them are the link */
+export const guestOf = (share: string) => `link:${share}`;
+export const isGuest = (user: string) => user.startsWith('link:');
+
 /**
  * What the API and the transfer service say to each other. The service opens the connection and nobody can connect to it:
  * it listens to `GET /offers` (server-sent events) and answers with other requests
  */
 export interface IOffer {
     id: string;
-    /** Who is behind the browser */
+    /** Who is behind the browser: the identity of Ory, or `guestOf` */
     user: string;
     sdp: string;
     stunUrls: string[];

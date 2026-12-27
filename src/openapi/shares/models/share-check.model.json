@@ -1,0 +1,31 @@
+{
+    "type": "object",
+    "properties": {
+        "files": {
+            "type": "integer",
+            "description": "The ones that would be shared"
+        },
+        "size": {
+            "type": "integer",
+            "format": "int64"
+        },
+        "located": {
+            "type": "array",
+            "description": "The ones that still say where they were made",
+            "items": {
+                "type": "string",
+                "format": "uuid"
+            }
+        },
+        "blocked": {
+            "type": "integer",
+            "description": "The ones that can not be shared, because of a claim"
+        }
+    },
+    "required": [
+        "files",
+        "size",
+        "located",
+        "blocked"
+    ]
+}

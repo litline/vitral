@@ -85,6 +85,8 @@ they were when something fails. Angular SSR on top of Express, dressed with [Lit
   where a photo was made before uploading it.
 - **Folders keep nothing.** Changing the tags of a file changes the folders it is in, and what is deleted waits 30 days
   in the trash.
+- **Links that show only what you chose.** Anyone can open them without an account, and what you add to the folder later
+  stays out. With a password and an expiry date, and revoked at any moment.
 - **Space for each person.** Quotas, who can enter and who administrates, from a screen.
 - **Your accounts.** Login and permissions are the ones of [Ory](https://www.ory.com), through
   [Bia](https://github.com/litline/bia). The app logs in with your browser, and never sees a password.

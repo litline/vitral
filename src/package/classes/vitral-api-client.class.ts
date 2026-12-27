@@ -4,6 +4,11 @@ import type { operations, paths } from '../../openapi/specification';
 
 import type { IVitralApiClientOptions } from '../interfaces/vitral-api-client-options.interface';
 import type { Access } from '../types/access.type';
+import type { Claim } from '../types/claim.type';
+import type { ClaimCreate } from '../types/claim-create.type';
+import type { ClaimDecision } from '../types/claim-decision.type';
+import type { ClaimReceipt } from '../types/claim-receipt.type';
+import type { ClaimStatus } from '../types/claim-status.type';
 import type { ConnectionSettings } from '../types/connection-settings.type';
 import type { NodeAccess } from '../types/node-access.type';
 import type { Download } from '../types/download.type';
@@ -18,6 +23,14 @@ import type { Library } from '../types/library.type';
 import type { Me } from '../types/me.type';
 import type { MeUpdate } from '../types/me-update.type';
 import type { Person } from '../types/person.type';
+import type { Share } from '../types/share.type';
+import type { ShareCheck } from '../types/share-check.type';
+import type { ShareCreate } from '../types/share-create.type';
+import type { ShareFile } from '../types/share-file.type';
+import type { ShareTarget } from '../types/share-target.type';
+import type { ShareUpdate } from '../types/share-update.type';
+import type { Shared } from '../types/shared.type';
+import type { SharedDownload } from '../types/shared-download.type';
 import type { Storage } from '../types/storage.type';
 import type { StorageUpdate } from '../types/storage-update.type';
 import type { Tag } from '../types/tag.type';
@@ -123,6 +136,44 @@ export class VitralApiClient {
             this.answer(this.client.POST('/api/connections/node', { body: { endpoint } })),
     };
 
+    /** Links of the user */
+    public readonly shares = {
+        /** With a file, only the ones that open and have it */
+        list: (file?: string): Promise<Share[]> =>
+            this.answer(this.client.GET('/api/shares', { params: { query: { file } } })),
+        /** What would be shared, before doing it */
+        check: (body: ShareTarget): Promise<ShareCheck> => this.answer(this.client.POST('/api/shares/check', { body })),
+        create: (body: ShareCreate): Promise<Share> => this.answer(this.client.POST('/api/shares', { body })),
+        update: (id: string, body: ShareUpdate): Promise<void> =>
+            this.answer(this.client.PATCH('/api/shares/{id}', { params: { path: { id } }, body })),
+        /** For ever */
+        close: (id: string): Promise<void> =>
+            this.answer(this.client.DELETE('/api/shares/{id}', { params: { path: { id } } })),
+        files: (id: string): Promise<ShareFile[]> =>
+            this.answer(this.client.GET('/api/shares/{id}/files', { params: { path: { id } } })),
+        removeFiles: (id: string, remove: string[]): Promise<void> =>
+            this.answer(this.client.PATCH('/api/shares/{id}/files', { params: { path: { id } }, body: { remove } })),
+    };
+
+    /** For whoever has a link. Without a session */
+    public readonly shared = {
+        open: (id: string, body: { secret: string; password?: string }): Promise<Shared> =>
+            this.answer(this.client.POST('/api/shared/{id}/open', { params: { path: { id } }, body })),
+        download: (id: string, fileId: string, pass: string): Promise<SharedDownload> =>
+            this.answer(
+                this.client.POST('/api/shared/{id}/files/{fileId}/download', {
+                    params: { path: { id, fileId } },
+                    body: { pass },
+                }),
+            ),
+        connect: (id: string, body: { pass: string; sdp: string }): Promise<{ sdp: string }> =>
+            this.answer(this.client.POST('/api/shared/{id}/connections', { params: { path: { id } }, body })),
+        claim: (id: string, body: ClaimCreate): Promise<ClaimReceipt> =>
+            this.answer(this.client.POST('/api/shared/{id}/claims', { params: { path: { id } }, body })),
+        claimStatus: (id: string, key: string): Promise<ClaimStatus> =>
+            this.answer(this.client.POST('/api/claims/{id}', { params: { path: { id } }, body: { key } })),
+    };
+
     /** The app, for whoever wants to install it. Also without a session */
     public installers(): Promise<Installer[]> {
         return this.answer(this.client.GET('/api/installers'));
@@ -138,6 +189,17 @@ export class VitralApiClient {
         setStorage: (body: StorageUpdate): Promise<void> =>
             this.answer(this.client.PUT('/api/admin/storage', { body })),
         access: (): Promise<Access> => this.answer(this.client.GET('/api/admin/access')),
+        /** Whether a person can share. If not, its links are closed */
+        setSharing: (id: string, allowed: boolean): Promise<void> =>
+            this.answer(
+                this.client.PUT('/api/admin/people/{id}/sharing', { params: { path: { id } }, body: { allowed } }),
+            ),
+        claims: (): Promise<Claim[]> => this.answer(this.client.GET('/api/admin/claims')),
+        decideClaim: (id: string, body: ClaimDecision): Promise<void> =>
+            this.answer(this.client.POST('/api/admin/claims/{id}/decision', { params: { path: { id } }, body })),
+        /** Its files can be shared again */
+        unblockClaim: (id: string): Promise<void> =>
+            this.answer(this.client.DELETE('/api/admin/claims/{id}/block', { params: { path: { id } } })),
     };
 
     private async answer<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {

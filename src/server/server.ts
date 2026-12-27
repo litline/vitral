@@ -32,6 +32,7 @@ import { filesModule, FilesTokens } from './files';
 import { foldersModule, FoldersTokens } from './folders';
 import { installersModule, InstallersTokens } from './installers';
 import { peopleModule } from './people';
+import { sharesModule, SharesTokens } from './shares';
 import { startBackground } from './start-background.function';
 import { storageModule } from './storage';
 import { tagsModule, TagsTokens } from './tags';
@@ -54,6 +55,7 @@ appContainer.load(
     healthCheckModule,
     installersModule,
     peopleModule,
+    sharesModule,
     storageModule,
     tagsModule,
     transfersModule,
@@ -91,6 +93,10 @@ const api: IHTTPController = {
         UploadsTokens.IUploadsController,
         TransfersTokens.IConnectionsController,
         InstallersTokens.IInstallersController,
+        SharesTokens.ISharesController,
+        SharesTokens.ISharedController,
+        SharesTokens.IClaimsController,
+        SharesTokens.ISharingAdminController,
         AdminTokens.IAdminController,
     ].map((token) => appContainer.get<IHTTPController>(token)),
 };

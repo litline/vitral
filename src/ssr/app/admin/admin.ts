@@ -14,6 +14,7 @@ import { LlIcon } from '@litline/design/icon';
 import { LlInput } from '@litline/design/input';
 import { LlMeter } from '@litline/design/meter';
 import { LlProgressBar } from '@litline/design/progress-bar';
+import { LlSlideToggle } from '@litline/design/slide-toggle';
 import { LlSnackBar } from '@litline/design/snackbar';
 import { LL_TABLE } from '@litline/design/table';
 import { LL_TABS } from '@litline/design/tabs';
@@ -21,8 +22,10 @@ import { LL_TABS } from '@litline/design/tabs';
 import { Access, AccessMember, AccessRole, Person } from '@package';
 
 import { BytesPipe } from '@common/pipes/bytes.pipe';
+import { FeedbackService } from '@common/services/feedback.service';
 
 import { AdminStore } from './admin.store';
+import { Claims } from './components/claims/claims';
 import { PersonPicker } from './components/person-picker/person-picker';
 import { QuotaDialog } from './components/quota-dialog/quota-dialog';
 
@@ -37,6 +40,7 @@ const GB = 1e9;
         ...LL_TABLE,
         ...LL_TABS,
         BytesPipe,
+        Claims,
         DatePipe,
         FormsModule,
         LlAlert,
@@ -46,6 +50,7 @@ const GB = 1e9;
         LlInput,
         LlMeter,
         LlProgressBar,
+        LlSlideToggle,
         PersonPicker,
         TranslocoPipe,
     ],
@@ -55,12 +60,13 @@ const GB = 1e9;
 })
 export class Admin {
     private readonly dialog = inject(LlDialog);
+    private readonly feedback = inject(FeedbackService);
     private readonly snackBar = inject(LlSnackBar);
     private readonly transloco = inject(TranslocoService);
 
     protected readonly store = inject(AdminStore);
     protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
-    protected readonly columns = ['name', 'used', 'quota', 'seen', 'actions'];
+    protected readonly columns = ['name', 'used', 'quota', 'sharing', 'seen', 'actions'];
     /** In GB */
     protected readonly limit = signal<number | null>(null);
     protected readonly defaultQuota = signal<number | null>(null);
@@ -92,6 +98,20 @@ export class Admin {
         if (quota !== undefined) {
             await this.attempt(() => this.store.setQuota(person, quota));
         }
+    }
+
+    protected async changeSharing(person: Person, toggle: LlSlideToggle) {
+        const allowed = toggle.checked();
+        const { name, shares } = person;
+        const accepted =
+            allowed || !shares || (await this.feedback.confirm('admin.sharing', { name, count: shares }));
+
+        if (accepted) {
+            await this.attempt(() => this.store.setSharing(person, allowed));
+        }
+
+        // It may have stayed as it was
+        toggle.checked.set(this.store.people().find(({ id }) => id === person.id)!.canShare);
     }
 
     protected async saveStorage() {

@@ -35,7 +35,7 @@ describe('Cleaning', () => {
     });
     afterAll(() => database.close());
     beforeEach(async () => {
-        await database.query('truncate files, uploads, upload_parts, blob_deletions');
+        await database.query('truncate files, uploads, upload_parts, blob_deletions cascade');
         blockIo.delete.mockResolvedValue();
         blockIo.list.mockResolvedValue({ data: [] });
         deletions = new BlobDeletionService(database, blockIo, logger);

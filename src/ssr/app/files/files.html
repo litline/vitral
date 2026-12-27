@@ -27,6 +27,16 @@
             </div>
             <div class="vitral-header__buttons">
                 @if (folder(); as folder) {
+                    @if (session.me()?.canShare) {
+                        <button
+                            ll-icon-button="text"
+                            type="button"
+                            [attr.aria-label]="'shares.share' | transloco"
+                            (click)="share({ folder })"
+                        >
+                            <ll-icon>share</ll-icon>
+                        </button>
+                    }
                     <button
                         ll-icon-button="text"
                         type="button"
@@ -101,6 +111,7 @@
                 (opened)="show($event)"
                 (edited)="edit($event)"
                 (trashed)="trash($event)"
+                (shared)="share({ files: $event })"
                 (restored)="restore($event)"
                 (deleted)="delete($event)"
             />
@@ -134,5 +145,6 @@
         (moved)="move(around()[$event])"
         (edited)="edit([file])"
         (trashed)="trash([file])"
+        (shared)="share({ files: [file] })"
     />
 }

@@ -1,0 +1,61 @@
+@for (claim of store.claims(); track claim.id) {
+<article [class.claims__decided]="claim.state !== 'open'">
+    <header>
+        <h2 class="ll-title-md vitral-break">
+            @if (claim.state === 'open') {
+            <ll-spark color="warning" />
+            } {{ claim.share.title }}
+        </h2>
+        <p class="ll-body-sm vitral-muted">
+            {{ 'claims.states.' + claim.state | transloco }} · {{ 'claims.reasons.' + claim.reason | transloco }} · {{
+            claim.createdAt | date: 'mediumDate' }}
+        </p>
+    </header>
+    @if (claim.text) {
+    <p class="ll-body-md claims__text">{{ claim.text }}</p>
+    }
+    <dl class="ll-body-md">
+        @if (claim.name || claim.email) {
+        <div>
+            <dt>{{ 'claims.who' | transloco }}</dt>
+            <dd>{{ claim.name }} @if (claim.email) { <a [href]="'mailto:' + claim.email">{{ claim.email }}</a> }</dd>
+        </div>
+        } @if (claim.work) {
+        <div>
+            <dt>{{ 'claims.work' | transloco }}</dt>
+            <dd>{{ claim.work }}</dd>
+        </div>
+        }
+        <div>
+            <dt>{{ (claim.claimed.length ? 'claims.files' : 'claims.allFiles') | transloco }}</dt>
+            <dd>{{ files(claim) }}</dd>
+        </div>
+        <div>
+            <dt>{{ 'claims.owner' | transloco }}</dt>
+            <dd>{{ claim.share.owner }}</dd>
+        </div>
+        @if (claim.answer) {
+        <div>
+            <dt>{{ 'claims.answer' | transloco }}</dt>
+            <dd>{{ claim.answer }}</dd>
+        </div>
+        }
+    </dl>
+    @if (claim.state === 'open') {
+    <div class="claims__buttons">
+        <button ll-button="filled" type="button" (click)="decide(claim, true)">
+            {{ 'claims.accept.title' | transloco }}
+        </button>
+        <button ll-button type="button" (click)="decide(claim, false)">{{ 'claims.reject.title' | transloco }}</button>
+    </div>
+    } @else if (claim.blocking) {
+    <div class="claims__buttons">
+        <button ll-button type="button" size="sm" (click)="unblock(claim)">
+            {{ 'claims.unblock.title' | transloco }}
+        </button>
+    </div>
+    }
+</article>
+} @empty {
+<p class="ll-body-md vitral-muted claims__none">{{ 'claims.none' | transloco }}</p>
+}

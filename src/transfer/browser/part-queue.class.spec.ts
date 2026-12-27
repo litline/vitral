@@ -205,6 +205,13 @@ describe('PartQueue', () => {
 });
 
 describe('Pace', () => {
+    it('should stay lower for whoever comes with a link', () => {
+        const pace = new Pace(8);
+
+        Array.from({ length: 20 }, (_, index) => pace.sample(1000 * (index + 1), 20));
+        expect(pace.target).toBe(8);
+    });
+
     it('should grow while it goes faster, and then stay', () => {
         const pace = new Pace();
 

@@ -44,6 +44,7 @@ export class AppNav {
             { path: '/', icon: 'folder_open', label: 'files.title' },
             { path: '/drafts', icon: 'edit_note', label: 'places.drafts.title', count: drafts },
             { path: '/tags', icon: 'sell', label: 'tags.title' },
+            { path: '/shares', icon: 'link', label: 'shares.title' },
             { path: '/trash', icon: 'delete', label: 'places.trash.title', count: trash },
         ];
     });

@@ -1,0 +1,96 @@
+:host {
+    display: block;
+}
+
+.shared__opening,
+.shared__retry {
+    margin-top: var(--ll-space-lg);
+}
+
+.shared__text {
+    max-width: 65ch;
+    margin-top: 8px !important;
+}
+
+.shared__alert {
+    display: flex;
+    margin-top: var(--ll-space-md);
+}
+
+.shared__password {
+    display: grid;
+    justify-items: start;
+    gap: var(--ll-space-md);
+    max-width: 380px;
+    margin-top: var(--ll-space-lg);
+
+    > ll-form-field,
+    > ll-alert {
+        width: 100%;
+    }
+}
+
+.shared__folder {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 36px !important;
+    margin-bottom: 8px !important;
+
+    ll-icon {
+        color: var(--ll-ink-soft);
+    }
+}
+
+.shared__files {
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--ll-rule);
+    list-style: none;
+
+    li {
+        border-bottom: 1px solid var(--ll-seam);
+    }
+}
+
+.shared__files--first {
+    margin-top: var(--ll-space-lg);
+}
+
+.shared__file {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 56px;
+
+    > ll-icon {
+        flex: none;
+        color: var(--ll-ink-soft);
+    }
+
+    > .ll-tabular {
+        white-space: nowrap;
+    }
+}
+
+.shared__name {
+    flex: 1;
+    min-width: 0;
+    padding-block: 8px;
+    overflow-wrap: anywhere;
+}
+
+/* Under the name of its file */
+.shared__card {
+    display: grid;
+    padding: 4px 0 18px 38px;
+
+    @media (max-width: 767px) {
+        padding-inline-start: 0;
+    }
+}
+
+/* The text lines up with the page, not its box */
+.shared__claim {
+    margin-inline-start: -6px;
+}

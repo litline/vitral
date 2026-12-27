@@ -46,6 +46,16 @@
     <button ll-button type="button" (click)="edited.emit()">
         <ll-icon>edit</ll-icon> {{ 'details.edit' | transloco }}
     </button>
+    @if (session.me()?.canShare) {
+        <button
+            ll-icon-button="text"
+            type="button"
+            [attr.aria-label]="'shares.share' | transloco"
+            (click)="shared.emit()"
+        >
+            <ll-icon>share</ll-icon>
+        </button>
+    }
     <button
         ll-icon-button="text"
         type="button"
@@ -66,6 +76,16 @@
             }
         </dd>
     </div>
+    @if (links().length) {
+        <div>
+            <dt>{{ 'details.links' | transloco }}</dt>
+            <dd>
+                @for (link of links(); track link.id) {
+                    <a routerLink="/shares">{{ link.title }}</a>
+                }
+            </dd>
+        </div>
+    }
     @if (file().metadata.takenAt; as takenAt) {
         <div>
             <dt>{{ 'details.takenAt' | transloco }}</dt>

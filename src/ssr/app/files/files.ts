@@ -26,11 +26,13 @@ import { Folder, VitralFile } from '@package';
 import { usersOfFolder, withSubfolders } from '../../../rules/named-folders.function';
 
 import { FeedbackService } from '@common/services/feedback.service';
+import { SessionStore } from '@common/stores/session.store';
 
 import { FolderDialog, IFolderDialogData } from '../library/components/folder-dialog/folder-dialog';
 import { errorKey } from '../library/functions/error-key.function';
 import { plain } from '../library/functions/plain.function';
 import { LibraryStore } from '../library/library.store';
+import { IShareDialogData, ShareDialog } from '../shares/components/share-dialog/share-dialog';
 
 import { FileDetails } from './components/file-details/file-details';
 import { FileDialog, IFileDialogData } from './components/file-dialog/file-dialog';
@@ -74,6 +76,7 @@ export class Files {
     private readonly router = inject(Router);
 
     protected readonly library = inject(LibraryStore);
+    protected readonly session = inject(SessionStore);
     protected readonly store = inject(FilesStore);
     protected readonly uploads = inject(UploadsService);
     protected readonly loading = signal(false);
@@ -201,6 +204,10 @@ export class Files {
 
     protected edit(files: VitralFile[]) {
         this.dialog.open(FileDialog, { data: { files } satisfies IFileDialogData });
+    }
+
+    protected share(data: IShareDialogData) {
+        this.dialog.open(ShareDialog, { data });
     }
 
     protected async trash(files: VitralFile[]) {

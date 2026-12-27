@@ -1,0 +1,106 @@
+{
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "string",
+            "format": "uuid"
+        },
+        "state": {
+            "type": "string",
+            "enum": [
+                "open",
+                "accepted",
+                "rejected"
+            ]
+        },
+        "reason": {
+            "type": "string",
+            "enum": [
+                "copyright",
+                "other"
+            ]
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "answer": {
+            "type": "string"
+        },
+        "name": {
+            "type": "string"
+        },
+        "email": {
+            "type": "string"
+        },
+        "work": {
+            "type": "string"
+        },
+        "text": {
+            "type": "string"
+        },
+        "blocking": {
+            "type": "boolean",
+            "description": "Its files can not be shared"
+        },
+        "claimed": {
+            "type": "array",
+            "description": "Names of the files that it says, 200 at most. None: all of them",
+            "items": {
+                "type": "string"
+            }
+        },
+        "share": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "owner": {
+                    "type": "string",
+                    "description": "Its name"
+                },
+                "files": {
+                    "type": "array",
+                    "description": "Names of what is in the link, 200 at most",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "count": {
+                    "type": "integer",
+                    "description": "How many there are"
+                },
+                "closed": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "id",
+                "title",
+                "owner",
+                "files",
+                "count",
+                "closed"
+            ]
+        }
+    },
+    "required": [
+        "id",
+        "state",
+        "reason",
+        "createdAt",
+        "text",
+        "blocking",
+        "claimed",
+        "share"
+    ]
+}

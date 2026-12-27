@@ -13,6 +13,7 @@ import { VitralFile } from '@package';
 
 import { fileIcon } from '@common/functions/file-icon.function';
 import { BytesPipe } from '@common/pipes/bytes.pipe';
+import { SessionStore } from '@common/stores/session.store';
 
 import { LibraryStore } from '../../../library/library.store';
 
@@ -47,10 +48,12 @@ export class FileTable {
     /** Only one, to see what it is */
     public readonly opened = output<VitralFile>();
     public readonly edited = output<VitralFile[]>();
+    public readonly shared = output<VitralFile[]>();
     public readonly trashed = output<VitralFile[]>();
     public readonly restored = output<VitralFile[]>();
     public readonly deleted = output<VitralFile>();
 
+    private readonly session = inject(SessionStore);
     protected readonly library = inject(LibraryStore);
     protected readonly columns = ['select', 'name', 'date', 'size', 'actions'];
     protected readonly icon = fileIcon;
@@ -59,6 +62,11 @@ export class FileTable {
     private readonly chosen = signal<ReadonlySet<string>>(new Set());
     /** Only what is still on the screen */
     protected readonly selected = computed(() => this.files().filter(({ id }) => this.chosen().has(id)));
+
+    /** What is not prepared yet is not shared */
+    protected readonly shareable = computed(
+        () => this.session.me()?.canShare && this.selected().every(({ ready }) => ready),
+    );
 
     protected isSelected({ id }: VitralFile) {
         return this.chosen().has(id);

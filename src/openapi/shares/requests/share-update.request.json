@@ -1,0 +1,33 @@
+{
+    "type": "object",
+    "properties": {
+        "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+        },
+        "note": {
+            "type": "string",
+            "maxLength": 500
+        },
+        "password": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "minLength": 4,
+            "maxLength": 200,
+            "description": "`null`: without password. Another one closes what was open with the one of before"
+        },
+        "expiresAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "`null`: it does not expire"
+        }
+    },
+    "additionalProperties": false,
+    "minProperties": 1
+}
