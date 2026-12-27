@@ -32,7 +32,8 @@
         }
     </a>
 </nav>
-@if (session.me(); as me) {
+<!-- In the settings it is already on the screen -->
+@if (here() !== '/settings' && session.me(); as me) {
     <ll-meter
         class="app-nav__space"
         [segments]="24"

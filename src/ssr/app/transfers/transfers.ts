@@ -98,6 +98,16 @@ export class Transfers {
             percent: Math.floor((parts.length / Math.max(1, partCount(size, partSize))) * 100),
         })),
     );
+    /** What this browser remembers, together when the same has to be done: it is said once */
+    protected readonly halfway = computed(() => {
+        const goOn = this.transfers.app ? 'files.halfway.app' : 'files.halfway.text';
+        const records = this.transfers.unfinished();
+
+        return [
+            { why: goOn, records: records.filter(({ handles }) => handles.length) },
+            { why: 'files.halfway.choose', records: records.filter(({ handles }) => !handles.length) },
+        ].filter((group) => group.records.length);
+    });
     protected readonly live = computed(() =>
         this.transfers.items().some(({ status }) => status === 'waiting' || status === 'working'),
     );

@@ -87,59 +87,52 @@
 
     @if (transfers.unfinished().length || files.unfinished().length) {
         <h2 class="ll-headline-md vitral-subtitle">{{ 'files.halfway.title' | transloco }}</h2>
-        <ul class="transfers__list">
-            @for (record of transfers.unfinished(); track record.id) {
-                <li class="transfers__halfway">
-                    <div>
+        @for (group of halfway(); track group.why) {
+            <p class="ll-body-md vitral-muted transfers__note">{{ group.why | transloco }}</p>
+            <ul class="transfers__list">
+                @for (record of group.records; track record.id) {
+                    <li class="transfers__halfway">
                         <p class="ll-body-md vitral-break">
                             {{ record.entries[0].name }}
                             @if (record.entries.length > 1) {
                                 {{ 'files.halfway.more' | transloco: { count: record.entries.length - 1 } }}
                             }
                         </p>
-                        <p class="ll-body-sm vitral-muted">
-                            {{
-                                (!record.handles.length
-                                    ? 'files.halfway.choose'
-                                    : transfers.app
-                                      ? 'files.halfway.app'
-                                      : 'files.halfway.text'
-                                ) | transloco
-                            }}
-                        </p>
-                    </div>
-                    <div class="vitral-header__buttons">
-                        <button
-                            ll-button="text"
-                            type="button"
-                            [disabled]="uploads.resuming()"
-                            (click)="uploads.discard(record)"
-                        >
-                            {{ 'files.unfinished.cancel' | transloco }}
-                        </button>
-                        <button ll-button type="button" [disabled]="uploads.resuming()" (click)="uploads.goOn(record)">
-                            {{ (record.handles.length ? 'files.halfway.goOn' : 'files.unfinished.choose') | transloco }}
-                        </button>
-                    </div>
-                </li>
-            }
-            @for (upload of files.unfinished(); track upload.id) {
-                <li class="transfers__halfway">
-                    <div>
+                        <div class="vitral-header__buttons">
+                            <button
+                                ll-button="text"
+                                type="button"
+                                [disabled]="uploads.resuming()"
+                                (click)="uploads.discard(record)"
+                            >
+                                {{ 'files.unfinished.cancel' | transloco }}
+                            </button>
+                            <button ll-button type="button" [disabled]="uploads.resuming()" (click)="uploads.goOn(record)">
+                                {{ (record.handles.length ? 'files.halfway.goOn' : 'files.unfinished.choose') | transloco }}
+                            </button>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+        @if (files.unfinished().length) {
+            <p class="ll-body-md vitral-muted transfers__note">{{ 'files.unfinished.text' | transloco }}</p>
+            <ul class="transfers__list">
+                @for (upload of files.unfinished(); track upload.id) {
+                    <li class="transfers__halfway">
                         <p class="ll-body-md vitral-break">{{ upload.name }}</p>
-                        <p class="ll-body-sm vitral-muted">{{ 'files.unfinished.text' | transloco }}</p>
-                    </div>
-                    <div class="vitral-header__buttons">
-                        <button ll-button="text" type="button" (click)="cancelUpload(upload.id)">
-                            {{ 'files.unfinished.cancel' | transloco }}
-                        </button>
-                        <button ll-button type="button" (click)="uploads.pick(!!upload.path)">
-                            {{ 'files.unfinished.choose' | transloco }}
-                        </button>
-                    </div>
-                </li>
-            }
-        </ul>
+                        <div class="vitral-header__buttons">
+                            <button ll-button="text" type="button" (click)="cancelUpload(upload.id)">
+                                {{ 'files.unfinished.cancel' | transloco }}
+                            </button>
+                            <button ll-button type="button" (click)="uploads.pick(!!upload.path)">
+                                {{ 'files.unfinished.choose' | transloco }}
+                            </button>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
     }
 
     @if (transfers.history().length) {

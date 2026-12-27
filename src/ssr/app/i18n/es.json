@@ -26,6 +26,10 @@
         "browser": "Sigue en tu navegador: esta ventana entrará sola.",
         "title": "Tus ficheros, en su sitio"
     },
+    "preview": {
+        "title": "Vitral: tus ficheros, en su sitio",
+        "text": "Ponles etiquetas y las carpetas se llenan solas. Si se corta la red, la subida sigue donde se quedó."
+    },
     "forbidden": {
         "title": "Todavía no puedes entrar",
         "text": "La cuenta {{name}} no tiene permiso para usar Vitral. Pídeselo a quien lo administra."
@@ -53,7 +57,7 @@
             },
             "classified": {
                 "title": "Todo está clasificado",
-                "text": "Cada fichero está en alguna carpeta."
+                "text": "Puedes arrastrar más aquí cuando quieras."
             },
             "folder": {
                 "title": "Nada por ahora",
@@ -61,23 +65,23 @@
             },
             "drafts": {
                 "title": "No queda nada por preparar",
-                "text": "Lo que subas sin preparar te esperará aquí."
+                "text": "Si al subir eliges «Más tarde», los verás aquí."
             },
             "trash": {
                 "title": "La papelera está vacía",
-                "text": "Lo que borres se quedará aquí 30 días."
+                "text": "Desde aquí podrás restaurar lo que borres."
             },
             "search": {
                 "title": "No hay nada con eso",
-                "text": "Prueba con menos palabras. También se busca en las descripciones, las etiquetas y lo que dicen los ficheros."
+                "text": "Prueba con menos palabras, o solo con un trozo de una."
             },
             "nothing": {
                 "title": "¿Qué buscas?",
-                "text": "Un nombre, una etiqueta, una cámara, un artista, un año…"
+                "text": "Puedes juntar varias palabras, como «playa 2026»."
             }
         },
         "unfinished": {
-            "text": "Elige otra vez el mismo fichero y seguirá donde se quedó.",
+            "text": "Elige otra vez lo mismo y seguirá donde se quedó.",
             "cancel": "Descartar",
             "choose": "Elegir"
         },
@@ -198,8 +202,8 @@
         "spaceText": "Lo que hay en la papelera también cuenta.",
         "used": "Usado",
         "uploads": "Al subir",
-        "location": "Quitar la ubicación al subir",
-        "locationText": "Las fotos y los vídeos suelen decir dónde se hicieron. Se quita en este dispositivo, antes de subirlos, y puedes cambiarlo en cada subida.",
+        "location": "Quitar la ubicación",
+        "locationText": "Las fotos y los vídeos suelen decir dónde se hicieron. Se quita en este dispositivo, antes de subirlos, y puedes cambiarlo cada vez.",
         "look": "Aspecto",
         "lookText": "El tema es de este dispositivo.",
         "themes": {
@@ -376,7 +380,7 @@
         },
         "empty": {
             "title": "Nada en marcha",
-            "text": "Lo que subas o descargues aparecerá aquí."
+            "text": "Puedes subir algo desde Ficheros, o arrastrarlo aquí."
         },
         "started": "Descargando «{{name}}».",
         "files": "{{count}} ficheros",
@@ -398,7 +402,7 @@
         },
         "elsewhere": {
             "title": "En otro dispositivo",
-            "text": "Se está subiendo desde otro dispositivo o ventana. Aquí no tienes que hacer nada."
+            "text": "O en otra ventana. Aquí no tienes que hacer nada."
         },
         "file": "1 fichero"
     },

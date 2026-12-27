@@ -525,6 +525,15 @@ describe('Transfers', () => {
             expect(screen.text()).not.toContain('half.mkv');
         });
 
+        it('should say only once what to do with all of them', async () => {
+            api.uploads.list.mockResolvedValue([half, { ...half, id: 'other', name: 'other.mkv' }]);
+            const screen = await show();
+            await screen.settle();
+
+            expect(screen.text()).toMatch(/half\.mkv.*other\.mkv/);
+            expect(screen.text().match(/Elige otra vez lo mismo/g)).toHaveLength(1);
+        });
+
         it('should not offer what is going up from another device, and follow it', async () => {
             const other = { ...half, moving: true, size: 40, partSize: 10, parts: [0] };
             api.uploads.list.mockResolvedValue([other]);
@@ -556,7 +565,7 @@ describe('Transfers', () => {
 
             store.init();
             await screen.settle();
-            expect(screen.text()).toMatch(/A medias a\.jpg y 1 más/);
+            expect(screen.text()).toMatch(/A medias ?Se cerró la página antes de terminar\. .* a\.jpg y 1 más/);
 
             if (handles.length) {
                 await screen.press('Seguir');

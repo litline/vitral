@@ -21,6 +21,10 @@
 
 .transfers__note {
     margin: 4px 0 0;
+
+    .transfers__list + & {
+        margin-top: var(--ll-space-lg);
+    }
 }
 
 .transfers__elsewhere {
@@ -67,8 +71,6 @@
 
     > :first-child {
         flex: 1 1 280px;
-        display: grid;
-        gap: 4px;
     }
 }
 

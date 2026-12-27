@@ -26,6 +26,10 @@
         "browser": "Go on in your browser: this window will come in by itself.",
         "title": "Your files, in their place"
     },
+    "preview": {
+        "title": "Vitral: your files, in their place",
+        "text": "Give them tags and folders fill themselves. If the network fails, the upload goes on where it stopped."
+    },
     "forbidden": {
         "title": "You can't come in yet",
         "text": "The account {{name}} has no permission to use Vitral. Ask whoever manages it."
@@ -53,7 +57,7 @@
             },
             "classified": {
                 "title": "Everything is classified",
-                "text": "Every file is in some folder."
+                "text": "You can drag more here whenever you want."
             },
             "folder": {
                 "title": "Nothing for now",
@@ -61,23 +65,23 @@
             },
             "drafts": {
                 "title": "Nothing left to prepare",
-                "text": "What you upload without preparing will wait for you here."
+                "text": "If you choose “Later” when uploading, you will see them here."
             },
             "trash": {
                 "title": "The trash is empty",
-                "text": "What you delete will stay here for 30 days."
+                "text": "You can restore what you delete from here."
             },
             "search": {
                 "title": "Nothing matches that",
-                "text": "Try fewer words. Descriptions, tags and what the files say are searched too."
+                "text": "Try fewer words, or only a piece of one."
             },
             "nothing": {
                 "title": "What are you looking for?",
-                "text": "A name, a tag, a camera, an artist, a year…"
+                "text": "You can put several words together, like “beach 2026”."
             }
         },
         "unfinished": {
-            "text": "Choose the same file again and it will go on where it stopped.",
+            "text": "Choose the same again and it will go on where it stopped.",
             "cancel": "Discard",
             "choose": "Choose"
         },
@@ -198,8 +202,8 @@
         "spaceText": "What is in the trash also counts.",
         "used": "Used",
         "uploads": "When uploading",
-        "location": "Remove the location when uploading",
-        "locationText": "Photos and videos usually say where they were made. It is removed on this device, before uploading them, and you can change it in each upload.",
+        "location": "Remove the location",
+        "locationText": "Photos and videos usually say where they were made. It is removed on this device, before uploading them, and you can change it each time.",
         "look": "Look",
         "lookText": "The theme is only for this device.",
         "themes": {
@@ -376,7 +380,7 @@
         },
         "empty": {
             "title": "Nothing in progress",
-            "text": "What you upload or download will show up here."
+            "text": "You can upload something from Files, or drag it here."
         },
         "started": "Downloading “{{name}}”.",
         "files": "{{count}} files",
@@ -398,7 +402,7 @@
         },
         "elsewhere": {
             "title": "On another device",
-            "text": "It is being uploaded from another device or window. There is nothing to do here."
+            "text": "Or in another window. There is nothing to do here."
         },
         "file": "1 file"
     },
