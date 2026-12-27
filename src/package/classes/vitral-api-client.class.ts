@@ -24,13 +24,16 @@ import type { Me } from '../types/me.type';
 import type { MeUpdate } from '../types/me-update.type';
 import type { Person } from '../types/person.type';
 import type { Share } from '../types/share.type';
+import type { ShareChanges } from '../types/share-changes.type';
 import type { ShareCheck } from '../types/share-check.type';
 import type { ShareCreate } from '../types/share-create.type';
 import type { ShareFile } from '../types/share-file.type';
+import type { ShareFilesUpdate } from '../types/share-files-update.type';
 import type { ShareTarget } from '../types/share-target.type';
 import type { ShareUpdate } from '../types/share-update.type';
 import type { Shared } from '../types/shared.type';
 import type { SharedDownload } from '../types/shared-download.type';
+import type { SharedDownloads } from '../types/shared-downloads.type';
 import type { Storage } from '../types/storage.type';
 import type { StorageUpdate } from '../types/storage-update.type';
 import type { Tag } from '../types/tag.type';
@@ -151,13 +154,17 @@ export class VitralApiClient {
             this.answer(this.client.DELETE('/api/shares/{id}', { params: { path: { id } } })),
         files: (id: string): Promise<ShareFile[]> =>
             this.answer(this.client.GET('/api/shares/{id}/files', { params: { path: { id } } })),
-        removeFiles: (id: string, remove: string[]): Promise<void> =>
-            this.answer(this.client.PATCH('/api/shares/{id}/files', { params: { path: { id } }, body: { remove } })),
+        /** How its folder has changed since it was created */
+        changes: (id: string): Promise<ShareChanges> =>
+            this.answer(this.client.GET('/api/shares/{id}/changes', { params: { path: { id } } })),
+        updateFiles: (id: string, body: ShareFilesUpdate): Promise<void> =>
+            this.answer(this.client.PATCH('/api/shares/{id}/files', { params: { path: { id } }, body })),
     };
 
     /** For whoever has a link. Without a session */
     public readonly shared = {
-        open: (id: string, body: { secret: string; password?: string }): Promise<Shared> =>
+        /** With the pass of before, it is the same visit */
+        open: (id: string, body: { secret: string; password?: string; pass?: string }): Promise<Shared> =>
             this.answer(this.client.POST('/api/shared/{id}/open', { params: { path: { id } }, body })),
         download: (id: string, fileId: string, pass: string): Promise<SharedDownload> =>
             this.answer(
@@ -166,6 +173,9 @@ export class VitralApiClient {
                     body: { pass },
                 }),
             ),
+        /** A hundred files at most. It fails when one of them is not there anymore */
+        downloads: (id: string, body: { pass: string; fileIds: string[] }): Promise<SharedDownloads> =>
+            this.answer(this.client.POST('/api/shared/{id}/downloads', { params: { path: { id } }, body })),
         connect: (id: string, body: { pass: string; sdp: string }): Promise<{ sdp: string }> =>
             this.answer(this.client.POST('/api/shared/{id}/connections', { params: { path: { id } }, body })),
         claim: (id: string, body: ClaimCreate): Promise<ClaimReceipt> =>

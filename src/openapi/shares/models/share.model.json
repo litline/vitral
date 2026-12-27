@@ -59,6 +59,33 @@
             "required": [
                 "by"
             ]
+        },
+        "opened": {
+            "type": "integer",
+            "description": "Times that somebody has opened it. It is not known who"
+        },
+        "openedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The last time"
+        },
+        "changes": {
+            "type": "object",
+            "description": "How its folder has changed since. Only in the list, when there is something and the link still opens",
+            "properties": {
+                "arrived": {
+                    "type": "integer",
+                    "description": "New ones in the folder, that are not in the link"
+                },
+                "left": {
+                    "type": "integer",
+                    "description": "The ones of the link that are not in the folder"
+                }
+            },
+            "required": [
+                "arrived",
+                "left"
+            ]
         }
     },
     "required": [
@@ -69,6 +96,7 @@
         "expired",
         "hasPassword",
         "files",
-        "size"
+        "size",
+        "opened"
     ]
 }

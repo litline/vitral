@@ -1,7 +1,16 @@
 import { inject, injectable } from 'inversify';
 import { randomUUID } from 'node:crypto';
 
-import { Folder, Share, ShareCreate, ShareFile, ShareTarget, ShareUpdate } from '../../../package';
+import {
+    Folder,
+    Share,
+    ShareChanges,
+    ShareCreate,
+    ShareFile,
+    ShareFilesUpdate,
+    ShareTarget,
+    ShareUpdate,
+} from '../../../package';
 
 import { CommonTokens, IEnvironmentService } from '../../crosscutting/common';
 import { conflict, HTTPError, notFound } from '../../crosscutting/common/errors/http-error';
@@ -18,6 +27,8 @@ import { IShareService } from '../interfaces/share.service.interface';
 
 /** Whoever opens the link receives the list of all of them */
 const MAX_FILES = 10_000;
+/** Of the user $1, that can be shared */
+const OWN = 'f.owner_id = $1 and f.ready and f.trashed_at is null';
 
 interface IShareRow {
     id: string;
@@ -32,6 +43,9 @@ interface IShareRow {
     size: number;
     closedBy: 'claim' | 'admin' | null;
     closedReason: string | null;
+    folderId: string | null;
+    opened: number;
+    openedAt: Date | null;
 }
 
 interface IPicked {
@@ -60,7 +74,9 @@ export class ShareService implements IShareService {
             [userId, fileId ?? null],
         );
 
-        return rows.map((row) => this.toShare(row));
+        const changes = fileId ? undefined : await this.countChanges(userId, rows);
+
+        return rows.map((row) => ({ ...this.toShare(row), ...changes?.get(row.id) }));
     }
 
     public async check(userId: string, target: ShareTarget) {
@@ -186,18 +202,66 @@ export class ShareService implements IShareService {
         );
     }
 
-    public async removeFiles(userId: string, id: string, fileIds: string[]) {
-        await this.own(userId, id);
+    public async changes(userId: string, id: string): Promise<ShareChanges> {
+        const folderId = await this.own(userId, id);
 
-        const rows = await this.database.query(
-            `update share_files set removed_at = now()
-             where share_id = $1 and file_id = any($2::uuid[]) and removed_at is null returning file_id`,
-            [id, fileIds],
+        if (!folderId) {
+            return { arrived: [], left: [], located: [] };
+        }
+
+        const arrived = await this.arrived(this.database, userId, id, folderId);
+        const params: unknown[] = [id];
+        const inside = await this.inside(this.database, userId, folderId, params);
+        const left = await this.database.query<ShareFile>(
+            `select f.id, f.name, f.size, f.media_type as type, sf.path
+             from share_files sf join files f on f.id = sf.file_id
+             where sf.share_id = $1 and ${VISIBLE} and not sf.kept and not ${inside}`,
+            params,
         );
 
-        if (!rows.length) {
-            throw notFound('File');
-        }
+        return {
+            arrived: arrived.map(({ located: _, ...file }) => file),
+            left,
+            located: arrived.flatMap(({ id: file, located }) => (located ? file : [])),
+        };
+    }
+
+    public async updateFiles(userId: string, id: string, { add = [], remove = [], keep = [] }: ShareFilesUpdate) {
+        await this.database.transaction(async (transaction) => {
+            await lockPerson(transaction, userId);
+
+            const folderId = await this.own(userId, id, transaction);
+            // The ones it had are changed, and the new ones of the folder are written for the first time
+            const known = await transaction.query<{ id: string }>(
+                `update share_files set
+                    removed_at = case when file_id = any($2::uuid[]) then now() else removed_at end,
+                    kept = kept or file_id = any($3::uuid[])
+                 where share_id = $1 and file_id = any($2::uuid[] || $3::uuid[]) and removed_at is null
+                 returning file_id as id`,
+                [id, remove, keep],
+            );
+            const wanted = new Set([...add, ...remove]);
+            const fresh =
+                folderId && wanted.size
+                    ? (await this.arrived(transaction, userId, id, folderId)).filter((file) => wanted.has(file.id))
+                    : [];
+            const added = new Set(add);
+
+            if (fresh.some((file) => added.has(file.id))) {
+                await this.checkRoom(transaction, id, add.length);
+            }
+
+            if (!known.length && !fresh.length) {
+                throw notFound('File');
+            }
+
+            await transaction.query(
+                `insert into share_files (share_id, file_id, path, removed_at)
+                 select $1, (one->>'id')::uuid, one->'path', case when (one->>'out')::boolean then now() end
+                 from jsonb_array_elements($2::jsonb) as one`,
+                [id, JSON.stringify(fresh.map((file) => ({ id: file.id, path: file.path, out: !added.has(file.id) })))],
+            );
+        });
     }
 
     public async allow(userId: string, allowed: boolean) {
@@ -220,15 +284,100 @@ export class ShareService implements IShareService {
         });
     }
 
-    private async own(userId: string, id: string) {
-        const rows = await this.database.query('select from shares where id = $1 and owner_id = $2 and listed', [
-            id,
-            userId,
-        ]);
+    /** Fails when it is not of the user. Returns the folder it came from, while there is one */
+    private async own(userId: string, id: string, database = this.database) {
+        const [share] = await database.query<{ folderId: string | null }>(
+            'select folder_id as "folderId" from shares where id = $1 and owner_id = $2 and listed',
+            [id, userId],
+        );
 
-        if (!rows.length) {
+        if (!share) {
             throw notFound('Link');
         }
+
+        return share.folderId;
+    }
+
+    private async checkRoom(database: IDatabase, id: string, more: number) {
+        const [{ open, files }] = await database.query<{ open: boolean; files: number }>(
+            `select closed_at is null as open,
+                (select count(*)::int from share_files where share_id = s.id and removed_at is null) as files
+             from shares s where id = $1`,
+            [id],
+        );
+
+        if (!open) {
+            throw conflict('SHARE_CLOSED', 'Whoever administrates closed this link');
+        }
+
+        if (files + more > MAX_FILES) {
+            throw conflict('TOO_MANY_FILES', `A link has ${MAX_FILES} files at most`);
+        }
+    }
+
+    private folders(database: IDatabase, userId: string) {
+        return database.query<Folder>(
+            'select id, name, parent_id as "parentId", rule from folders where owner_id = $1',
+            [userId],
+        );
+    }
+
+    private async inside(database: IDatabase, userId: string, folderId: string, params: unknown[]) {
+        const folders = await this.folders(database, userId);
+
+        return folderCondition(folderId, new Map(folders.map((folder) => [folder.id, folder])), params);
+    }
+
+    /** What the folder has now, and has never been in the link */
+    private async arrived(database: IDatabase, userId: string, id: string, folderId: string) {
+        const folders = await this.folders(database, userId);
+        const place = placeIn(folderId, folders);
+        const params: unknown[] = [userId, id];
+        const inside = folderCondition(folderId, new Map(folders.map((folder) => [folder.id, folder])), params);
+        const files = await database.query<ShareFile & { tagIds: number[]; located: boolean }>(
+            `select f.id, f.name, f.size, f.media_type as type, tag_ids as "tagIds", location is not null as located
+             from files f where ${OWN} and ${inside} and not ${BLOCKED}
+                and not exists (select from share_files where share_id = $2 and file_id = f.id)`,
+            params,
+        );
+
+        return files.map(({ tagIds, ...file }) => ({ ...file, path: place(tagIds) }));
+    }
+
+    /** Of the links that open and came from a folder, how many files it has that are not in the link, and the opposite */
+    private async countChanges(userId: string, rows: IShareRow[]) {
+        const open = rows.filter(({ folderId, expired, closedBy }) => folderId && !expired && !closedBy);
+
+        if (!open.length) {
+            return new Map<string, Pick<Share, 'changes'>>();
+        }
+
+        const folders = new Map((await this.folders(this.database, userId)).map((folder) => [folder.id, folder]));
+        const params: unknown[] = [userId];
+        // All of them in one trip
+        const counted = await this.database.query<{ id: string; arrived: number; left: number }>(
+            open
+                .map(({ id, folderId }) => {
+                    const share = `$${params.push(id)}::uuid`;
+                    const inside = folderCondition(folderId!, folders, params);
+
+                    return `select ${share} as id, (
+                        select count(*)::int from files f where ${OWN} and ${inside} and not ${BLOCKED}
+                            and not exists (select from share_files where share_id = ${share} and file_id = f.id)
+                    ) as arrived, (
+                        select count(*)::int from share_files sf join files f on f.id = sf.file_id
+                        where sf.share_id = ${share} and ${VISIBLE} and not sf.kept and not ${inside}
+                    ) as "left"`;
+                })
+                .join(' union all '),
+            params,
+        );
+
+        return new Map(
+            counted.flatMap(({ id, ...changes }) =>
+                changes.arrived || changes.left ? [[id, { changes }] as const] : [],
+            ),
+        );
     }
 
     private async pick(database: IDatabase, userId: string, { folderId, fileIds }: ShareTarget): Promise<IPicked[]> {
@@ -241,10 +390,7 @@ export class ShareService implements IShareService {
         let condition: string;
 
         if (folderId) {
-            const folders = await database.query<Folder>(
-                'select id, name, parent_id as "parentId", rule from folders where owner_id = $1',
-                [userId],
-            );
+            const folders = await this.folders(database, userId);
 
             if (!folders.some(({ id }) => id === folderId)) {
                 throw notFound('Folder');
@@ -258,7 +404,7 @@ export class ShareService implements IShareService {
 
         const files = await database.query<Omit<IPicked, 'path'> & { tagIds: number[] }>(
             `select id, size, tag_ids as "tagIds", location is not null as located, ${BLOCKED} as blocked
-             from files f where owner_id = $1 and ready and trashed_at is null and ${condition}`,
+             from files f where ${OWN} and ${condition}`,
             params,
         );
 
@@ -287,7 +433,7 @@ export class ShareService implements IShareService {
         return this.database.query<IShareRow>(
             `select s.id, title, note, secret_sealed as sealed, created_at as "createdAt", expires_at as "expiresAt",
                 coalesce(expires_at <= now(), false) as expired, password_hash is not null as "hasPassword",
-                inside.files, inside.size, closed_by as "closedBy", closed_reason as "closedReason"
+                inside.files, inside.size, folder_id as "folderId", opened, opened_at as "openedAt", closed_by as "closedBy", closed_reason as "closedReason"
              from shares s cross join lateral (
                 select count(*)::int as files, coalesce(sum(f.size), 0)::bigint as size
                 from share_files sf join files f on f.id = sf.file_id where sf.share_id = s.id and ${VISIBLE}
@@ -297,7 +443,16 @@ export class ShareService implements IShareService {
         );
     }
 
-    private toShare({ sealed, createdAt, expiresAt, closedBy, closedReason, ...row }: IShareRow): Share {
+    private toShare({
+        sealed,
+        createdAt,
+        expiresAt,
+        openedAt,
+        closedBy,
+        closedReason,
+        folderId: _,
+        ...row
+    }: IShareRow): Share {
         const secret = unseal(sealed, this.environment.transferSecret);
 
         return {
@@ -305,6 +460,7 @@ export class ShareService implements IShareService {
             createdAt: createdAt.toISOString(),
             ...(secret && { url: new URL(`/s/${row.id}#${secret}`, this.environment.publicUrl).href }),
             ...(expiresAt && { expiresAt: expiresAt.toISOString() }),
+            ...(openedAt && { openedAt: openedAt.toISOString() }),
             ...(closedBy && { closed: { by: closedBy, ...(closedReason && { reason: closedReason }) } }),
         };
     }

@@ -1,0 +1,55 @@
+{
+    "post": {
+        "tags": [
+            "Links"
+        ],
+        "operationId": "downloadManyShared",
+        "summary": "Gives permission to download several files. `NOT_FOUND`: one of them does not exist, or not anymore",
+        "security": [],
+        "parameters": [
+            {
+                "name": "id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "format": "uuid"
+                }
+            }
+        ],
+        "requestBody": {
+            "required": true,
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "$ref": "../requests/shared-downloads.request.json"
+                    }
+                }
+            }
+        },
+        "responses": {
+            "200": {
+                "description": "Done",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "../models/shared-downloads.model.json"
+                        }
+                    }
+                }
+            },
+            "400": {
+                "$ref": "../../common/responses/bad-request.response.json"
+            },
+            "404": {
+                "$ref": "../../common/responses/not-found.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            },
+            "503": {
+                "$ref": "../../common/responses/unavailable.response.json"
+            }
+        }
+    }
+}

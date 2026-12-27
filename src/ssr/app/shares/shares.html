@@ -29,6 +29,29 @@
                     <div class="ll-body-sm vitral-muted shares__narrow">
                         <ng-container [ngTemplateOutlet]="state" [ngTemplateOutletContext]="{ $implicit: share }" />
                     </div>
+                    <div class="ll-body-sm vitral-muted shares__below">
+                        {{ 'shares.opened.title' | transloco }}:
+                        <ng-container [ngTemplateOutlet]="opened" [ngTemplateOutletContext]="{ $implicit: share }" />
+                    </div>
+                    @if (share.changes; as changes) {
+                    <button
+                        ll-button
+                        type="button"
+                        size="sm"
+                        class="shares__news"
+                        [attr.aria-label]="'shares.changes.review' | transloco: { name: share.title }"
+                        (click)="review(share)"
+                    >
+                        <ll-spark color="app" />
+                        <span class="shares__counts">
+                            @if (changes.arrived) {
+                            <span>{{ 'shares.changes.arrived.count' | transloco: { count: changes.arrived } }}</span>
+                            } @if (changes.left) {
+                            <span>{{ 'shares.changes.left.count' | transloco: { count: changes.left } }}</span>
+                            }
+                        </span>
+                    </button>
+                    }
                 </td>
             </ng-container>
             <ng-container llColumnDef="files">
@@ -37,6 +60,12 @@
                     @if (!share.closed) {
                             {{ share.files }} · {{ share.size | bytes }}
                         }
+                </td>
+            </ng-container>
+            <ng-container llColumnDef="opened">
+                <th ll-header-cell *llHeaderCellDef class="shares__widest">{{ 'shares.opened.title' | transloco }}</th>
+                <td ll-cell *llCellDef="let share" class="ll-cell--muted shares__widest shares__line">
+                    <ng-container [ngTemplateOutlet]="opened" [ngTemplateOutletContext]="{ $implicit: share }" />
                 </td>
             </ng-container>
             <ng-container llColumnDef="ends">
@@ -105,6 +134,11 @@
     </div>
     }
 </main>
+
+<ng-template #opened let-share>
+    @if (share.openedAt; as at) { {{ 'shares.opened.times' | transloco: { count: share.opened, when: ago(at) } }} }
+    @else { {{ 'shares.opened.never' | transloco }} }
+</ng-template>
 
 <!-- Colour only when there is something to look at -->
 <ng-template #state let-share>

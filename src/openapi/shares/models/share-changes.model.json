@@ -1,0 +1,33 @@
+{
+    "type": "object",
+    "description": "Nothing of this changes the link: its owner decides",
+    "properties": {
+        "arrived": {
+            "type": "array",
+            "items": {
+                "$ref": "./share-file.model.json"
+            },
+            "description": "New ones in the folder"
+        },
+        "left": {
+            "type": "array",
+            "items": {
+                "$ref": "./share-file.model.json"
+            },
+            "description": "Still in the link, although they are not in the folder"
+        },
+        "located": {
+            "type": "array",
+            "items": {
+                "type": "string",
+                "format": "uuid"
+            },
+            "description": "Of the new ones, the ones that keep where they were made"
+        }
+    },
+    "required": [
+        "arrived",
+        "left",
+        "located"
+    ]
+}

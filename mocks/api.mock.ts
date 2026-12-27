@@ -25,9 +25,10 @@ export function getApi() {
             update: no(),
             close: no(),
             files: no(),
-            removeFiles: no(),
+            changes: no(),
+            updateFiles: no(),
         },
-        shared: { open: no(), download: no(), connect: no(), claim: no(), claimStatus: no() },
+        shared: { open: no(), download: no(), downloads: no(), connect: no(), claim: no(), claimStatus: no() },
         installers: vi.fn().mockResolvedValue([]),
         admin: {
             people: no(),

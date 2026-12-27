@@ -1,4 +1,13 @@
-import { Share, ShareCheck, ShareCreate, ShareFile, ShareTarget, ShareUpdate } from '../../../package';
+import {
+    Share,
+    ShareChanges,
+    ShareCheck,
+    ShareCreate,
+    ShareFile,
+    ShareFilesUpdate,
+    ShareTarget,
+    ShareUpdate,
+} from '../../../package';
 
 /** Always the ones of the user */
 export interface IShareService {
@@ -12,7 +21,9 @@ export interface IShareService {
     /** For ever. It also leaves the list */
     close(userId: string, id: string): Promise<void>;
     files(userId: string, id: string): Promise<ShareFile[]>;
-    removeFiles(userId: string, id: string, fileIds: string[]): Promise<void>;
+    /** How its folder has changed since it was created */
+    changes(userId: string, id: string): Promise<ShareChanges>;
+    updateFiles(userId: string, id: string, changes: ShareFilesUpdate): Promise<void>;
     /** Whoever administrates says if someone can share. If not, its links are closed */
     allow(userId: string, allowed: boolean): Promise<void>;
 }

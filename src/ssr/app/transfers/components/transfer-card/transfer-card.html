@@ -41,7 +41,7 @@
             </button>
         } @else if (transfer.status !== 'finishing') {
             <button ll-button="filled" type="button" size="sm" (click)="transfers.resume(transfer.id)">
-                {{ (transfer.status === 'paused' ? 'transfers.resume' : 'transfers.retry') | transloco }}
+                {{ again() | transloco }}
             </button>
         }
     }
@@ -49,7 +49,7 @@
 @switch (transfer.status) {
     @case ('failed') {
         <p class="ll-body-sm transfer-card__error" role="alert">
-            {{ 'transfers.failures.' + transfer.failure | transloco }}
+            {{ (outdated() ? 'transfers.zip.outdated' : 'transfers.failures.' + transfer.failure) | transloco }}
         </p>
     }
     @case ('choosing') {

@@ -70,8 +70,8 @@ export abstract class Transfer implements IPartJob {
     }
 
     public get view(): ITransferView {
-        const { id, kind, name, size, status, failure, partSize } = this;
-        const length = (part: number) => partLength(size, partSize, part);
+        const { id, kind, name, size, status, failure } = this;
+        const length = (part: number) => this.lengthOf(part);
 
         return {
             id,
@@ -81,7 +81,7 @@ export abstract class Transfer implements IPartJob {
             status,
             failure,
             copy: this.copy,
-            parts: partCount(size, partSize),
+            parts: this.count,
             done: [...this.done],
             active: [...this.active.keys()],
             bytes:
@@ -105,9 +105,7 @@ export abstract class Transfer implements IPartJob {
                 return;
             }
 
-            this.pending = Array.from({ length: partCount(this.size, this.partSize) }, (_, part) => part).filter(
-                (part) => !this.done.has(part),
-            );
+            this.pending = Array.from({ length: this.count }, (_, part) => part).filter((part) => !this.done.has(part));
 
             if (this.pending.length) {
                 this.queue.add(this);
@@ -185,7 +183,7 @@ export abstract class Transfer implements IPartJob {
         this.done.add(part);
         this.show();
 
-        if (this.done.size === partCount(this.size, this.partSize)) {
+        if (this.done.size === this.count) {
             this.queue.finish(this);
             void this.end();
         }
@@ -208,6 +206,14 @@ export abstract class Transfer implements IPartJob {
     /** Every part has passed */
     protected abstract finish(): Promise<void>;
     protected abstract discard(): Promise<void>;
+
+    protected get count() {
+        return partCount(this.size, this.partSize);
+    }
+
+    protected lengthOf(part: number) {
+        return partLength(this.size, this.partSize, part);
+    }
 
     /** Some have to wait for the ones before */
     protected allowed(_part: number) {

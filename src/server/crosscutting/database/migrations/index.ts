@@ -6,6 +6,17 @@ import { INSTALLERS } from './005-installers';
 import { INSTALLERS_OUT } from './006-installers-out';
 import { AUTOMATIC_HUES } from './007-automatic-hues';
 import { SHARES } from './008-shares';
+import { SHARE_NEWS } from './009-share-news';
 
 /** In order. The version of each one is its position */
-export const MIGRATIONS = [FILES, TAGS, METADATA, HUES, INSTALLERS, INSTALLERS_OUT, AUTOMATIC_HUES, SHARES];
+export const MIGRATIONS = [
+    FILES,
+    TAGS,
+    METADATA,
+    HUES,
+    INSTALLERS,
+    INSTALLERS_OUT,
+    AUTOMATIC_HUES,
+    SHARES,
+    SHARE_NEWS,
+];

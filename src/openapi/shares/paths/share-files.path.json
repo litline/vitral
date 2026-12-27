@@ -52,7 +52,7 @@
             "Sharing"
         ],
         "operationId": "updateShareFiles",
-        "summary": "Takes files out of a link",
+        "summary": "Puts files in a link, or takes them out. `TOO_MANY_FILES`: they do not fit. `SHARE_CLOSED`: whoever administrates closed it",
         "parameters": [
             {
                 "name": "id",
@@ -89,6 +89,9 @@
             },
             "404": {
                 "$ref": "../../common/responses/not-found.response.json"
+            },
+            "409": {
+                "$ref": "../../common/responses/conflict.response.json"
             },
             "500": {
                 "$ref": "../../common/responses/internal-server-error.response.json"

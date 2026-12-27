@@ -4,9 +4,13 @@ import { Download } from '@package';
 
 import { CommonTokens } from '@common/common.tokens';
 
+import type { IPermissions } from '../../../transfer/browser/zip-transfer.class';
+
 /** Who gives the permissions to move files: the API with an account, or the one of a link */
 export interface ITransferSource {
     download(fileId: string): Promise<Download>;
+    /** For many files at once, to give them in a ZIP */
+    downloads?(fileIds: string[]): Promise<IPermissions>;
     /** Gives an offer of WebRTC and takes the answer */
     connect(sdp: string): Promise<string>;
     stunUrls(): Promise<string[]>;

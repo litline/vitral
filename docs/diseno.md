@@ -439,7 +439,13 @@ La ve quien tenga `configure` sobre `Application:vitral`. No enseña los fichero
 
 Un enlace que abre cualquiera, sin cuenta, y que enseña unos ficheros concretos. Decidido el 2026-12-27.
 
-**Hecho**, menos lo de la [fase 7](#11-fases): el ZIP, los avisos de lo nuevo y lo reetiquetado, y las veces que se abre.
+**Hecho**, a falta de verlo desplegado ([fases 6 y 7](#11-fases)).
+
+**Cómo encaja con Ory.** Quién entra en Vitral y quién lo administra lo siguen diciendo Bia y Keto. Quien abre un enlace no tiene cuenta, así que no hay identidad que Ory pueda reconocer: el permiso es el propio secreto.
+
+- El enlace, sus ficheros y si una persona puede compartir (`users.can_share`) viven en PostgreSQL, como la propiedad de los ficheros y la cuota.
+- Aun así, al abrir un enlace se pregunta a Keto si su dueño sigue pudiendo usar Vitral.
+- Compartir con una persona que tiene cuenta sí pasaría por Ory: su identidad es la de Kratos.
 
 ### Una foto fija
 
@@ -447,8 +453,8 @@ Compartir `Música/Ariete` con 5 canciones guarda **la lista de esas 5** y sus s
 
 | Qué pasa después | Qué ve quien tiene el enlace |
 |---|---|
-| Entra una sexta canción en la carpeta | Sigue viendo 5. Vitral te dice que hay una nueva, y tú decides si añadirla al mismo enlace |
-| Una canción cambia de etiquetas y sale de la carpeta | La sigue viendo. Vitral te avisa y te ofrece quitarla del enlace |
+| Entra una sexta canción en la carpeta | Sigue viendo 5. Vitral te dice que hay una nueva, y tú decides si añadirla al mismo enlace o que no te la vuelva a ofrecer |
+| Una canción cambia de etiquetas y sale de la carpeta | La sigue viendo. Vitral te avisa, y tú decides si quitarla o dejarla |
 | La quitas del enlace | Desaparece, y no se te vuelve a ofrecer como nueva |
 | La tiras a la papelera | Desaparece. Si la recuperas, vuelve |
 | La borras del todo | Desaparece para siempre |
@@ -492,7 +498,7 @@ Un enlace caducado, revocado, vacío o inventado enseña la misma página: "ya n
 | Título, subcarpetas, nombre, tamaño y tipo de cada fichero, y hasta cuándo dura | Etiquetas, descripción, ruta de tu disco, metadatos, y quién lo comparte |
 
 - **El contenido sí se entrega tal cual.** Una foto lleva dentro su cámara, y su ubicación si la conserva. Antes de crear el enlace se dice cuántas la tienen y se ofrece quitarla.
-- **Tú ves** cuántas veces se ha abierto y cuándo fue la última. No se guarda quién.
+- **Tú ves** cuántas veces se ha abierto y cuándo fue la última. No se guarda quién. Cuenta cada vez que se carga la página, también si eres tú.
 
 ### Quién puede compartir
 
@@ -531,9 +537,12 @@ el [17][dsa17], que se explique a quien se le retira algo. Leídos en una copia 
 - **Fichero a fichero**, con lo que ya hay.
 - **Todo en un ZIP**, que monta el navegador de quien descarga. Por el servidor no pasa nada distinto.
   - **Sin comprimir.** Fotos, vídeo y música ya lo están, y así se sabe de antemano el tamaño y el sitio de cada fichero: las partes pueden llegar desordenadas y seguir tras un corte.
-  - Tiene que aguantar más de 4 GB (ZIP64), y dos ficheros con el mismo nombre en el mismo sitio: el segundo se llama `canción (2).mp3`.
+  - La suma de control de cada fichero (CRC) no se sabe hasta que llega entero, así que va detrás de él. La de cada parte se calcula al llegar y luego se juntan, sin leer nada dos veces.
+  - Aguanta más de 4 GB (ZIP64). Si dos ficheros se llaman igual en el mismo sitio, el segundo es `canción (2).mp3`. Lo que Windows no admite en un nombre se cambia por `_`.
+  - Los permisos se piden de cien en cien, y solo los de lo que va a bajar pronto: duran 5 minutos.
+  - Si se cierra la página, hay que empezar de nuevo. Un corte de red o una pausa no.
   - Necesita el mismo sitio en el dispositivo que cualquier descarga grande ([sección 4](#guardar-en-el-dispositivo)).
-  - Si un fichero se quita del enlace a mitad, el ZIP falla y lo dice. Nunca se entrega uno incompleto como si estuviera entero.
+  - Si un fichero se quita del enlace a mitad, el ZIP falla y lo dice. Nunca se entrega uno incompleto como si estuviera entero, y se puede empezar otro con lo que queda.
 
 ### Abrirse a desconocidos
 
@@ -574,11 +583,11 @@ El color solo señala: aviso si está a punto de caducar, error si se cerró por
 
 | Tabla | Qué guarda |
 |---|---|
-| `shares` | Dueño, título, nota, carpeta de origen (para avisar de lo nuevo), huella y copia cifrada del secreto, contraseña, caducidad, y cuándo y por qué se cerró |
-| `share_files` | Enlace, fichero, subcarpeta en la que sale, y si lo has quitado. Al borrar un fichero se va con él |
+| `shares` | Dueño, título, nota, carpeta de origen (para avisar de lo nuevo), huella y copia cifrada del secreto, contraseña, caducidad, cuándo y por qué se cerró, y cuántas veces se ha abierto y la última |
+| `share_files` | Enlace, fichero, subcarpeta en la que sale, si lo has quitado, y si lo dejas aunque ya no esté en la carpeta (`kept`). Al borrar un fichero se va con él |
 | `claims`, `claim_files` | Enlace, quién reclama, qué dice, qué se decidió, si bloquea (`blocking`), y qué ficheros |
 
-Además, en `users`, si puede compartir. Las veces que se abre un enlace llegan con la fase 7.
+Además, en `users`, si puede compartir.
 
 ### Más adelante
 
@@ -602,7 +611,7 @@ Mismo stack y organización que Bia: Angular con SSR y [Litline](https://github.
 | 4 | Aplicación para Linux y Windows, con QUIC. Después, Android | ✅ En Linux: carpetas, cortes, pausas y descargas, con contenido idéntico. ✅ En un móvil real con Android 17: entrar, subir, bajar, compartir, segundo plano y paso de wifi a datos. **Falta** medirla contra la web en una red real, y probar Windows |
 | 5 | En el clúster, de verdad | Lo usas tú a diario. **Con copias de seguridad antes de guardar algo único** |
 | 6 | [Enlaces](#9-compartir): crear, abrir, caducar y revocar, con contraseña, límites y reclamaciones. Descarga de ficheros sueltos | ✅ Un fichero nuevo en la carpeta no aparece en el enlace. ✅ Una bajada en pausa ya no sigue a los 5 minutos de revocar. ✅ Con los enlaces llenos queda sitio para quien tiene cuenta, en las pruebas automáticas. **Falta** verlo desplegado: desde otra red, y con una bajada larga en marcha |
-| 7 | Descargar todo en un ZIP, avisos de lo nuevo y lo reetiquetado, y veces que se abre | Un ZIP de más de 4 GB, con nombres repetidos y un corte a mitad, se abre y su contenido es idéntico |
+| 7 | Descargar todo en un ZIP, avisos de lo nuevo y lo reetiquetado, y veces que se abre | ✅ Un ZIP de 4,4 GB con 152 ficheros, nombres repetidos, el servicio de transferencias caído a mitad y una pausa, se abrió con `unzip` y `7z`, y su contenido es idéntico. **Falta** probarlo desplegado, en Firefox, en Android y con los programas de Windows y Mac |
 
 ### En el clúster
 

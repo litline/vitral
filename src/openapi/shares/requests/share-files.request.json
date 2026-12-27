@@ -1,6 +1,18 @@
 {
     "type": "object",
+    "minProperties": 1,
     "properties": {
+        "add": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1000,
+            "uniqueItems": true,
+            "items": {
+                "type": "string",
+                "format": "uuid"
+            },
+            "description": "New ones of its folder, to the link"
+        },
         "remove": {
             "type": "array",
             "minItems": 1,
@@ -9,11 +21,20 @@
             "items": {
                 "type": "string",
                 "format": "uuid"
-            }
+            },
+            "description": "Out of the link. The new ones of its folder are not offered again"
+        },
+        "keep": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1000,
+            "uniqueItems": true,
+            "items": {
+                "type": "string",
+                "format": "uuid"
+            },
+            "description": "They are not in the folder anymore, and they stay in the link"
         }
     },
-    "required": [
-        "remove"
-    ],
     "additionalProperties": false
 }

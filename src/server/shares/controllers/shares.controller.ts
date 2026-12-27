@@ -35,10 +35,11 @@ const CREATE = {
     additionalProperties: false,
 };
 const UPDATE = { type: 'object', properties: SHARE, minProperties: 1, additionalProperties: false };
+const SOME = { ...IDS, maxItems: 1000 };
 const FILES = {
     type: 'object',
-    properties: { remove: { ...IDS, maxItems: 1000 } },
-    required: ['remove'],
+    properties: { add: SOME, remove: SOME, keep: SOME },
+    minProperties: 1,
     additionalProperties: false,
 };
 
@@ -92,9 +93,15 @@ export class SharesController implements IHTTPController {
                 middlewares: { before: [id] },
             },
             {
+                method: EHTTPMethod.GET,
+                path: '/:id/changes',
+                action: this.changes.bind(this),
+                middlewares: { before: [id] },
+            },
+            {
                 method: EHTTPMethod.PATCH,
                 path: '/:id/files',
-                action: this.removeFiles.bind(this),
+                action: this.updateFiles.bind(this),
                 middlewares: { before: [id, new ValidateBody(FILES)] },
             },
         ];
@@ -136,8 +143,21 @@ export class SharesController implements IHTTPController {
         await new HTTPResponse(files, {}).reply(response);
     }
 
-    public async removeFiles({ params, body }: Request, response: Response) {
-        await this.shareService.removeFiles(currentUser(response).id, params['id'] as string, body.remove);
+    public async changes({ params }: Request, response: Response) {
+        const changes = await this.shareService.changes(currentUser(response).id, params['id'] as string);
+
+        await new HTTPResponse(changes, {}).reply(response);
+    }
+
+    public async updateFiles({ params, body }: Request, response: Response) {
+        const share = params['id'] as string;
+
+        await this.shareService.updateFiles(currentUser(response).id, share, body);
+
+        if (body.add) {
+            this.audit(response, 'share.add', { share, files: body.add.length });
+        }
+
         await new NoContentHTTPResponse().reply(response);
     }
 

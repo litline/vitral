@@ -128,8 +128,14 @@
         "/api/shares/{id}/files": {
             "$ref": "./shares/paths/share-files.path.json"
         },
+        "/api/shares/{id}/changes": {
+            "$ref": "./shares/paths/share-changes.path.json"
+        },
         "/api/shared/{id}/open": {
             "$ref": "./shares/paths/shared-open.path.json"
+        },
+        "/api/shared/{id}/downloads": {
+            "$ref": "./shares/paths/shared-downloads.path.json"
         },
         "/api/shared/{id}/files/{fileId}/download": {
             "$ref": "./shares/paths/shared-download.path.json"

@@ -368,6 +368,10 @@
             "NOT_SAVED": "It could not be saved on this device.",
             "UNKNOWN": "Something failed. Try again."
         },
+        "zip": {
+            "outdated": "A file is not in the link anymore, and an incomplete ZIP is never given. You can start another one with what is left.",
+            "restart": "Start another one"
+        },
         "title": "Transfers",
         "text": "What goes up and what comes down. It goes on while you use other screens.",
         "count": "{{count}} unfinished",
@@ -537,6 +541,28 @@
         "edit": "Change",
         "link": "Link",
         "ends": "Expires",
+        "opened": {
+            "title": "Opened",
+            "times": "{{count}} · {{when}}",
+            "never": "Not yet"
+        },
+        "changes": {
+            "review": "Review what changed in the folder of {{name}}",
+            "none": "The link has the same as its folder.",
+            "arrived": {
+                "count": "New: {{count}}",
+                "title": "New in the folder",
+                "text": "Whoever has the link does not see them.",
+                "add": "Add to the link ({{count}})",
+                "dismiss": "Do not offer again"
+            },
+            "left": {
+                "count": "Out of the folder: {{count}}",
+                "title": "Not in the folder anymore",
+                "text": "Their tags or the folder have changed. Whoever has the link still sees them.",
+                "keep": "Keep in the link"
+            }
+        },
         "snapshot": "What you add later will not be in the link.",
         "looking": "Looking at what is shared…",
         "blocked": "These can not be shared because of a claim, and will be left out: {{count}}",
@@ -595,7 +621,8 @@
         "files": {
             "see": "See what is in it",
             "text": "Tick what you want to take out of the link. It stays in your Vitral.",
-            "remove": "Take out of the link ({{count}})"
+            "remove": "Take out of the link ({{count}})",
+            "all": "All ({{count}})"
         },
         "none": {
             "title": "You are not sharing anything",
@@ -623,6 +650,7 @@
             "text": "It may have expired, it may have been closed, or the address may be incomplete. Ask whoever sent it for another one."
         },
         "until": "until {{date}}",
+        "all": "Download everything in a ZIP",
         "busy": "Many people are downloading. It will start by itself as soon as there is room.",
         "apple": "Downloads on iPhone, iPad and Mac are untested, and may fail. You can try.",
         "claim": {

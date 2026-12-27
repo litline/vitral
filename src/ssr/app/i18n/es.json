@@ -368,6 +368,10 @@
             "NOT_SAVED": "No se ha podido guardar en este dispositivo.",
             "UNKNOWN": "Ha fallado algo. Vuelve a intentarlo."
         },
+        "zip": {
+            "outdated": "Un fichero ya no está en el enlace, y un ZIP incompleto no se entrega. Puedes empezar otro con lo que queda.",
+            "restart": "Empezar otro"
+        },
         "title": "Transferencias",
         "text": "Lo que sube y lo que baja. Sigue mientras usas otras pantallas.",
         "count": "{{count}} sin terminar",
@@ -537,6 +541,28 @@
         "edit": "Cambiar",
         "link": "Enlace",
         "ends": "Caduca",
+        "opened": {
+            "title": "Abierto",
+            "times": "{{count}} · {{when}}",
+            "never": "Todavía no"
+        },
+        "changes": {
+            "review": "Revisar qué ha cambiado en la carpeta de {{name}}",
+            "none": "El enlace tiene lo mismo que su carpeta.",
+            "arrived": {
+                "count": "Nuevos: {{count}}",
+                "title": "Nuevos en la carpeta",
+                "text": "Quien tiene el enlace no los ve.",
+                "add": "Añadir al enlace ({{count}})",
+                "dismiss": "No volver a ofrecer"
+            },
+            "left": {
+                "count": "Fuera de la carpeta: {{count}}",
+                "title": "Ya no están en la carpeta",
+                "text": "Han cambiado sus etiquetas o la carpeta. Quien tiene el enlace los sigue viendo.",
+                "keep": "Dejar en el enlace"
+            }
+        },
         "snapshot": "Lo que añadas después no entrará en el enlace.",
         "looking": "Mirando qué se comparte…",
         "blocked": "No se pueden compartir por una reclamación, y no entrarán: {{count}}",
@@ -595,7 +621,8 @@
         "files": {
             "see": "Ver qué tiene",
             "text": "Marca lo que quieras quitar del enlace. En tu Vitral se queda.",
-            "remove": "Quitar del enlace ({{count}})"
+            "remove": "Quitar del enlace ({{count}})",
+            "all": "Todos ({{count}})"
         },
         "none": {
             "title": "No compartes nada",
@@ -623,6 +650,7 @@
             "text": "Puede que haya caducado, que lo hayan cerrado o que la dirección esté incompleta. Pide otro a quien te lo mandó."
         },
         "until": "hasta el {{date}}",
+        "all": "Descargar todo en un ZIP",
         "busy": "Hay mucha gente descargando. Empezará sola en cuanto haya sitio.",
         "apple": "Las descargas en iPhone, iPad y Mac están sin probar, y pueden fallar. Puedes intentarlo.",
         "claim": {

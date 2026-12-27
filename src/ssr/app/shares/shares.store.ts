@@ -1,10 +1,16 @@
 import { inject, Injectable, signal } from '@angular/core';
 
-import { Share, ShareCreate, ShareTarget, ShareUpdate } from '@package';
+import { Share, ShareCreate, ShareFilesUpdate, ShareTarget, ShareUpdate } from '@package';
 
 import { CommonTokens } from '@common/common.tokens';
 import { inLanes } from '@common/functions/in-lanes.function';
 import { onceRendered } from '@common/functions/once-rendered.function';
+
+/** What to do with some files: into the link, out of it, or in it although they left the folder */
+export type FileChange = keyof ShareFilesUpdate;
+
+/** The most files that the API takes in one request */
+const BATCH = 1000;
 
 /** Links of the user */
 @Injectable({ providedIn: 'root' })
@@ -54,8 +60,17 @@ export class SharesStore {
         return this.change(() => this.api.shares.close(id));
     }
 
-    public removeFiles({ id }: Share, fileIds: string[]) {
-        return this.change(() => this.api.shares.removeFiles(id, fileIds));
+    /** How its folder has changed since it was created */
+    public changesOf({ id }: Share) {
+        return this.api.shares.changes(id);
+    }
+
+    public updateFiles({ id }: Share, change: FileChange, fileIds: string[]) {
+        return this.change(async () => {
+            for (let index = 0; index < fileIds.length; index += BATCH) {
+                await this.api.shares.updateFiles(id, { [change]: fileIds.slice(index, index + BATCH) });
+            }
+        });
     }
 
     /** For ever: these files no longer say where they were made. `tell` is called with each one */

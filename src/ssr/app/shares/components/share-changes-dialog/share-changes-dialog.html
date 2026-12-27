@@ -1,0 +1,78 @@
+<ll-dialog-header>
+    <h2 llDialogTitle class="vitral-break">{{ share.title }}</h2>
+</ll-dialog-header>
+<ll-dialog-content>
+    @if (failure(); as failure) {
+    <ll-alert color="error" icon="error">{{ failure | transloco }}</ll-alert>
+    } @if (changes(); as changes) { @if (changes.arrived.length) {
+    <section>
+        <h3 class="ll-title-md">{{ 'shares.changes.arrived.title' | transloco }}</h3>
+        <p class="ll-body-md vitral-muted">{{ 'shares.changes.arrived.text' | transloco }}</p>
+        <app-share-file-list [files]="changes.arrived" [(chosen)]="arrived" />
+        @if (located().length; as count) {
+        <div>
+            <ll-checkbox [(checked)]="withoutLocation"
+                >{{ 'shares.location.remove' | transloco: { count } }}</ll-checkbox
+            >
+            <p class="ll-caption vitral-muted">
+                {{ working() === 'add' && withoutLocation() ? ('shares.location.working' | transloco: { done: cleaned(),
+                total: count }) : ('shares.location.text' | transloco) }}
+            </p>
+        </div>
+        }
+        <div class="share-changes__actions">
+            <button
+                ll-button="filled"
+                type="button"
+                [disabled]="!arrived().size || !!working()"
+                [loading]="working() === 'add'"
+                (click)="add()"
+            >
+                {{ 'shares.changes.arrived.add' | transloco: { count: arrived().size } }}
+            </button>
+            <button
+                ll-button="text"
+                type="button"
+                [disabled]="!arrived().size || !!working()"
+                [loading]="working() === 'dismiss'"
+                (click)="dismiss()"
+            >
+                {{ 'shares.changes.arrived.dismiss' | transloco }}
+            </button>
+        </div>
+    </section>
+    } @if (changes.left.length) {
+    <section>
+        <h3 class="ll-title-md">{{ 'shares.changes.left.title' | transloco }}</h3>
+        <p class="ll-body-md vitral-muted">{{ 'shares.changes.left.text' | transloco }}</p>
+        <app-share-file-list [files]="changes.left" [(chosen)]="left" />
+        <div class="share-changes__actions">
+            <button
+                ll-button
+                type="button"
+                [disabled]="!left().size || !!working()"
+                [loading]="working() === 'remove'"
+                (click)="settle('remove')"
+            >
+                {{ 'shares.files.remove' | transloco: { count: left().size } }}
+            </button>
+            <button
+                ll-button="text"
+                type="button"
+                [disabled]="!left().size || !!working()"
+                [loading]="working() === 'keep'"
+                (click)="settle('keep')"
+            >
+                {{ 'shares.changes.left.keep' | transloco }}
+            </button>
+        </div>
+    </section>
+    } @if (!changes.arrived.length && !changes.left.length) {
+    <p class="ll-body-md vitral-muted">{{ 'shares.changes.none' | transloco }}</p>
+    } } @else if (!failure()) {
+    <ll-progress-bar mode="indeterminate" [attr.aria-label]="'ll.loading' | transloco" />
+    }
+</ll-dialog-content>
+<ll-dialog-actions>
+    <button ll-button="text" type="button" (click)="ref.close()">{{ 'details.close' | transloco }}</button>
+</ll-dialog-actions>

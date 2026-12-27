@@ -10,6 +10,11 @@
         "password": {
             "type": "string",
             "maxLength": 200
+        },
+        "pass": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "The one of before. With it, it is the same visit"
         }
     },
     "required": [

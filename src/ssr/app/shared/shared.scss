@@ -90,6 +90,12 @@
     }
 }
 
+/* The same room as a file: it is one more thing that is downloaded */
+.shared__zip {
+    display: grid;
+    margin-top: var(--ll-space-lg);
+}
+
 /* The text lines up with the page, not its box */
 .shared__claim {
     margin-inline-start: -6px;

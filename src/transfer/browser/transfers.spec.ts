@@ -1,10 +1,11 @@
 import { Upload, VitralFile } from '../../package';
 
 import { IConnection } from './connection.interface';
-import { DownloadTransfer, OpenStore } from './download-transfer.class';
+import { DownloadTransfer } from './download-transfer.class';
 import { toFailure } from './errors';
 import { PartQueue } from './part-queue.class';
 import { patient } from './patient.function';
+import { OpenStore } from './stored-transfer.class';
 import { IDownloadStore } from './stores/download-store.interface';
 import { IUploadApi, IUploadSource, UploadTransfer } from './upload-transfer.class';
 

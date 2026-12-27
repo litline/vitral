@@ -1,0 +1,26 @@
+{
+    "type": "object",
+    "properties": {
+        "partSize": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes of every part but the last one"
+        },
+        "tokens": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "description": "Permission for each file, in the order they were asked for. They last some minutes"
+        },
+        "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+        }
+    },
+    "required": [
+        "partSize",
+        "tokens",
+        "expiresAt"
+    ]
+}

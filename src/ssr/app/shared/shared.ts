@@ -30,14 +30,17 @@ import { ShareFile } from '@package';
 import { fileIcon } from '@common/functions/file-icon.function';
 import { BytesPipe } from '@common/pipes/bytes.pipe';
 
+import { isApp } from '../../../transfer/app/is-app.function';
+
 import { DownloadButton } from '../files/components/download-button/download-button';
 import { TransferCard } from '../transfers/components/transfer-card/transfer-card';
 import { TRANSFER_SOURCE } from '../transfers/transfer-source.token';
-import { TransfersStore } from '../transfers/transfers.store';
+import { TransfersStore, ZIP } from '../transfers/transfers.store';
 
 import { ClaimDialog, IClaimDialogData } from './components/claim-dialog/claim-dialog';
 import { PublicPage } from './components/public-page/public-page';
 import { byFolder, firstOf } from './functions/by-folder.function';
+import { zipName } from './functions/zip-name.function';
 import { SharedStore } from './shared.store';
 
 /** Files that are drawn at once: a link can have thousands */
@@ -90,6 +93,10 @@ export class SharedPage {
     protected readonly shown = signal(PAGE);
 
     protected readonly size = computed(() => this.store.shared()?.files.reduce((sum, { size }) => sum + size, 0) ?? 0);
+    /** The app saves its downloads without passing them through the page, and a ZIP is made in it */
+    protected readonly zips = !isApp();
+    protected readonly zip = computed(() => this.transfers.downloadOf(ZIP));
+    protected readonly zipCard = computed(() => this.card({ id: ZIP }));
     private readonly folders = computed(() => byFolder(this.store.shared()?.files ?? [], this.locale));
     protected readonly visible = computed(() =>
         firstOf(this.folders(), this.shown()).map(({ path, files }) => ({
@@ -126,6 +133,14 @@ export class SharedPage {
             // When it is closed, its name goes too
             title.setTitle(shared && this.store.state() === 'ready' ? `${shared.title} · Vitral` : 'Vitral');
         });
+    }
+
+    /** In the order they are seen */
+    protected downloadAll() {
+        const inOrder = (files: ShareFile[]) => byFolder(files, this.locale).flatMap((folder) => folder.files);
+        const { title, files } = this.store.shared()!;
+
+        this.transfers.downloadZip(zipName(title), inOrder(files), async () => inOrder(await this.store.refresh()));
     }
 
     protected more() {

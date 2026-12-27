@@ -10,7 +10,7 @@ import { LL_VIEWER } from '@litline/design/viewer';
 
 import { BytesPipe } from '@common/pipes/bytes.pipe';
 
-import { ITransferItem, TransfersStore } from '../../transfers.store';
+import { ITransferItem, TransfersStore, ZIP } from '../../transfers.store';
 
 /** One upload or download: how it goes, and what can be done with it */
 @Component({
@@ -43,6 +43,15 @@ export class TransferCard {
         }
 
         return status === 'choosing' || status === 'done' ? 'warning' : 'app';
+    });
+    /** A ZIP that lost one of its files: it can not go on, only start with the ones that are left */
+    protected readonly outdated = computed(() => this.item().file === ZIP && this.item().failure === 'NOT_FOUND');
+    protected readonly again = computed(() => {
+        if (this.outdated()) {
+            return 'transfers.zip.restart';
+        }
+
+        return this.item().status === 'paused' ? 'transfers.resume' : 'transfers.retry';
     });
     protected readonly live = computed(() => ['waiting', 'working'].includes(this.item().status));
 }

@@ -82,6 +82,15 @@ export class SharedStore implements ITransferSource {
         return { ...(await this.withPass((pass) => this.api.shared.download(this.link.id, fileId, pass))), file };
     }
 
+    public async downloads(fileIds: string[]) {
+        return this.withPass((pass) => this.api.shared.downloads(this.link.id, { pass, fileIds }));
+    }
+
+    /** What the link has now */
+    public async refresh() {
+        return (await this.askOnce()).files;
+    }
+
     public async connect(sdp: string) {
         return (await this.withPass((pass) => this.api.shared.connect(this.link.id, { pass, sdp }))).sdp;
     }
@@ -103,19 +112,23 @@ export class SharedStore implements ITransferSource {
                 throw error;
             }
 
-            this.again ??= this.ask().finally(() => (this.again = undefined));
-
-            return work((await this.again).pass);
+            return work((await this.askOnce()).pass);
         }
+    }
+
+    private askOnce() {
+        return (this.again ??= this.ask().finally(() => (this.again = undefined)));
     }
 
     private async ask() {
         const { id, secret } = this.link;
+        // It is the same visit, and it is not counted twice
+        const pass = this.found()?.pass;
 
         this.refused.set(undefined);
 
         try {
-            const shared = await this.api.shared.open(id, { secret, password: this.password });
+            const shared = await this.api.shared.open(id, { secret, password: this.password, pass });
 
             this.found.set(shared);
             this.current.set('ready');

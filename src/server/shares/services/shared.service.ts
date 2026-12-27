@@ -55,7 +55,7 @@ export class SharedService implements ISharedService {
         private readonly environment: Pick<IEnvironmentService, 'stunUrls' | 'transferSecret'>,
     ) {}
 
-    public async open(id: string, secret: string, password?: string) {
+    public async open(id: string, secret: string, password?: string, before?: string) {
         const share = await this.find(id);
 
         if (share.secretHash !== hashKey(secret)) {
@@ -77,6 +77,11 @@ export class SharedService implements ISharedService {
             throw notFound('Link');
         }
 
+        // The page opens it again when something changes, and nobody has come
+        if (!this.read(id, before)) {
+            await this.database.query('update shares set opened = opened + 1, opened_at = now() where id = $1', [id]);
+        }
+
         const pass: IPass = { share: id, password: mark(share.passwordHash), exp: seconds() + PASS };
 
         return {
@@ -89,16 +94,24 @@ export class SharedService implements ISharedService {
     }
 
     public async download(id: string, fileId: string, pass: string) {
+        const { tokens, ...download } = await this.downloads(id, [fileId], pass);
+
+        return { ...download, token: tokens[0] };
+    }
+
+    public async downloads(id: string, fileIds: string[], pass: string) {
         const { expiresAt } = await this.pass(id, pass);
-        const [file] = await this.database.query<{ blob: string; size: number }>(
-            `select f.blob_id as blob, f.size from share_files sf join files f on f.id = sf.file_id
-             where sf.share_id = $1 and sf.file_id = $2 and ${VISIBLE}`,
-            [id, fileId],
+        const files = await this.database.query<{ id: string; blob: string; size: number }>(
+            `select f.id, f.blob_id as blob, f.size from share_files sf join files f on f.id = sf.file_id
+             where sf.share_id = $1 and sf.file_id = any($2::uuid[]) and ${VISIBLE}`,
+            [id, fileIds],
         );
 
-        if (!file) {
+        if (files.length < fileIds.length) {
             throw notFound('File');
         }
+
+        const byId = new Map(files.map(({ id: file, ...rest }) => [file, rest]));
 
         // Rounded up: with less than a second left it would be old already
         const end = expiresAt ? Math.ceil(expiresAt.getTime() / 1000) : Infinity;
@@ -106,9 +119,11 @@ export class SharedService implements ISharedService {
 
         return {
             partSize: PART_SIZE,
-            token: signGrant(
-                { kind: 'download', user: guestOf(id), ...file, partSize: PART_SIZE, exp },
-                this.environment.transferSecret,
+            tokens: fileIds.map((file) =>
+                signGrant(
+                    { kind: 'download', user: guestOf(id), ...byId.get(file)!, partSize: PART_SIZE, exp },
+                    this.environment.transferSecret,
+                ),
             ),
             expiresAt: new Date(exp * 1000).toISOString(),
         };
@@ -121,9 +136,9 @@ export class SharedService implements ISharedService {
     }
 
     private async pass(id: string, token: string) {
-        const pass = readToken<IPass>(token, passSecret(this.environment.transferSecret));
+        const pass = this.read(id, token);
 
-        if (pass?.share !== id) {
+        if (!pass) {
             throw notFound('Link');
         }
 
@@ -134,6 +149,13 @@ export class SharedService implements ISharedService {
         }
 
         return share;
+    }
+
+    /** Nothing when it is of another link, or old */
+    private read(id: string, token?: string) {
+        const pass = token ? readToken<IPass>(token, passSecret(this.environment.transferSecret)) : undefined;
+
+        return pass?.share === id ? pass : undefined;
     }
 
     private async find(id: string) {

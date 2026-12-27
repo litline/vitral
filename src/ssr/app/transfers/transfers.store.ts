@@ -21,9 +21,10 @@ import { IDownloadStore } from '../../../transfer/browser/stores/download-store.
 import { MemoryStore } from '../../../transfer/browser/stores/memory-store.class';
 import { PrivateStore } from '../../../transfer/browser/stores/private-store.class';
 import { StreamStore } from '../../../transfer/browser/stores/stream-store.class';
+import { ISavedAs, StoredTransfer } from '../../../transfer/browser/stored-transfer.class';
 import { ITransferView, Transfer } from '../../../transfer/browser/transfer.class';
 import { IUploadPlan, IUploadSource, UploadTransfer } from '../../../transfer/browser/upload-transfer.class';
-import { PART_SIZE, partCount } from '../../../transfer/protocol/parts.function';
+import { IZipSource, ZipTransfer } from '../../../transfer/browser/zip-transfer.class';
 
 import { TranslocoService } from '@jsverse/transloco';
 
@@ -41,7 +42,7 @@ import { createPrivateWorker } from './create-private-worker.function';
 export interface ITransferItem extends ITransferView {
     /** Bytes per second */
     speed: number;
-    /** The one of Vitral, in a download */
+    /** The one of Vitral, in a download. `ZIP` when it is many of them */
     file?: string;
     /** Folders where it is in the device, in an upload */
     path?: string;
@@ -59,6 +60,9 @@ export interface IFinished extends Pick<ITransferView, 'id' | 'kind' | 'name' | 
     /** Only in the app: which one it is there, to open it */
     target?: string;
 }
+
+/** In `downloadOf`, the one that has all the files */
+export const ZIP = 'zip';
 
 /** Up to here a download fits in the memory of any phone */
 const SMALL = 64 * 1024 * 1024;
@@ -397,7 +401,7 @@ export class TransfersStore {
         this.fresh.length = 0;
         await Promise.all(
             this.entries.map(({ transfer }) =>
-                transfer instanceof DownloadTransfer ? transfer.cancel().catch(() => {}) : transfer.pause(),
+                transfer instanceof StoredTransfer ? transfer.cancel().catch(() => {}) : transfer.pause(),
             ),
         );
 
@@ -419,26 +423,8 @@ export class TransfersStore {
      * started
      */
     public download(file: VitralFile) {
-        const known = this.entries.find(
-            ({ transfer }) => transfer instanceof DownloadTransfer && transfer.file.id === file.id,
-        )?.transfer;
-
-        if (known) {
-            const stopped = known.current === 'paused' || known.current === 'failed';
-
-            if (stopped) {
-                this.goOnWith([known]);
-            }
-
-            return stopped;
-        }
-
-        // Pressed again by mistake: there it is
-        if (this.recent().has(file.id)) {
-            return false;
-        }
-
-        this.add(
+        return this.bring(
+            file.id,
             (onChange) =>
                 new DownloadTransfer(
                     file,
@@ -448,10 +434,24 @@ export class TransfersStore {
                     onChange,
                 ),
         );
-        this.refresh();
-        this.next();
+    }
 
-        return true;
+    /** All of them in a ZIP. `look` says which ones there are, now and if one of them disappears meanwhile */
+    public downloadZip(name: string, files: IZipSource[], look: () => Promise<IZipSource[]>) {
+        return this.bring(
+            ZIP,
+            (onChange) =>
+                new ZipTransfer(
+                    ZIP,
+                    name,
+                    files,
+                    look,
+                    (ids) => this.source.downloads!(ids),
+                    (target) => this.openStore(target),
+                    this.queue,
+                    onChange,
+                ),
+        );
     }
 
     /** Ids of the API of the uploads that are here */
@@ -531,7 +531,7 @@ export class TransfersStore {
         );
         this.gone(transfer);
 
-        if (transfer instanceof DownloadTransfer && transfer.copy && transfer.view.status === 'done') {
+        if (transfer instanceof StoredTransfer && transfer.copy && transfer.view.status === 'done') {
             this.end(transfer);
             void transfer.release();
         }
@@ -547,14 +547,12 @@ export class TransfersStore {
 
     /** Without a copy in the browser. It has to be called when the user presses something */
     public async saveDirectly(id: string) {
-        const transfer = this.find(id) as DownloadTransfer;
-        const { name, size } = transfer;
+        const transfer = this.find(id) as StoredTransfer;
+        const { name, size, pieces } = transfer;
         let store: IDownloadStore | undefined;
 
         try {
-            store = await (this.toDisk
-                ? DiskStore.open(name)
-                : StreamStore.open(name, size, partCount(size, PART_SIZE)));
+            store = await (this.toDisk ? DiskStore.open(name) : StreamStore.open(name, size, pieces));
         } catch (error) {
             transfer.fail(Object.assign(new Error('It can not be saved', { cause: error }), { name: 'NotSavedError' }));
         }
@@ -596,6 +594,33 @@ export class TransfersStore {
         } catch {
             // The API deletes the uploads nobody continues
         }
+    }
+
+    private bring(key: string, create: (onChange: (status: boolean) => void) => StoredTransfer) {
+        const known = this.entries.find(
+            ({ transfer }) => transfer instanceof StoredTransfer && transfer.key === key,
+        )?.transfer;
+
+        if (known) {
+            const stopped = known.current === 'paused' || known.current === 'failed';
+
+            if (stopped) {
+                this.goOnWith([known]);
+            }
+
+            return stopped;
+        }
+
+        // Pressed again by mistake: there it is
+        if (this.recent().has(key)) {
+            return false;
+        }
+
+        this.add(create);
+        this.refresh();
+        this.next();
+
+        return true;
     }
 
     private add<T extends Transfer>(create: (onChange: (status: boolean) => void) => T) {
@@ -647,10 +672,10 @@ export class TransfersStore {
 
     private end(transfer: Transfer) {
         const { id, kind, name, size } = transfer;
-        const target = isApp() && transfer instanceof DownloadTransfer ? transfer.target : undefined;
+        const target = isApp() && transfer instanceof StoredTransfer ? transfer.target : undefined;
 
-        if (transfer instanceof DownloadTransfer) {
-            this.notice(transfer.file.id);
+        if (transfer instanceof StoredTransfer) {
+            this.notice(transfer.key);
         }
 
         this.behind.update((bytes) => bytes + size);
@@ -881,7 +906,7 @@ export class TransfersStore {
                 const item: ITransferItem = {
                     ...view,
                     speed: measure(entry, view.bytes, view.status === 'working', now),
-                    file: transfer instanceof DownloadTransfer ? transfer.file.id : undefined,
+                    file: transfer instanceof StoredTransfer ? transfer.key : undefined,
                     path: transfer instanceof UploadTransfer ? transfer.path : undefined,
                     started: RUNNING.includes(view.status) && !fresh.has(transfer),
                     batch: batch?.record.id,
@@ -980,7 +1005,7 @@ export class TransfersStore {
         }));
     }
 
-    private async openStore({ name, size, type }: VitralFile): Promise<IDownloadStore | undefined> {
+    private async openStore({ name, size, type }: ISavedAs): Promise<IDownloadStore | undefined> {
         const app = await this.app;
 
         if (app) {

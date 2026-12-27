@@ -2,7 +2,18 @@ import { ADA, addPeople, BOB, getDatabase } from '@mocks/database.mock';
 import { getLoggerService } from '@mocks/logger-service.mock';
 import { getGuard, serve } from '@mocks/serve.mock';
 
-import { Claim, ClaimReceipt, ClaimStatus, Share, ShareCheck, Shared, SharedDownload, ShareFile } from '../../package';
+import {
+    Claim,
+    ClaimReceipt,
+    ClaimStatus,
+    Share,
+    ShareChanges,
+    ShareCheck,
+    Shared,
+    SharedDownload,
+    SharedDownloads,
+    ShareFile,
+} from '../../package';
 import { readGrant } from '../../transfer/protocol/grant-token.function';
 
 import { FolderService } from '../folders/services/folder.service';
@@ -118,6 +129,7 @@ describe('Sharing', () => {
                 hasPassword: false,
                 files: 2,
                 size: 40,
+                opened: 0,
             });
             const { files, title, stunUrls } = await opened(link);
             expect({ title, stunUrls }).toStrictEqual({ title: 'Ariete', stunUrls: environment.stunUrls });
@@ -183,6 +195,106 @@ describe('Sharing', () => {
         });
     });
 
+    describe('what changes in its folder', () => {
+        const changes = async ({ id: link }: Share) =>
+            (await call('GET', `/shares/${link}/changes`)).body as ShareChanges;
+        const update = ({ id: link }: Share, body: object) => call('PATCH', `/shares/${link}/files`, body);
+        const counted = async () => ((await call('GET', '/shares')).body as Share[])[0].changes;
+        const retag = (number: number, tagIds: number[]) =>
+            database.query('update files set tag_ids = $2 where id = $1', [id(number), tagIds]);
+
+        it('should offer the new ones, and add only the ones its owner wants', async () => {
+            const link = await share();
+            await expect(counted()).resolves.toBeUndefined();
+
+            await add(3, [tags.music, tags.live]);
+            await add(4);
+            await add(5, [tags.music], { ready: false });
+            await add(6, [tags.live]);
+            await database.query(`update files set location = '[]' where id = $1`, [id(4)]);
+            await expect(counted()).resolves.toStrictEqual({ arrived: 2, left: 0 });
+            const { arrived, left, located } = await changes(link);
+            expect(arrived.sort((a, b) => a.name.localeCompare(b.name))).toStrictEqual([
+                { id: id(3), name: '3.mp3', size: 20, type: 'audio/mpeg', path: ['Live'] },
+                { id: id(4), name: '4.mp3', size: 20, type: 'audio/mpeg', path: [] },
+            ]);
+            expect({ left, located }).toStrictEqual({ left: [], located: [id(4)] });
+
+            await expect(update(link, { add: [id(3)], remove: [id(4)] })).resolves.toMatchObject({ status: 204 });
+            await expect(names(link)).resolves.toStrictEqual(['1.mp3', '2.mp3', '3.mp3']);
+            // What was not wanted is not offered again
+            await expect(counted()).resolves.toBeUndefined();
+            await expect(update(link, { add: [id(4)] })).resolves.toMatchObject({ status: 404 });
+        });
+
+        it('should never add what is not in the folder', async () => {
+            await add(6, [tags.live]);
+            await add(7, [tags.music], { owner: BOB });
+            const link = await share();
+
+            for (const number of [6, 7, 9]) {
+                await expect(update(link, { add: [id(number)] })).resolves.toMatchObject({ status: 404 });
+            }
+
+            await expect(update(link, {})).resolves.toMatchObject({ status: 400 });
+            await expect(names(link)).resolves.toStrictEqual(['1.mp3', '2.mp3']);
+        });
+
+        it('should tell which ones left it, until its owner decides', async () => {
+            const link = await share();
+            await retag(1, []);
+            await retag(2, []);
+            await expect(counted()).resolves.toStrictEqual({ arrived: 0, left: 2 });
+            await expect(names(link)).resolves.toStrictEqual(['1.mp3', '2.mp3']);
+            await expect(changes(link)).resolves.toMatchObject({ left: [{ name: '1.mp3' }, { name: '2.mp3' }] });
+
+            await expect(update(link, { remove: [id(1)], keep: [id(2)] })).resolves.toMatchObject({ status: 204 });
+            await expect(names(link)).resolves.toStrictEqual(['2.mp3']);
+            await expect(counted()).resolves.toBeUndefined();
+            // It was taken out: coming back to the folder does not offer it
+            await retag(1, [tags.music]);
+            await expect(counted()).resolves.toBeUndefined();
+        });
+
+        it('should say nothing without the folder, nor of what does not open', async () => {
+            const link = await share({ expiresAt: inDays(1) });
+            const some = await share({ fileIds: [id(1)] });
+            await add(3);
+            await expect(changes(some)).resolves.toStrictEqual({ arrived: [], left: [], located: [] });
+            await database.query('delete from shares where id = $1', [some.id]);
+
+            await database.query(`update shares set expires_at = now() - interval '1 second'`);
+            await expect(counted()).resolves.toBeUndefined();
+            await database.query('update shares set expires_at = null');
+            await expect(counted()).resolves.toStrictEqual({ arrived: 1, left: 0 });
+            await database.query('delete from folders');
+            await expect(counted()).resolves.toBeUndefined();
+            await expect(update(link, { add: [id(3)] })).resolves.toMatchObject({ status: 404 });
+        });
+
+        it('should add nothing to a link that was closed, nor offer what is claimed', async () => {
+            const link = await share();
+            await add(3);
+            await database.query(`update shares set closed_at = now(), closed_by = 'admin'`);
+            await expect(update(link, { add: [id(3)] })).resolves.toMatchObject({
+                status: 409,
+                body: { code: 'SHARE_CLOSED' },
+            });
+
+            await database.query('update shares set closed_at = null, closed_by = null');
+            await database.query(
+                `insert into claims (id, share_id, reason, text, blocking) values ($1, $2, 'other', '', true)`,
+                [id(1), link.id],
+            );
+            await database.query('insert into claim_files (claim_id, file_id, name) values ($1, $2, $3)', [
+                id(1),
+                id(3),
+                '3.mp3',
+            ]);
+            await expect(counted()).resolves.toBeUndefined();
+        });
+    });
+
     describe('the list', () => {
         it('should have the ones of the user, and say in which ones a file is', async () => {
             const both = await share();
@@ -214,6 +326,26 @@ describe('Sharing', () => {
     });
 
     describe('opening', () => {
+        it('should count the visits, and not the same one twice', async () => {
+            const link = await share({ password: 'open sesame' });
+            const count = async () => ((await call('GET', '/shares')).body as Share[])[0];
+            await open(link, 'wrong');
+            await expect(count()).resolves.toMatchObject({ opened: 0 });
+
+            const { pass } = await opened(link, 'open sesame');
+            await call('POST', `/shared/${link.id}/open`, { secret: secretOf(link), password: 'open sesame', pass });
+            await expect(count()).resolves.toMatchObject({ opened: 1, openedAt: expect.any(String) });
+
+            await open(link, 'open sesame');
+            await call('POST', `/shared/${link.id}/open`, {
+                secret: secretOf(link),
+                password: 'open sesame',
+                pass: 'a',
+            });
+            await expect(count()).resolves.toMatchObject({ opened: 3 });
+        });
+
+
         it('should not say why it does not open', async () => {
             const link = await share();
             const secret = secretOf(link);
@@ -284,6 +416,21 @@ describe('Sharing', () => {
             // A permission to move files is not a pass, nor the pass of another link
             await expect(download(link, 1, token)).resolves.toMatchObject({ status: 404 });
             await expect(download(await share(), 1, pass)).resolves.toMatchObject({ status: 404 });
+        });
+
+        it('should give many at once, or none', async () => {
+            await add(3);
+            const link = await share({ fileIds: [id(1), id(2)] });
+            const { pass } = await opened(link);
+            const downloads = (...numbers: number[]) =>
+                call('POST', `/shared/${link.id}/downloads`, { pass, fileIds: numbers.map(id) });
+            const { status, body } = await downloads(2, 1);
+
+            expect(status).toBe(200);
+            const grants = (body as SharedDownloads).tokens.map((token) => readGrant(token, 'secret'));
+            expect(grants).toMatchObject([{ blob: 'blob 2' }, { blob: 'blob 1' }]);
+            await expect(downloads(1, 3)).resolves.toMatchObject({ status: 404 });
+            await expect(downloads()).resolves.toMatchObject({ status: 400 });
         });
 
         it('should never outlive the link', async () => {

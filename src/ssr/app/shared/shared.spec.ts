@@ -64,7 +64,11 @@ describe('Shared', () => {
     it('should show what is in the link, each folder apart, and not ask who it is', async () => {
         const screen = await open();
 
-        expect(api.shared.open).toHaveBeenCalledExactlyOnceWith('link', { secret: 'key', password: undefined });
+        expect(api.shared.open).toHaveBeenCalledExactlyOnceWith('link', {
+            secret: 'key',
+            password: undefined,
+            pass: undefined,
+        });
         expect(api.me).not.toHaveBeenCalled();
         expect(screen.all('h1')[0].textContent).toBe('Ariete');
         expect(screen.text()).toMatch(/2 ficheros · 200 B · hasta el 26 de enero de 2027/);
@@ -83,7 +87,11 @@ describe('Shared', () => {
 
         fragment.next('other');
         await screen.settle();
-        expect(api.shared.open).toHaveBeenCalledWith('link', { secret: 'other', password: undefined });
+        expect(api.shared.open).toHaveBeenCalledWith('link', {
+            secret: 'other',
+            password: undefined,
+            pass: undefined,
+        });
         expect(screen.text()).toContain('Ariete');
     });
 
@@ -109,7 +117,11 @@ describe('Shared', () => {
         await screen.press('Abrir');
         expect(screen.text()).toContain('Demasiados intentos');
         await screen.press('Abrir');
-        expect(api.shared.open).toHaveBeenLastCalledWith('link', { secret: 'key', password: 'open sesame' });
+        expect(api.shared.open).toHaveBeenLastCalledWith('link', {
+            secret: 'key',
+            password: 'open sesame',
+            pass: undefined,
+        });
         expect(screen.all('h1')[0].textContent).toBe('Ariete');
     });
 
@@ -120,6 +132,49 @@ describe('Shared', () => {
         await press('Descargar a.mp3');
 
         expect(download).toHaveBeenCalledWith(expect.objectContaining({ id: 'a', size: 100 }));
+    });
+
+    describe('everything in a ZIP', () => {
+        const permissions = { partSize: 1000, expiresAt: '' };
+
+        it('should ask for all of them, in the order they are seen', async () => {
+            const { get, press } = await open();
+            const zip = vi.spyOn(get(TransfersStore), 'downloadZip').mockReturnValue(true);
+            await press('Descargar todo en un ZIP');
+            const [name, files, look] = zip.mock.lastCall as Parameters<TransfersStore['downloadZip']>;
+            expect(name).toBe('Ariete.zip');
+            expect(files.map(({ id }) => id)).toStrictEqual(['a', 'b']);
+
+            api.shared.open.mockResolvedValue(shared({ files: [file('b')] }));
+            await expect(look()).resolves.toMatchObject([{ id: 'b' }]);
+            api.shared.downloads.mockResolvedValue({ ...permissions, tokens: ['token'] });
+            await expect(get(SharedStore).downloads(['b'])).resolves.toMatchObject({ tokens: ['token'] });
+            expect(api.shared.downloads).toHaveBeenCalledWith('link', { pass: 'pass', fileIds: ['b'] });
+        });
+
+        it('should not be offered for only one file', async () => {
+            api.shared.open.mockResolvedValue(shared({ files: [file('a')] }));
+
+            expect((await open()).text()).not.toContain('ZIP');
+        });
+
+        it('should say that a file is missing, and start another one without it', async () => {
+            const screen = await open();
+            api.shared.downloads.mockRejectedValue({ status: 404, code: 'NOT_FOUND' });
+            await screen.press('Descargar todo en un ZIP');
+            await vi.waitFor(async () => {
+                await screen.settle();
+                expect(screen.text()).toContain('un ZIP incompleto no se entrega');
+            });
+
+            api.shared.open.mockResolvedValue(shared({ files: [file('c'), file('d')] }));
+            await screen.press('Empezar otro');
+            await vi.waitFor(() =>
+                expect(api.shared.downloads).toHaveBeenLastCalledWith('link', { pass: 'pass', fileIds: ['c', 'd'] }),
+            );
+            await screen.settle();
+            await screen.press('Cancelar');
+        });
     });
 
     it('should open the link again when the pass is old, once for all of them', async () => {
@@ -138,6 +193,8 @@ describe('Shared', () => {
         const [first] = await Promise.all([store.download('a'), store.download('b')]);
         expect(first).toStrictEqual({ ...grant, file: expect.objectContaining({ id: 'a', name: 'a.mp3' }) });
         expect(api.shared.open).toHaveBeenCalledTimes(2);
+        // It is the same visit
+        expect(api.shared.open).toHaveBeenLastCalledWith('link', expect.objectContaining({ pass: 'pass' }));
 
         api.shared.connect.mockResolvedValue({ sdp: 'answer' });
         await expect(store.connect('offer')).resolves.toBe('answer');

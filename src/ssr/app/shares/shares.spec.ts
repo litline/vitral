@@ -26,6 +26,7 @@ const getShare = (id: string, more: Partial<Share> = {}): Share => ({
     hasPassword: false,
     files: 5,
     size: 1000,
+    opened: 0,
     ...more,
 });
 
@@ -65,7 +66,7 @@ describe('Sharing', () => {
         api.me.mockResolvedValue(ADA_ME);
         api.shares.check.mockResolvedValue({ files: 5, size: 1000, located: [], blocked: 0 });
         api.shares.create.mockResolvedValue(getShare('new'));
-        [api.shares.update, api.shares.close, api.shares.removeFiles, api.files.removeLocation].forEach((call) =>
+        [api.shares.update, api.shares.close, api.shares.updateFiles, api.files.removeLocation].forEach((call) =>
             call.mockResolvedValue(),
         );
     });
@@ -209,7 +210,86 @@ describe('Sharing', () => {
             await tick(screen, '2.mp3');
             await screen.press('Quitar del enlace');
 
-            expect(api.shares.removeFiles).toHaveBeenCalledWith('a', ['2']);
+            expect(api.shares.updateFiles).toHaveBeenCalledWith('a', { remove: ['2'] });
+        });
+
+        it('should say how many times each one was opened', async () => {
+            const openedAt = new Date(Date.now() - 2 * DAY).toISOString();
+            api.shares.list.mockResolvedValue([getShare('a', { opened: 12, openedAt }), getShare('b')]);
+            const screen = await render(Shares);
+            const rows = screen.all('tr[ll-row]').map((row) => row.textContent!.replace(/\s+/g, ' '));
+
+            expect(rows[0]).toContain('12 · anteayer');
+            expect(rows[1]).toContain('Todavía no');
+        });
+
+        describe('what changed in the folder', () => {
+            const one = (id: string) => ({ id, name: `${id}.mp3`, size: 1, type: '', path: [] });
+            const review = async () => {
+                api.shares.list.mockResolvedValue([
+                    getShare('a', { changes: { arrived: 2, left: 1 } }),
+                    getShare('b'),
+                ]);
+                const screen = await render(Shares);
+                expect(screen.text()).toContain('Nuevos: 2');
+                expect(screen.text()).toContain('Fuera de la carpeta: 1');
+                await screen.press('Revisar qué ha cambiado en la carpeta de a');
+                await screen.settle();
+
+                return screen;
+            };
+
+            beforeEach(() => {
+                api.shares.changes.mockResolvedValueOnce({
+                    arrived: [one('new'), one('other')],
+                    left: [one('old')],
+                    located: ['new'],
+                });
+            });
+
+            it('should add only what is chosen, without its location', async () => {
+                api.shares.changes.mockResolvedValue({ arrived: [], left: [], located: [] });
+                const screen = await review();
+                expect(screen.button('Añadir al enlace').disabled).toBe(true);
+                expect(screen.text()).not.toContain('ubicación');
+                await tick(screen, 'new.mp3');
+                expect(screen.text()).toContain('Quitar antes la ubicación');
+                await screen.press('Añadir al enlace (1)');
+                await screen.settle();
+
+                expect(api.files.removeLocation).toHaveBeenCalledExactlyOnceWith('new');
+                expect(api.shares.updateFiles).toHaveBeenCalledExactlyOnceWith('a', { add: ['new'] });
+                // Nothing else to decide
+                expect(screen.all('ll-dialog-content')).toHaveLength(0);
+            });
+
+            it('should add nothing if the location could not be removed', async () => {
+                api.files.removeLocation.mockRejectedValue(new Error('down'));
+                api.shares.changes.mockResolvedValue({ arrived: [one('new')], left: [], located: ['new'] });
+                const screen = await review();
+                await tick(screen, 'Todos');
+                await screen.press('Añadir al enlace (2)');
+                await screen.settle();
+
+                expect(api.shares.updateFiles).not.toHaveBeenCalled();
+                expect(screen.text()).toContain('No se ha podido hacer');
+            });
+
+            it.each([
+                ['No volver a ofrecer', 'other.mp3', { remove: ['other'] }],
+                ['Quitar del enlace', 'old.mp3', { remove: ['old'] }],
+                ['Dejar en el enlace', 'old.mp3', { keep: ['old'] }],
+            ])('should do it: %s', async (button, file, body) => {
+                api.shares.changes.mockResolvedValue({ arrived: [one('new')], left: [], located: [] });
+                const screen = await review();
+                await tick(screen, file);
+                await screen.press(button);
+                await screen.settle();
+
+                expect(api.shares.updateFiles).toHaveBeenCalledExactlyOnceWith('a', body);
+                expect(screen.text()).toContain('new.mp3');
+                expect(screen.text()).not.toContain('old.mp3');
+            });
         });
 
         it('should say when there is nothing, and when sharing is not allowed', async () => {

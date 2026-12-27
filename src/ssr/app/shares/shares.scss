@@ -13,6 +13,17 @@
     color: var(--ll-ink-soft);
 }
 
+.shares__news {
+    display: flex;
+    width: fit-content;
+    margin-top: 8px;
+}
+
+.shares__counts {
+    display: flex;
+    gap: 14px;
+}
+
 .shares__reason {
     max-width: 60ch;
 }
@@ -21,9 +32,21 @@
     white-space: nowrap;
 }
 
-.shares__narrow {
+.shares__narrow,
+.shares__below {
     display: none;
     margin-top: 4px;
+}
+
+/* The menu takes its part: the column would leave the actions out */
+@media (max-width: 1199px) {
+    .shares__widest {
+        display: none;
+    }
+
+    .shares__below {
+        display: block;
+    }
 }
 
 @media (max-width: 699px) {
@@ -33,5 +56,17 @@
 
     .shares__narrow {
         display: block;
+    }
+
+    /* One under the other, or the actions would not fit */
+    .shares__news {
+        height: auto;
+        padding-block: 6px;
+    }
+
+    .shares__counts {
+        flex-direction: column;
+        gap: 4px;
+        text-align: start;
     }
 }

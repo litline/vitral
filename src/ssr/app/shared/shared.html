@@ -43,7 +43,20 @@
         } }} · {{ size() | bytes }} @if (shared.expiresAt; as end) { · {{ 'shared.until' | transloco: { date: (end |
         date: 'longDate') } }} }
     </p>
-    @if (apple()) {
+    @if (zips && shared.files.length > 1) { @if (zipCard(); as item) {
+    <app-transfer-card class="shared__zip" [item]="item" />
+    } @else {
+    <button
+        ll-button="filled"
+        type="button"
+        class="shared__retry"
+        [loading]="!!zip() && zip() !== 'ended'"
+        (click)="downloadAll()"
+    >
+        <ll-icon>{{ zip() === 'ended' ? 'check' : 'folder_zip' }}</ll-icon>
+        {{ (zip() === 'ended' ? 'transfers.download.done' : 'shared.all') | transloco }}
+    </button>
+    } } @if (apple()) {
     <ll-alert class="shared__alert" color="info" icon="info">{{ 'shared.apple' | transloco }}</ll-alert>
     } @if (problem(); as problem) {
     <ll-alert class="shared__alert" color="warning" icon="info">

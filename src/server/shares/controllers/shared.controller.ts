@@ -60,12 +60,23 @@ export class SharedController implements IHTTPController {
             post(
                 '/open',
                 this.open,
-                object({ secret: SECRET, password: { type: 'string', maxLength: 200 } }, ['password']),
+                object({ secret: SECRET, password: { type: 'string', maxLength: 200 }, pass: PASS }, [
+                    'password',
+                    'pass',
+                ]),
             ),
             post(
                 '/connections',
                 this.connect,
                 object({ pass: PASS, sdp: { type: 'string', minLength: 1, maxLength: 65_536 } }),
+            ),
+            post(
+                '/downloads',
+                this.downloads,
+                object({
+                    pass: PASS,
+                    fileIds: { type: 'array', minItems: 1, maxItems: 100, uniqueItems: true, items: ID },
+                }),
             ),
             post('/claims', this.claim, CLAIM),
             post('/files/:fileId/download', this.download, object({ pass: PASS }), {
@@ -77,7 +88,12 @@ export class SharedController implements IHTTPController {
     }
 
     public async open({ params, body }: Request, response: Response) {
-        const shared = await this.sharedService.open(params['id'] as string, body.secret, body.password);
+        const shared = await this.sharedService.open(
+            params['id'] as string,
+            body.secret,
+            body.password,
+            body.pass,
+        );
 
         await new HTTPResponse(shared, {}).reply(response);
     }
@@ -98,5 +114,11 @@ export class SharedController implements IHTTPController {
         const { id, fileId } = params as Record<string, string>;
 
         await new HTTPResponse(await this.sharedService.download(id, fileId, body.pass), {}).reply(response);
+    }
+
+    public async downloads({ params, body }: Request, response: Response) {
+        const downloads = await this.sharedService.downloads(params['id'] as string, body.fileIds, body.pass);
+
+        await new HTTPResponse(downloads, {}).reply(response);
     }
 }
