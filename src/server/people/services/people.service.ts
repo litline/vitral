@@ -7,8 +7,8 @@ import { DatabaseTokens, IDatabase } from '../../crosscutting/database';
 
 import { IPeopleService, IPerson, IUser } from '../interfaces';
 
-type PersonRow = Omit<IPerson, 'email' | 'lastSeenAt' | 'own'> &
-    Limits & { email: string | null; lastSeenAt: Date };
+type PersonRow = Omit<IPerson, 'application' | 'email' | 'lastSeenAt' | 'own'> &
+    Limits & { application: string | null; email: string | null; lastSeenAt: Date };
 
 /** Who has entered some time. The accounts live in Ory: here is only what we need to show and to count */
 @injectable()
@@ -26,6 +26,7 @@ export class PeopleService implements IPeopleService {
     public async list(): Promise<IPerson[]> {
         const rows = await this.database.query<PersonRow>(
             `select id, name, email, quota, max_file as "maxFile", max_links as "maxLinks", last_seen_at as "lastSeenAt",
+                (select client_id from applications where user_id = users.id) as application,
                 (select count(*) from shares where owner_id = users.id and closed_at is null
                     and (expires_at is null or expires_at > now()))::int as shares,
                 (select count(*) from files where owner_id = users.id)::int as files,
@@ -34,8 +35,9 @@ export class PeopleService implements IPeopleService {
              from users order by lower(name), id`,
         );
 
-        return rows.map(({ email, lastSeenAt, quota, maxFile, maxLinks, ...row }) => ({
+        return rows.map(({ application, email, lastSeenAt, quota, maxFile, maxLinks, ...row }) => ({
             ...row,
+            ...(application && { application }),
             ...(email && { email }),
             lastSeenAt: lastSeenAt.toISOString(),
             own: { quota, maxFile, maxLinks },

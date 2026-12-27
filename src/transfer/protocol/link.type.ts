@@ -3,12 +3,19 @@ export const guestOf = (share: string) => `link:${share}`;
 export const isGuest = (user: string) => user.startsWith('link:');
 
 /**
+ * Somebody of another application, by whatever name it gives. The name can not have a colon, so two of them are never
+ * the same
+ */
+export const visitorOf = (application: string, person = '') => `app:${application}:${person}`;
+export const isVisitor = (user: string) => user.startsWith('app:');
+
+/**
  * What the API and the transfer service say to each other. The service opens the connection and nobody can connect to it:
  * it listens to `GET /offers` (server-sent events) and answers with other requests
  */
 export interface IOffer {
     id: string;
-    /** Who is behind the browser: the identity of Ory, or `guestOf` */
+    /** Who is behind the browser: the identity of Ory, `guestOf` or `visitorOf` */
     user: string;
     sdp: string;
     stunUrls: string[];

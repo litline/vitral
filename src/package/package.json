@@ -1,0 +1,48 @@
+{
+    "name": "@litline/vitral",
+    "version": "0.0.0-development",
+    "description": "Client of the API of Vitral, and its direct transfers for the browser",
+    "author": "Xuty",
+    "license": "MIT",
+    "homepage": "https://github.com/litline/vitral#readme",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/litline/vitral.git"
+    },
+    "bugs": {
+        "url": "https://github.com/litline/vitral/issues"
+    },
+    "keywords": [
+        "vitral",
+        "files",
+        "tags",
+        "self-hosted",
+        "webrtc",
+        "openapi",
+        "client",
+        "typescript"
+    ],
+    "type": "module",
+    "sideEffects": false,
+    "main": "./index.js",
+    "types": "./types/package/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./types/package/index.d.ts",
+            "default": "./index.js"
+        },
+        "./transfer": {
+            "types": "./types/package/transfer.d.ts",
+            "default": "./transfer.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "dependencies": {
+        "music-metadata": "*",
+        "openapi-fetch": "*",
+        "pdfjs-dist": "*"
+    },
+    "publishConfig": {
+        "access": "public"
+    }
+}

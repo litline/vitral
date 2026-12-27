@@ -15,6 +15,7 @@ import type { ConnectionSettings } from '../types/connection-settings.type';
 import type { NodeAccess } from '../types/node-access.type';
 import type { Download } from '../types/download.type';
 import type { FilePage } from '../types/file-page.type';
+import type { FilesSearch } from '../types/files-search.type';
 import type { FilesUpdate } from '../types/files-update.type';
 import type { Folder } from '../types/folder.type';
 import type { FolderCreate } from '../types/folder-create.type';
@@ -57,12 +58,36 @@ export type FilesQuery = NonNullable<operations['getFiles']['parameters']['query
 export class VitralApiClient {
     private readonly client: Client<paths>;
 
-    constructor(baseUrl: string, { cookie }: IVitralApiClientOptions = {}) {
+    constructor(
+        private readonly baseUrl: string,
+        private readonly options: IVitralApiClientOptions = {},
+        person?: string,
+    ) {
+        const { cookie, token } = options;
+
         this.client = createClient<paths>({
             baseUrl,
             credentials: 'include',
-            headers: cookie ? { cookie } : {},
+            headers: { ...(cookie && { cookie }), ...(person !== undefined && { 'On-Behalf-Of': person }) },
         });
+
+        if (token) {
+            this.client.use({
+                onRequest: async ({ request }) => {
+                    request.headers.set('Authorization', `Bearer ${await token()}`);
+
+                    return request;
+                },
+            });
+        }
+    }
+
+    /**
+     * For an application: the same client, asking for someone. Its connections, downloads and uploads are only of use
+     * together. Any name without personal data, of letters, numbers, `-` and `_`
+     */
+    public onBehalfOf(person: string): VitralApiClient {
+        return new VitralApiClient(this.baseUrl, this.options, person);
     }
 
     public healthCheck(): Promise<HealthCheck> {
@@ -80,14 +105,18 @@ export class VitralApiClient {
     public readonly files = {
         list: (query: FilesQuery = {}): Promise<FilePage> =>
             this.answer(this.client.GET('/api/files', { params: { query } })),
+        /** With a rule that does not have to be of any folder. It can name the ones there are */
+        search: (body: FilesSearch): Promise<FilePage> => this.answer(this.client.POST('/api/files/search', { body })),
         /** They are left prepared, also without any other change. They can be uploads that have not finished */
         update: (body: FilesUpdate): Promise<void> => this.answer(this.client.PATCH('/api/files', { body })),
         /** For ever, and only from the trash */
         delete: (id: string): Promise<void> =>
             this.answer(this.client.DELETE('/api/files/{id}', { params: { path: { id } } })),
-        /** Permission to ask the transfer service for its parts */
-        download: (id: string): Promise<Download> =>
-            this.answer(this.client.POST('/api/files/{id}/download', { params: { path: { id } } })),
+        /** Permission to ask the transfer service for its parts. They are of 16 MiB, unless it is said */
+        download: (id: string, partSize?: number): Promise<Download> =>
+            this.answer(
+                this.client.POST('/api/files/{id}/download', { params: { path: { id }, query: { partSize } } }),
+            ),
         /** For ever: the file no longer says where it was made */
         removeLocation: (id: string): Promise<void> =>
             this.answer(this.client.DELETE('/api/files/{id}/location', { params: { path: { id } } })),

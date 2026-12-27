@@ -119,6 +119,21 @@ npm install @litline/bia@^1.13.0
 
 **4. Sube Vitral.** Quien tuviera quitado compartir se queda con un máximo de 0 enlaces, que se cambia en su ficha.
 
+## Dar de alta otra aplicación
+
+Para que otra [guarde aquí sus ficheros](diseno.md#aplicaciones). En el clúster se declara en `xuty-lab/xuty-dev`:
+
+1. **Su cliente**, en `access/clients`: `client_credentials`, `accessTokenStrategy: jwt` y `audience: [vitral]`. Con su secreto, como los demás.
+2. **Su perfil**, en `access/vitral/applications.json`. Una tarea lo escribe en Keto cada 10 minutos, y se lo quita a la cuenta de servicio que no esté ahí.
+
+El perfil tiene que existir: los primeros los crea [`grant-access`](#5-darte-permiso).
+
+En local, con el Ory de Bia, lo hace todo un comando. Enseña el secreto una sola vez:
+
+```bash
+npm run add-application -- surco-vitral
+```
+
 ## El servicio de la aplicación
 
 La aplicación usa su propio servicio, `vitral-quic`. Va en la misma imagen y en el mismo pod que el de los navegadores.

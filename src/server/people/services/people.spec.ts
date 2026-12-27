@@ -49,6 +49,14 @@ describe('People and their space', () => {
         ]);
     });
 
+    it('should tell the other applications from the people', async () => {
+        await database.query(`insert into applications (client_id, user_id) values ('surco', $1)`, [BOB]);
+
+        const [ada, bob] = await people.list();
+        expect(ada).not.toHaveProperty('application');
+        expect(bob).toMatchObject({ id: BOB, application: 'surco' });
+    });
+
     it('should count more than what fits in 32 bits', async () => {
         await file(ADA, 5_000_000_000_000);
 

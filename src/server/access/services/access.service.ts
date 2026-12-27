@@ -4,8 +4,10 @@ import { Area, AREAS, Permission, Profile } from '../../../package';
 
 import { CommonTokens, IEnvironmentService } from '../../crosscutting/common';
 import { unavailable } from '../../crosscutting/common/errors/http-error';
+import { DatabaseTokens, IDatabase } from '../../crosscutting/database';
 
 import { APPLICATION_PERMISSIONS, AREA_PERMISSIONS, PERMISSIONS } from '../consts/permissions.const';
+import { applicationSubject, clientOf } from '../functions/application-subject.function';
 import { IAccessService, IAccessState } from '../interfaces/access.service.interface';
 
 interface ITuple {
@@ -28,6 +30,8 @@ const BATCH = 10;
 
 const MEMBERS = 'members_user';
 
+const KINDS: Record<string, Profile['members'][number]['kind']> = { Group: 'group', ServiceAccount: 'application' };
+
 /**
  * Permissions, which live in Keto: `Application:vitral` for the ones of all of it, `Resource:vitral/<area>` for each
  * part, and the profiles, which are the roles `Role:vitral/<profile>`. We only read them: whoever can write there can
@@ -40,6 +44,7 @@ export class AccessService implements IAccessService {
     constructor(
         @inject(CommonTokens.IEnvironmentService)
         private readonly environment: Pick<IEnvironmentService, 'ketoApplication' | 'ketoReadUrl'>,
+        @inject(DatabaseTokens.IDatabase) private readonly database: Pick<IDatabase, 'query'>,
     ) {}
 
     public async permissions(userId: string) {
@@ -107,6 +112,7 @@ export class AccessService implements IAccessService {
     }
 
     private async ask(userId: string): Promise<IKnown> {
+        const subject = await this.subject(userId);
         const application = this.environment.ketoApplication;
         const checks = [
             ...APPLICATION_PERMISSIONS.map(({ permission, check }) => ({
@@ -122,12 +128,12 @@ export class AccessService implements IAccessService {
             checks.slice(index * BATCH, (index + 1) * BATCH),
         );
         const [roles, ...allowed] = await Promise.all([
-            this.tuples({ namespace: 'Role', relation: MEMBERS, subject_id: userId }),
+            this.tuples({ namespace: 'Role', relation: MEMBERS, ...subject.query }),
             ...batches.map(async (batch) => {
                 const { results = [] } = await this.call<{ results?: { allowed?: boolean }[] }>(
                     '/relation-tuples/batch/check',
                     {},
-                    { tuples: batch.map(({ tuple }) => ({ ...tuple, subject_id: userId })) },
+                    { tuples: batch.map(({ tuple }) => ({ ...tuple, ...subject.tuple })) },
                 );
 
                 return batch.flatMap(({ permission }, index) => (results[index]?.allowed === true ? permission : []));
@@ -140,6 +146,28 @@ export class AccessService implements IAccessService {
             profiles: [...new Set(roles.map(({ object }) => object))]
                 .filter((object) => object.startsWith(prefix))
                 .map((object) => object.slice(prefix.length)),
+        };
+    }
+
+    /** How Keto knows it, in an address and in a body. Another application is known here by the owner of its files */
+    private async subject(userId: string) {
+        const [application] = clientOf(userId)
+            ? []
+            : await this.database.query<{ id: string }>(
+                  'select client_id as id from applications where user_id::text = $1',
+                  [userId],
+              );
+        const object = clientOf(application ? applicationSubject(application.id) : userId);
+
+        if (object === undefined) {
+            return { query: { subject_id: userId }, tuple: { subject_id: userId } };
+        }
+
+        const set = { namespace: 'ServiceAccount', object, relation: '' };
+
+        return {
+            query: Object.fromEntries(Object.entries(set).map(([name, value]) => [`subject_set.${name}`, value])),
+            tuple: { subject_set: set },
         };
     }
 
@@ -199,7 +227,7 @@ export class AccessService implements IAccessService {
             }
 
             return subject_set
-                ? [{ id: subject_set.object, kind: subject_set.namespace === 'Group' ? 'group' : 'role' }]
+                ? [{ id: subject_set.object, kind: KINDS[subject_set.namespace] ?? 'role' }]
                 : [];
         });
 

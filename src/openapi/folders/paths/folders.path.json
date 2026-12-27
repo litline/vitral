@@ -5,6 +5,14 @@
         ],
         "operationId": "getFolders",
         "summary": "Every folder of the user, and how many files are outside of them",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "responses": {
             "200": {
                 "description": "Done",
@@ -33,6 +41,14 @@
         ],
         "operationId": "createFolder",
         "summary": "Creates a folder. `FOLDER_EXISTS`: there is one with that name in the same place. `FOLDER_CYCLE`: it would end up inside of itself. `RULE_TOO_LONG`: with the folders it names, it has too many conditions",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "requestBody": {
             "required": true,
             "content": {

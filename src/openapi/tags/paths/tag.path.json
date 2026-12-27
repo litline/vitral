@@ -5,6 +5,14 @@
         ],
         "operationId": "updateTag",
         "summary": "Changes the name or the color",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "parameters": [
             {
                 "name": "id",
@@ -56,6 +64,14 @@
         ],
         "operationId": "deleteTag",
         "summary": "Deletes a tag, and takes it off its files. `TAG_IN_USE`: the rule of some folder names it",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "parameters": [
             {
                 "name": "id",

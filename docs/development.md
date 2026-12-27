@@ -13,19 +13,23 @@ To start it locally, see [Quick start](../README.md#quick-start).
 | `start:quic`                | Compiles and runs the transfer service of the app. Needs Rust               |
 | `dev:up` / `dev:setup`      | PostgreSQL and Block IO, and the OAuth2 clients of Vitral                   |
 | `grant-access -- <account>` | Creates the profiles in Keto, and that account administrates                |
-| `build`                     | Contract, `dist/vitral` (browser and server) and `dist/transfer`            |
+| `add-application -- <name>` | Lets another application keep its files here ([how][applications])          |
+| `build`                     | Contract, `dist/vitral` (browser and server), `dist/transfer` and the package |
+| `build:package`             | `dist/package`: what other applications install as `@litline/vitral`        |
 | `build:app`                 | Installers of the app in `dist/app`. Needs Docker                           |
 | `start:prod`                | Runs the build                                                              |
 | `test`                      | `test:server` (server, client and transfers, node) and `test:web` (Angular) |
 | `test:coverage`             | Both with coverage, 80% thresholds                                          |
 | `typecheck`                 | `tsc --noEmit`, including specs and mocks                                   |
 
+[applications]: diseno.md#aplicaciones
+
 ## Layout
 
 | Folder          | What it has                                                                                                    |
 | --------------- | -------------------------------------------------------------------------------------------------------------- |
 | `src/openapi/`  | Contract of the API. The types are generated from it                                                           |
-| `src/package/`  | Client of the API, the only place that knows it (`@package`)                                                   |
+| `src/package/`  | Client of the API, the only place that knows it (`@package`). With `transfer.ts`, it is `@litline/vitral`       |
 | `src/rules/`    | In which folders a file is. The server and the browser use it                                                  |
 | `src/metadata/` | What a file says about itself, and how to take its location out                                                |
 | `src/server/`   | Express + Inversify, one folder per module                                                                     |
@@ -66,5 +70,8 @@ Pushing to `main` in Forgejo runs the tests, and releases a version and its imag
 ([Conventional Commits](https://www.conventionalcommits.org)). When `native/` has
 changed, the job `app` builds the installers with the same script as here, `scripts/build-app.sh`, and publishes them in
 the [releases of GitHub](https://github.com/litline/vitral/releases) (`scripts/release-app.mjs`).
+
+The tag reaches GitHub through the mirror, and `.github/workflows/main.yml` publishes that version there: the package
+`@litline/vitral` in npm, and the image in Docker Hub (`xutyxd/vitral`).
 
 Vitral asks GitHub which ones there are and links them, if `INSTALLERS_REPOSITORY` says where. It never serves them.

@@ -10,9 +10,10 @@ const no = () => vi.fn().mockRejectedValue(new Error('Not prepared'));
 export function getApi() {
     return {
         healthCheck: no(),
+        onBehalfOf: no(),
         me: no(),
         updateMe: no(),
-        files: { list: no(), update: no(), delete: no(), download: no(), removeLocation: no() },
+        files: { list: no(), search: no(), update: no(), delete: no(), download: no(), removeLocation: no() },
         trash: { add: no(), restore: no(), empty: no() },
         tags: { list: no(), create: no(), update: no(), delete: no() },
         folders: { list: no(), create: no(), update: no(), delete: no() },

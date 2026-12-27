@@ -5,6 +5,14 @@
         ],
         "operationId": "trashFiles",
         "summary": "Moves files to the trash",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "requestBody": {
             "required": true,
             "content": {

@@ -1,7 +1,6 @@
 import { inject, injectable } from 'inversify';
 
-import { FilesQuery, FilesUpdate } from '../../../package';
-import { PART_SIZE } from '../../../transfer/protocol/parts.function';
+import { FilesQuery, FilesSearch, FilesUpdate } from '../../../package';
 import { signGrant } from '../../../transfer/protocol/grant-token.function';
 
 import { CommonTokens, IEnvironmentService } from '../../crosscutting/common';
@@ -15,7 +14,7 @@ import { grantExpiration } from '../../transfers/functions/grant-expiration.func
 import { checkTags } from '../functions/check-tags.function';
 import { FILE_COLUMNS, IFileRow, toFile } from '../functions/to-file.function';
 import { PLAIN_NAME, toWords } from '../functions/to-words.function';
-import { IFileService } from '../interfaces/file.service.interface';
+import { IDownloadOptions, IFileService } from '../interfaces/file.service.interface';
 
 const PAGE = 100;
 
@@ -23,13 +22,14 @@ const PAGE = 100;
 export class FileService implements IFileService {
     constructor(
         @inject(DatabaseTokens.IDatabase) private readonly database: IDatabase,
-        @inject(FoldersTokens.IFolderService) private readonly folderService: Pick<IFolderService, 'condition'>,
+        @inject(FoldersTokens.IFolderService) private readonly folderService: Pick<IFolderService, 'condition' | 'ruleCondition'>,
         @inject(CommonTokens.IEnvironmentService)
         private readonly environment: Pick<IEnvironmentService, 'transferSecret'>,
     ) {}
 
     /** The cursor is the date, in microseconds, and the id: new files do not move the pages that are left */
-    public async list(userId: string, { after, limit = PAGE, in: place, folder, search }: FilesQuery) {
+    public async list(userId: string, query: FilesQuery & Partial<FilesSearch>) {
+        const { after, limit = PAGE, in: place, folder, rule, search } = query;
         const [, date, id] = /^(\d+)_([0-9a-f-]{36})$/.exec(after ?? '') ?? [];
 
         if (after && !id) {
@@ -42,12 +42,16 @@ export class FileService implements IFileService {
         const conditions = [trash ? 'trashed_at is not null' : 'trashed_at is null'];
 
         // Whoever looks for something may have left it to prepare
-        if (!trash && (place || folder || !search)) {
+        if (!trash && (place || folder || rule || !search)) {
             conditions.push(place === 'drafts' ? 'not ready' : 'ready');
         }
 
         if (folder || place === 'unclassified') {
             conditions.push(await this.folderService.condition(userId, folder, params));
+        }
+
+        if (rule) {
+            conditions.push(await this.folderService.ruleCondition(userId, rule, params));
         }
 
         for (const word of toWords(search ?? '')) {
@@ -118,7 +122,7 @@ export class FileService implements IFileService {
         });
     }
 
-    public async download(userId: string, id: string) {
+    public async download(userId: string, id: string, { actor, partSize }: IDownloadOptions) {
         const [row] = await this.database.query<IFileRow & { blob: string }>(
             `select ${FILE_COLUMNS}, blob_id as blob from files where id = $1 and owner_id = $2`,
             [id, userId],
@@ -129,13 +133,13 @@ export class FileService implements IFileService {
         }
 
         const { blob, size } = row;
-        const exp = grantExpiration();
+        const exp = grantExpiration(actor);
 
         return {
             file: toFile(row),
-            partSize: PART_SIZE,
+            partSize,
             token: signGrant(
-                { kind: 'download', user: userId, blob, size, partSize: PART_SIZE, exp },
+                { kind: 'download', user: actor, blob, size, partSize, exp },
                 this.environment.transferSecret,
             ),
             expiresAt: new Date(exp * 1000).toISOString(),

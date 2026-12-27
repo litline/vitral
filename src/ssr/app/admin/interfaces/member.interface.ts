@@ -6,4 +6,6 @@ export interface IMember {
     name: string;
     profiles: string[];
     person?: Person;
+    /** Its client in Hydra, when it is not a person but another application */
+    application?: string;
 }

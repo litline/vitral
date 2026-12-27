@@ -1,0 +1,84 @@
+# GitHub is a mirror of git.xuty.dev/xuty-lab/vitral. Versions are created there (.forgejo/workflows/main.yml); when
+# their tag arrives, this workflow publishes them to npm (@litline/vitral) and Docker Hub (xutyxd/vitral). Branches and
+# pull requests only build and test.
+#
+# It does not create the release of GitHub: the ones there are for the installers of the app
+# (scripts/release-app.mjs).
+name: Build and Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # provenance of the package
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # Node 24 is the runtime of the image: build and test on it
+      - name: Setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - name: Setup
+        run: npm ci
+
+      # The version goes in the bundles
+      - name: Version
+        if: github.ref_type == 'tag'
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          node scripts/sync-version.mjs "$version" package.json src/package/package.json src/openapi/definition.json
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      # prebuild builds the contract (OpenAPI bundle and types) the tests and the typecheck need
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm run test:coverage
+
+      # Before the image, which takes longer: other applications wait for the package
+      - name: Publish the package to npm
+        if: github.ref_type == 'tag'
+        run: npm publish ./dist/package --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Setup Docker Buildx
+        if: github.ref_type == 'tag'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        if: github.ref_type == 'tag'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # For amd64 and arm64, without QEMU: nothing runs in the other architecture (Dockerfile)
+      - name: Publish the image
+        if: github.ref_type == 'tag'
+        run: sh scripts/push-image.sh "$VERSION" latest
+        env:
+          BUILDX: docker buildx
+          REPOSITORY: docker.io/xutyxd

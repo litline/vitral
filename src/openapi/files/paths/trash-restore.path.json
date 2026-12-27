@@ -5,6 +5,14 @@
         ],
         "operationId": "restoreFiles",
         "summary": "Takes files out of the trash. They go back to their folders",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "requestBody": {
             "required": true,
             "content": {

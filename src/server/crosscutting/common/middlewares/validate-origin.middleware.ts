@@ -12,6 +12,7 @@ const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 /**
  * CSRF protection. The session cookie is shared by every subdomain (SameSite=Lax does not stop them),
  * so only our own pages and the frontends of `ALLOWED_ORIGINS` are allowed to change anything.
+ * Another application has no page: it comes with a token, which no browser sends by itself, and without a cookie.
  */
 @injectable()
 export class ValidateOrigin implements IHTTPMiddleware {
@@ -23,9 +24,10 @@ export class ValidateOrigin implements IHTTPMiddleware {
     handle(request: Request, response: Response, next: NextFunction) {
         const { method, headers } = request;
         const { allowedOrigins, publicUrl } = this.environment;
+        const application = /^Bearer /i.test(headers.authorization ?? '') && !headers.cookie;
         const allowed = [new URL(publicUrl).origin, ...allowedOrigins];
 
-        if (!SAFE_METHODS.includes(method) && !allowed.includes(headers.origin ?? '')) {
+        if (!SAFE_METHODS.includes(method) && !application && !allowed.includes(headers.origin ?? '')) {
             new ForbiddenHTTPResponse('Request origin is not allowed.').reply(response);
             return;
         }

@@ -5,6 +5,14 @@
         ],
         "operationId": "downloadFile",
         "summary": "Gives permission to download a file from the transfer service",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "parameters": [
             {
                 "name": "id",
@@ -14,6 +22,21 @@
                     "type": "string",
                     "format": "uuid"
                 }
+            },
+            {
+                "name": "partSize",
+                "in": "query",
+                "required": false,
+                "schema": {
+                    "type": "integer",
+                    "minimum": 16384,
+                    "maximum": 16777216,
+                    "default": 16777216
+                },
+                "description": "Bytes of each part. Small ones arrive sooner, to play something. Big ones are quicker, to save it"
+            },
+            {
+                "$ref": "../../common/parameters/on-behalf-of.parameter.json"
             }
         ],
         "responses": {

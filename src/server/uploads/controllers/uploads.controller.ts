@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { inject, injectable } from 'inversify';
 
 import { AuthTokens, IGuard } from '../../auth';
-import { currentUser } from '../../auth/functions/current-user.function';
+import { currentActor, currentUser } from '../../auth/functions/current-user.function';
 import { ValidateBody, ValidateParams } from '../../crosscutting/common/middlewares';
 import { ID_PARAMS } from '../../crosscutting/common/schemas/id-params.schema';
 import {
@@ -106,14 +106,14 @@ export class UploadsController implements IHTTPController {
     ) {
         const id = { before: [new ValidateParams(ID_PARAMS)] };
 
-        this.middlewares = { before: [guard.use] };
+        this.middlewares = { before: [guard.withApplications.use] };
         this.routes = [
             { method: EHTTPMethod.GET, action: this.list.bind(this) },
             {
                 method: EHTTPMethod.POST,
                 action: this.create.bind(this),
                 // What was already going can finish
-                middlewares: { before: [guard.can('uploads:manage'), new ValidateBody(CREATE)] },
+                middlewares: { before: [guard.withApplications.can('uploads:manage'), new ValidateBody(CREATE)] },
             },
             {
                 method: EHTTPMethod.POST,
@@ -128,11 +128,11 @@ export class UploadsController implements IHTTPController {
     }
 
     public async list(_request: Request, response: Response) {
-        await new HTTPResponse(await this.uploadService.list(currentUser(response).id), {}).reply(response);
+        await new HTTPResponse(await this.uploadService.list(currentUser(response).id, currentActor(response)), {}).reply(response);
     }
 
     public async create({ body }: Request, response: Response) {
-        const upload = await this.uploadService.create(currentUser(response).id, body);
+        const upload = await this.uploadService.create(currentUser(response).id, body, currentActor(response));
 
         await new CreatedHTTPResponse(upload).reply(response);
     }
@@ -144,7 +144,8 @@ export class UploadsController implements IHTTPController {
     }
 
     public async get({ params }: Request, response: Response) {
-        const upload = await this.uploadService.get(currentUser(response).id, params['id'] as string);
+        const { id } = currentUser(response);
+        const upload = await this.uploadService.get(id, params['id'] as string, currentActor(response));
 
         await new HTTPResponse(upload, {}).reply(response);
     }

@@ -8,6 +8,7 @@ import { AUTOMATIC_HUES } from './007-automatic-hues';
 import { SHARES } from './008-shares';
 import { SHARE_NEWS } from './009-share-news';
 import { PROFILES } from './010-profiles';
+import { APPLICATIONS } from './011-applications';
 
 /** In order. The version of each one is its position */
 export const MIGRATIONS = [
@@ -21,4 +22,5 @@ export const MIGRATIONS = [
     SHARES,
     SHARE_NEWS,
     PROFILES,
+    APPLICATIONS,
 ];

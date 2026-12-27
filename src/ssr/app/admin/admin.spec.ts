@@ -133,6 +133,30 @@ describe('Admin', () => {
         document.body.replaceChildren();
     });
 
+    it('should tell another application from the people, and leave its profiles to Bia', async () => {
+        const [admin, guests, user] = access.profiles;
+        const { email: _, ...rest } = person;
+        const members = [...user.members, ...['surco', 'cine'].map((id) => ({ id, kind: 'application' as const }))];
+        api.admin.people.mockResolvedValue([person, { ...rest, id: 'owner', name: 'surco', application: 'surco' }]);
+        api.admin.access.mockResolvedValue({ ...access, profiles: [admin, guests, { ...user, members }] });
+        const screen = await render();
+        const rows = screen.all('tr[ll-row]');
+        const applications = rows.filter((row) => row.textContent!.includes('Aplicación'));
+
+        // The one that has not entered yet, too, and none of them twice
+        expect(rows.filter((row) => row.textContent!.includes('surco'))).toHaveLength(1);
+        expect(applications).toHaveLength(2);
+        expect(applications[1].textContent).toContain('cine');
+
+        applications[0].click();
+        await screen.settle();
+        const dialog = document.querySelector('app-person-dialog')!;
+        expect(dialog.textContent).toContain('cuenta de servicio surco');
+        const boxes = [...dialog.querySelectorAll<HTMLInputElement>('ll-checkbox input')];
+        expect(boxes.length).toBeGreaterThan(0);
+        expect(boxes.every((box) => box.disabled)).toBe(true);
+    });
+
     it('should only have the parts that were given', async () => {
         const tabs = (screen: Awaited<ReturnType<typeof render>>) =>
             screen.all('[role=tab]').map((tab) => tab.textContent!.trim());

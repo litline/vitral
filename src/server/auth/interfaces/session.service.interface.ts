@@ -5,6 +5,8 @@ import { ITokens } from './oauth.service.interface';
 export interface ICurrentSession {
     id: string;
     user: IUser;
+    /** Who the permissions to transfer are for, when it is not the user: whoever an application works for */
+    actor?: string;
 }
 
 export interface ISessionService {

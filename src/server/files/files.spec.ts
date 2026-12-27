@@ -2,7 +2,7 @@ import { ADA, addPeople, BOB, getDatabase } from '@mocks/database.mock';
 import { getLoggerService } from '@mocks/logger-service.mock';
 import { getGuard, serve } from '@mocks/serve.mock';
 
-import { FilePage } from '../../package';
+import { FilePage, RuleItem } from '../../package';
 import { readGrant } from '../../transfer/protocol/grant-token.function';
 import { PART_SIZE } from '../../transfer/protocol/parts.function';
 
@@ -267,6 +267,76 @@ describe('Files', () => {
         it('should look only in one place when it is said', async () => {
             await expect(find('atardecer', '&in=trash')).resolves.toStrictEqual(['atardecer viejo.jpg']);
             await expect(find('bjork', '&in=unclassified')).resolves.toStrictEqual([]);
+        });
+    });
+
+    describe('rules', () => {
+        const ask = async (body: object) => {
+            const page = (await call('POST', '/files/search', body)).body as FilePage;
+
+            return { ids: page.data.map((file) => file.id), next: page.next };
+        };
+        const all = (...items: RuleItem[]) => ({ all: items.map((item) => ({ any: [item] })), none: [] });
+
+        beforeEach(async () => {
+            for (const [number, tagIds] of [
+                [1, [tags.a, tags.b]],
+                [2, [tags.a]],
+                [3, [tags.a, tags.b, tags.c]],
+                [4, []],
+            ] as const) {
+                await add(number);
+                await database.query('update files set tag_ids = $1 where id = $2', [tagIds, id(number)]);
+            }
+        });
+
+        it('should find what is in a folder and also has a tag, without saving anything', async () => {
+            const folder = await folders.create(ADA, { name: 'a', parentId: null, rule: all({ tag: tags.a }) });
+            const rule = all({ folder: folder.id }, { tag: tags.b });
+
+            await expect(ask({ rule })).resolves.toStrictEqual({ ids: [id(3), id(1)], next: undefined });
+            await expect(ask({ rule: { ...rule, none: [{ tag: tags.c }] } })).resolves.toMatchObject({ ids: [id(1)] });
+            await expect(ask({ rule, search: 'file 3' })).resolves.toMatchObject({ ids: [id(3)] });
+
+            const first = await ask({ rule, limit: 1 });
+            expect(first.ids).toStrictEqual([id(3)]);
+            await expect(ask({ rule, limit: 1, after: first.next })).resolves.toStrictEqual({
+                ids: [id(1)],
+                next: undefined,
+            });
+            await expect(folders.list(ADA)).resolves.toMatchObject({ folders: [{ id: folder.id }] });
+        });
+
+        it('should leave out the trash, what is not prepared and what is of somebody else', async () => {
+            await call('POST', '/trash', { ids: [id(1)] });
+            await database.query('update files set ready = false where id = $1', [id(2)]);
+            await add(5, BOB);
+
+            await expect(ask({ rule: { all: [], none: [{ tag: tags.c }] } })).resolves.toMatchObject({ ids: [id(4)] });
+            await expect(ask({ rule: all({ tag: tags.a }), search: 'file' })).resolves.toMatchObject({ ids: [id(3)] });
+        });
+
+        it('should refuse the rules that a folder could not have', async () => {
+            const bobs = await folders.create(BOB, { name: 'b', parentId: null, rule: all({ tag: tags.bob }) });
+
+            for (const [body, status] of [
+                [{ rule: { all: [], none: [] } }, 400],
+                [{ rule: { all: [{ any: [] }], none: [] } }, 400],
+                [{}, 400],
+                [{ rule: all({ tag: tags.a }), folder: id(1) }, 400],
+                [{ rule: all({ tag: tags.a }), after: 'nothing' }, 400],
+                [{ rule: all({ tag: tags.bob }) }, 404],
+                [{ rule: all({ folder: bobs.id }) }, 404],
+            ] as const) {
+                await expect(call('POST', '/files/search', body)).resolves.toMatchObject({ status });
+            }
+
+            const items = Array.from({ length: 50 }, () => ({ tag: tags.a }));
+            const rule = { all: Array.from({ length: 11 }, () => ({ any: items })), none: [] };
+            await expect(call('POST', '/files/search', { rule })).resolves.toMatchObject({
+                status: 409,
+                body: { code: 'RULE_TOO_LONG' },
+            });
         });
     });
 

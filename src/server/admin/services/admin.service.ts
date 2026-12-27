@@ -42,7 +42,13 @@ export class AdminService implements IAdminService {
 
         return people.map((person) => {
             const names = profiles.flatMap(({ name, members }) =>
-                members.some(({ id, kind }) => kind === 'user' && id === person.id) ? name : [],
+                members.some(({ id, kind }) =>
+                    person.application
+                        ? kind === 'application' && id === person.application
+                        : kind === 'user' && id === person.id,
+                )
+                    ? name
+                    : [],
             );
 
             return {

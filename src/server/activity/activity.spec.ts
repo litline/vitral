@@ -68,6 +68,17 @@ describe('Activity', () => {
         expect(logger.audit).toHaveBeenCalledWith('person.limits', { user: ADA, target: BOB, quota: 0 });
     });
 
+    it('should also say when another application is let in', async () => {
+        await history.see(state({ user: [['use'], ADA] }));
+        const [user] = state({ user: [['use'], ADA] }).profiles;
+        const members = [...user.members, { id: 'surco', kind: 'application' as const }];
+        await history.see({ application: 'vitral', others: [], profiles: [{ ...user, members }] }, ADA);
+
+        await expect(written()).resolves.toStrictEqual([
+            { action: 'member.update', by: 'Ada', to: 'ServiceAccount:surco', added: ['user'], removed: [] },
+        ]);
+    });
+
     it('should forget what is more than one year old', async () => {
         await activity.note({ action: 'limits.update', actor: ADA });
         await activity.clean();

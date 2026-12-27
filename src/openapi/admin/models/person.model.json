@@ -3,7 +3,7 @@
     "properties": {
         "id": {
             "type": "string",
-            "description": "Identity of Ory",
+            "description": "Identity of Ory or, of another application, the owner of its files",
             "format": "uuid"
         },
         "name": {
@@ -11,6 +11,10 @@
         },
         "email": {
             "type": "string"
+        },
+        "application": {
+            "type": "string",
+            "description": "Its client in Hydra. Only when it is not a person, but another application"
         },
         "used": {
             "type": "integer",

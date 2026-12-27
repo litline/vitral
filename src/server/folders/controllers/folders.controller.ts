@@ -15,28 +15,15 @@ import { IHTTPController, IHTTPRoute } from '../../crosscutting/http-server/inte
 
 import { FoldersTokens } from '../folders.tokens';
 import { IFolderService } from '../interfaces/folder.service.interface';
+import { RULE } from '../schemas/rule.schema';
 
 const FOLDER_ID = ID_PARAMS.properties.id;
-const object = (properties: Record<string, object>) => ({
-    type: 'object',
-    properties,
-    required: Object.keys(properties),
-    additionalProperties: false,
-});
-const ITEMS = {
-    type: 'array',
-    maxItems: 50,
-    items: { oneOf: [object({ tag: { type: 'integer', minimum: 1, maximum: 999_999_999 } }), object({ folder: FOLDER_ID })] },
-};
 const FOLDER = {
     type: 'object',
     properties: {
         name: { type: 'string', minLength: 1, maxLength: 128 },
         parentId: { oneOf: [FOLDER_ID, { type: 'null' }] },
-        rule: object({
-            all: { type: 'array', maxItems: 20, items: object({ any: { ...ITEMS, minItems: 1 } }) },
-            none: ITEMS,
-        }),
+        rule: RULE,
     },
     additionalProperties: false,
 };
@@ -53,7 +40,7 @@ export class FoldersController implements IHTTPController {
     ) {
         const params = new ValidateParams(ID_PARAMS);
 
-        this.middlewares = { before: [guard.use] };
+        this.middlewares = { before: [guard.withApplications.use] };
         this.routes = [
             { method: EHTTPMethod.GET, action: this.list.bind(this) },
             {

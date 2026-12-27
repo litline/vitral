@@ -24,11 +24,12 @@ export class TrashController implements IHTTPController {
     ) {
         const ids = { before: [new ValidateBody(IDS_BODY)] };
 
-        this.middlewares = { before: [guard.use] };
+        this.middlewares = { before: [guard.withApplications.use] };
         this.routes = [
             { method: EHTTPMethod.POST, action: this.add.bind(this), middlewares: ids },
             { method: EHTTPMethod.POST, path: '/restore', action: this.restore.bind(this), middlewares: ids },
-            { method: EHTTPMethod.DELETE, action: this.empty.bind(this) },
+            // What is deleted for ever is always decided by a person
+            { method: EHTTPMethod.DELETE, action: this.empty.bind(this), middlewares: { before: [guard.use] } },
         ];
     }
 

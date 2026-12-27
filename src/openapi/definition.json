@@ -71,6 +71,9 @@
         "/api/files": {
             "$ref": "./files/paths/files.path.json"
         },
+        "/api/files/search": {
+            "$ref": "./files/paths/files-search.path.json"
+        },
         "/api/files/{id}": {
             "$ref": "./files/paths/file.path.json"
         },
@@ -198,6 +201,12 @@
                 "type": "apiKey",
                 "in": "cookie",
                 "name": "vitral_session"
+            },
+            "application": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT",
+                "description": "Token of Hydra (`client_credentials`) of another application, with Vitral in its audience"
             }
         }
     },

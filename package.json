@@ -13,9 +13,11 @@
         "dev:up": "docker compose up -d",
         "dev:setup": "node --env-file=.env scripts/dev-setup.mjs",
         "grant-access": "node scripts/grant-access.mjs",
+        "add-application": "node scripts/add-application.mjs",
         "prebuild": "npm run openapi:build",
-        "build": "ng build && npm run build:transfer",
+        "build": "ng build && npm run build:transfer && npm run build:package",
         "build:transfer": "esbuild src/transfer/service/main.ts --bundle --platform=node --format=esm --target=node24 --external:node-datachannel --outfile=dist/transfer/main.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+        "build:package": "node scripts/build-package.mjs",
         "start:prod": "node --env-file=.env dist/vitral/server/server.mjs",
         "openapi:bundle": "redocly bundle src/openapi/definition.json --output src/openapi/specification.json",
         "openapi:test": "redocly lint src/openapi/specification.json",
@@ -25,7 +27,7 @@
         "test:server": "vitest run --config vitest.config.mts",
         "test:web": "ng test",
         "test:coverage": "npm run test:server -- --coverage && npm run test:web -- --configuration=coverage",
-        "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit"
+        "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit && tsc -p tsconfig.package.json --noEmit --emitDeclarationOnly false"
     },
     "dependencies": {
         "@angular/cdk": "^22.3.5",
@@ -44,6 +46,7 @@
         "ajv": "^8.20.0",
         "express": "^5.1.0",
         "inversify": "^8.1.0",
+        "jose": "^6.3.1",
         "music-metadata": "^13.8.0",
         "node-datachannel": "^0.33.7",
         "openapi-fetch": "^0.17.0",

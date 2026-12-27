@@ -80,7 +80,7 @@ export class ConnectionService implements IConnectionService {
         return {
             ...node,
             ticket: signGrant(
-                { kind: 'connect', user, endpoint, exp: grantExpiration() },
+                { kind: 'connect', user, endpoint, exp: grantExpiration(user) },
                 this.environment.transferSecret,
             ),
         };

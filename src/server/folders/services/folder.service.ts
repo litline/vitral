@@ -1,7 +1,7 @@
 import { inject, injectable } from 'inversify';
 import { randomUUID } from 'node:crypto';
 
-import { Folder, FolderCreate, FolderUpdate } from '../../../package';
+import { Folder, FolderCreate, FolderRule, FolderUpdate } from '../../../package';
 import { folderFinder } from '../../../rules/folder-finder.function';
 import { namedFolders, ruleTags, usersOfFolder, withSubfolders } from '../../../rules/named-folders.function';
 
@@ -130,6 +130,13 @@ export class FolderService implements IFolderService {
         return folderCondition(id, folders, params);
     }
 
+    public async ruleCondition(userId: string, rule: FolderRule, params: unknown[]) {
+        // As a folder at the root that nobody sees. No other one has an empty name
+        const folder = { id: '', name: '', parentId: null, rule };
+
+        return folderCondition('', await this.check(this.database, userId, folder), params);
+    }
+
     private folders(database: IDatabase, userId: string) {
         return database.query<FolderRow>(
             `select id, name, parent_id as "parentId", rule from folders where owner_id = $1 order by lower(name), id`,
@@ -137,15 +144,15 @@ export class FolderService implements IFolderService {
         );
     }
 
-    /** Whether a folder can be saved like this */
-    private async check(transaction: IDatabase, userId: string, folder: FolderRow) {
+    /** Whether a folder can be saved like this. Returns all of them, with it */
+    private async check(database: IDatabase, userId: string, folder: FolderRow) {
         const { id, name, parentId, rule } = folder;
 
         if (!rule.all.length && !rule.none.length) {
             throw new HTTPError(400, 'BAD_REQUEST', 'The rule has no conditions');
         }
 
-        const others = (await this.folders(transaction, userId)).filter((other) => other.id !== id);
+        const others = (await this.folders(database, userId)).filter((other) => other.id !== id);
         const all = new Map([...others, folder].map((one) => [one.id, one]));
 
         if (namedFolders(folder).some((named) => !all.has(named))) {
@@ -153,7 +160,7 @@ export class FolderService implements IFolderService {
         }
 
         const tags = [...new Set(ruleTags(rule))];
-        const known = await transaction.query('select id from tags where owner_id = $1 and id = any($2::int[])', [
+        const known = await database.query('select id from tags where owner_id = $1 and id = any($2::int[])', [
             userId,
             tags,
         ]);
@@ -173,5 +180,7 @@ export class FolderService implements IFolderService {
         if (problem) {
             throw conflict(problem, PROBLEMS[problem]);
         }
+
+        return all;
     }
 }

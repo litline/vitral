@@ -19,6 +19,7 @@ export type { Download } from './types/download.type';
 export type { FileMetadata } from './types/file-metadata.type';
 export type { FilePage } from './types/file-page.type';
 export type { FilePatch } from './types/file-patch.type';
+export type { FilesSearch } from './types/files-search.type';
 export type { FilesUpdate } from './types/files-update.type';
 export type { Folder } from './types/folder.type';
 export type { FolderCreate } from './types/folder-create.type';

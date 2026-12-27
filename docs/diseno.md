@@ -398,6 +398,7 @@ Lo que decide no es solo la velocidad: cuotas, ciclos y borrados necesitan trans
 | `uploads`, `upload_parts` | Subidas a medias y los blobs de cada parte. También lo que se escribe mientras suben, y `original_name`, para reconocer el fichero aunque se renombre |
 | `blob_deletions` | Blobs pendientes de borrar en Block IO |
 | `users` | Quién ha entrado, y sus límites propios (`quota`, `max_file`, `max_links`) |
+| `applications` | Qué dueño tiene cada [aplicación](#aplicaciones) en `users` |
 | `profiles` | Título y límites de cada perfil. Qué da y quién lo tiene está en Keto |
 | `activity`, `access_seen` | Quién cambió qué, y lo último que se vio en Keto, para saber qué ha cambiado |
 
@@ -468,13 +469,46 @@ Espacio, tamaño del fichero más grande y enlaces abiertos a la vez. Para cada 
 2. El más generoso de sus perfiles.
 3. El de todos.
 
+### Aplicaciones
+
+Otra aplicación puede guardar sus ficheros en Vitral, con sus etiquetas, carpetas y cuota. La primera es Surco, para la música.
+
+```mermaid
+sequenceDiagram
+    participant N as Navegador
+    participant A as Otra aplicación
+    participant H as Hydra
+    participant V as API de Vitral
+    participant T as Transferencias
+    A->>H: Su secreto (client_credentials)
+    H-->>A: Token firmado, solo para Vitral
+    N->>A: Quiero este fichero
+    A->>V: Token, y On-Behalf-Of: ana
+    V->>V: Firma del token, y permiso en Keto
+    V-->>A: Permiso para ana, 5 minutos
+    A-->>N: Permiso
+    N->>T: Partes, por WebRTC
+```
+
+- **Entra con una cuenta de servicio de Hydra**, sin cookie ni persona. Vitral comprueba la firma con las claves públicas, quién lo emitió, que sea para `vitral`, que no haya caducado y que no sea el token de una persona.
+- **Quién puede entrar sigue en Keto**, con un perfil, como `ServiceAccount:<cliente>`. Quitárselo tarda 30 segundos en notarse.
+- **Tiene su propio espacio.** Nunca ve los ficheros de una persona, y ninguna ve los suyos. La tabla `applications` le da un dueño propio la primera vez que entra.
+- **Hay cosas que solo hace una persona**, tenga el perfil que tenga: administrar, compartir, vaciar la papelera, borrar para siempre, quitar la ubicación y usar la aplicación de Vitral. Con un token, la cookie ni se mira.
+- **Dice para quién pide** cada conexión, subida o descarga, con un nombre que Vitral no conoce (`On-Behalf-Of`). El permiso de uno no sirve en la conexión de otro.
+- **Elige el tamaño de las partes** al descargar, de 16 KiB a 16 MiB. Las pequeñas llegan antes, para reproducir algo.
+- **`POST /api/files/search`** pregunta con una regla sin guardarla en ninguna carpeta. También sirve a las personas.
+
+En el clúster se da de alta [con manifiestos](despliegue.md#dar-de-alta-otra-aplicación), y en local con `npm run add-application`. Lo que necesita para hablar con Vitral es el paquete `@litline/vitral`: el cliente de la API y, en `@litline/vitral/transfer`, las transferencias del navegador.
+
+Medido con Hydra, Keto, PostgreSQL y Block IO reales en local, y una aplicación con 20.000 ficheros y 2.500 carpetas: listarlas tarda 0,1 s, una regla suelta unos 35 ms, y un permiso de descarga menos de 10 ms.
+
 ### Administración
 
 Cada apartado aparece solo si tienes su permiso.
 
 | Apartado | Qué permite |
 |---|---|
-| Personas | Quién ha entrado y quién podría. La ficha de cada una: perfiles, qué puede con ellos, límites propios y cerrar todos sus enlaces |
+| Personas | Quién ha entrado y quién podría, y las [aplicaciones](#aplicaciones), que se distinguen. La ficha de cada una: perfiles, qué puede con ellos, límites propios y cerrar todos sus enlaces |
 | Perfiles | Qué da cada uno, en una tabla. Crear, cambiar y borrar, solo con "Administrarlo todo" |
 | Espacio | Los límites de todos, y ver si el disco se llenaría antes |
 | Enlaces | Los de todos, sin decir cómo se abren. Cerrarlos, con un motivo |
@@ -602,7 +636,8 @@ Hoy todas las rutas de ficheros y conexiones exigen haber entrado. Esto es la pr
 |---|---|
 | Cada visitante | 8, en lugar de 12 |
 | Cada enlace, entre todos sus visitantes | 40 |
-| Todos los enlaces juntos | 80. Las otras 40 quedan para quien tiene cuenta |
+| Cada persona de otra [aplicación](#aplicaciones) | 16 |
+| Todos los enlaces y las aplicaciones, juntos | 80. Las otras 40 quedan para quien tiene cuenta |
 
 - Si no hay sitio se dice "hay mucha gente descargando", y se reintenta solo.
 
@@ -657,6 +692,7 @@ Mismo stack y organización que Bia: Angular con SSR y [Litline](https://github.
 | 6 | [Enlaces](#9-compartir): crear, abrir, caducar y revocar, con contraseña, límites y reclamaciones. Descarga de ficheros sueltos | ✅ Un fichero nuevo en la carpeta no aparece en el enlace. ✅ Una bajada en pausa ya no sigue a los 5 minutos de revocar. ✅ Con los enlaces llenos queda sitio para quien tiene cuenta, en las pruebas automáticas. **Falta** verlo desplegado: desde otra red, y con una bajada larga en marcha |
 | 7 | Descargar todo en un ZIP, avisos de lo nuevo y lo reetiquetado, y veces que se abre | ✅ Un ZIP de 4,4 GB con 152 ficheros, nombres repetidos, el servicio de transferencias caído a mitad y una pausa, se abrió con `unzip` y `7z`, y su contenido es idéntico. **Falta** probarlo desplegado, en Firefox, en Android y con los programas de Windows y Mac |
 | 8 | [Permisos](#permisos) por partes, perfiles, límites por perfil, y la administración nueva | ✅ Con Bia y Keto reales en local, cuatro cuentas con perfiles distintos solo pudieron lo suyo, y ninguna darse más. **Falta** desplegarlo |
+| 9 | [Aplicaciones](#aplicaciones): cuentas de servicio, permisos para otra persona, preguntar con una regla y el paquete `@litline/vitral` | ✅ Con Ory y Block IO reales en local: el permiso de una persona no sirvió en la conexión de otra, ni la aplicación pudo administrar o vaciar la papelera. **Falta** desplegarlo y publicar el paquete |
 
 ### En el clúster
 

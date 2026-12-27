@@ -13,6 +13,9 @@
             {{ 'admin.person.never' | transloco }}
         }
     </p>
+    @if (data.member.application; as application) {
+        <ll-alert color="info" icon="info">{{ 'admin.person.application' | transloco: { application } }}</ll-alert>
+    }
 
     <section>
         <h3 class="ll-title-md">{{ 'admin.profiles.tab' | transloco }}</h3>
@@ -21,11 +24,11 @@
                 <li>
                     <ll-checkbox
                         [checked]="chosen().has(profile.name)"
-                        [disabled]="!session.can('members') || !!store.failure() || !profile.covered"
+                        [disabled]="!session.can('members') || !!store.failure() || !!data.member.application || !profile.covered"
                         (change)="toggle(profile, $event.checked)"
                         >{{ profile.title }}</ll-checkbox
                     >
-                    @if (session.can('members') && !profile.covered) {
+                    @if (session.can('members') && !data.member.application && !profile.covered) {
                         <p class="ll-body-sm vitral-muted">{{ 'admin.person.uncovered' | transloco }}</p>
                     }
                 </li>

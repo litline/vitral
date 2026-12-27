@@ -142,6 +142,10 @@ flowchart LR
 The API says who can move what, and the transfer service moves it. The bytes live in Block IO, in blocks that are not
 repeated; PostgreSQL only knows what the files are.
 
+**Another application can keep its files here too**, with a service account of Hydra and its own space, apart from the
+ones of the people. The client and the transfers are the package
+[`@litline/vitral`](src/package/README.md), and `npm run add-application` registers it.
+
 ## Documentation
 
 | | What it has |

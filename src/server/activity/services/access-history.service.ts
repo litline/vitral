@@ -1,6 +1,7 @@
 import { inject, injectable } from 'inversify';
 
 import { IAccessState } from '../../access';
+import { applicationSubject } from '../../access/functions/application-subject.function';
 import { DatabaseTokens, IDatabase } from '../../crosscutting/database';
 import { IProfileService, PeopleTokens } from '../../people';
 
@@ -39,7 +40,9 @@ export class AccessHistoryService implements IAccessHistoryService {
         const now = profiles.flatMap(({ name: profile, permissions, members }): ISeen[] => [
             ...permissions.map((value) => ({ profile, kind: 'permission' as const, value })),
             ...members.flatMap(({ id, kind }) =>
-                kind === 'user' ? { profile, kind: 'member' as const, value: id } : [],
+                kind === 'user' || kind === 'application'
+                    ? { profile, kind: 'member' as const, value: kind === 'user' ? id : applicationSubject(id) }
+                    : [],
             ),
         ]);
         const gone = await this.database.transaction(async (transaction) => {

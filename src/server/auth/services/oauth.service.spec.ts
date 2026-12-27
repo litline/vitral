@@ -22,6 +22,7 @@ describe('OAuthService', () => {
         const configuration = new oauth.Configuration(
             {
                 issuer: 'http://ory',
+                jwks_uri: 'http://ory/keys',
                 authorization_endpoint: 'http://ory/oauth2/auth',
                 end_session_endpoint: 'http://ory/logout',
             },
@@ -30,6 +31,10 @@ describe('OAuthService', () => {
         oauth.allowInsecureRequests(configuration);
         vi.mocked(oauth.discovery).mockResolvedValue(configuration);
         service = new OAuthService(environment);
+    });
+
+    it('should say where the keys of Ory are, as it says of itself', async () => {
+        await expect(service.issuer()).resolves.toStrictEqual({ issuer: 'http://ory', keysUrl: 'http://ory/keys' });
     });
 
     it('should send the browser to Ory with everything that has to come back', async () => {

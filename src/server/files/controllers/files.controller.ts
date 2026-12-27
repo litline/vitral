@@ -2,14 +2,18 @@ import { Request, Response } from 'express';
 import { inject, injectable } from 'inversify';
 
 import { FilesQuery } from '../../../package';
+import { PART_SIZE } from '../../../transfer/protocol/parts.function';
 
 import { AuthTokens, IGuard } from '../../auth';
-import { currentUser } from '../../auth/functions/current-user.function';
+import { currentActor, currentUser } from '../../auth/functions/current-user.function';
+import { HTTPError } from '../../crosscutting/common/errors/http-error';
 import { ValidateBody, ValidateParams, ValidateQuery } from '../../crosscutting/common/middlewares';
 import { ID_PARAMS } from '../../crosscutting/common/schemas/id-params.schema';
 import { HTTPResponse, NoContentHTTPResponse } from '../../crosscutting/http-server/classes/responses';
 import { EHTTPMethod } from '../../crosscutting/http-server/enums/http-method.enum';
 import { IHTTPController, IHTTPRoute } from '../../crosscutting/http-server/interfaces';
+
+import { RULE } from '../../folders/schemas/rule.schema';
 
 import { FilesTokens } from '../files.tokens';
 import { IFileService } from '../interfaces/file.service.interface';
@@ -31,6 +35,26 @@ const QUERY = {
     not: { required: ['in', 'folder'] },
     additionalProperties: false,
 };
+/** The same, without a place: the rule says it, and it does not have to be of any folder */
+const SEARCH = {
+    type: 'object',
+    properties: {
+        rule: RULE,
+        after: QUERY.properties.after,
+        limit: { type: 'integer', minimum: 1, maximum: 200 },
+        search: QUERY.properties.search,
+    },
+    required: ['rule'],
+    additionalProperties: false,
+};
+/** It arrives as text */
+const PARTS = {
+    type: 'object',
+    properties: { partSize: { type: 'string', pattern: '^[1-9]\\d{4,7}$' } },
+    additionalProperties: false,
+};
+/** With less, saying it would be more than the bytes. With more, it would not fit in the transfer service */
+const SMALLEST_PART = 16 * 1024;
 const TAGS = { type: 'array', maxItems: 200, items: { type: 'integer', minimum: 1, maximum: 999_999_999 } };
 const UPDATE = {
     type: 'object',
@@ -57,9 +81,11 @@ export class FilesController implements IHTTPController {
         @inject(FilesTokens.ILocationService) private readonly locationService: ILocationService,
         @inject(AuthTokens.IGuard) guard: IGuard,
     ) {
-        const id = { before: [new ValidateParams(ID_PARAMS)] };
+        const params = new ValidateParams(ID_PARAMS);
+        // What can not be undone is always decided by a person
+        const id = { before: [guard.use, params] };
 
-        this.middlewares = { before: [guard.use] };
+        this.middlewares = { before: [guard.withApplications.use] };
         this.routes = [
             {
                 method: EHTTPMethod.GET,
@@ -71,8 +97,19 @@ export class FilesController implements IHTTPController {
                 action: this.update.bind(this),
                 middlewares: { before: [new ValidateBody(UPDATE)] },
             },
+            {
+                method: EHTTPMethod.POST,
+                path: '/search',
+                action: this.search.bind(this),
+                middlewares: { before: [new ValidateBody(SEARCH)] },
+            },
             { method: EHTTPMethod.DELETE, path: '/:id', action: this.delete.bind(this), middlewares: id },
-            { method: EHTTPMethod.POST, path: '/:id/download', action: this.download.bind(this), middlewares: id },
+            {
+                method: EHTTPMethod.POST,
+                path: '/:id/download',
+                action: this.download.bind(this),
+                middlewares: { before: [params, new ValidateQuery(PARTS)] },
+            },
             {
                 method: EHTTPMethod.DELETE,
                 path: '/:id/location',
@@ -92,6 +129,10 @@ export class FilesController implements IHTTPController {
         await new HTTPResponse(page, {}).reply(response);
     }
 
+    public async search({ body }: Request, response: Response) {
+        await new HTTPResponse(await this.fileService.list(currentUser(response).id, body), {}).reply(response);
+    }
+
     public async update({ body }: Request, response: Response) {
         await this.fileService.update(currentUser(response).id, body);
         await new NoContentHTTPResponse().reply(response);
@@ -102,8 +143,17 @@ export class FilesController implements IHTTPController {
         await new NoContentHTTPResponse().reply(response);
     }
 
-    public async download({ params }: Request, response: Response) {
-        const download = await this.fileService.download(currentUser(response).id, params['id'] as string);
+    public async download({ params, query }: Request, response: Response) {
+        const partSize = query['partSize'] ? Number(query['partSize']) : PART_SIZE;
+
+        if (partSize < SMALLEST_PART || partSize > PART_SIZE) {
+            throw new HTTPError(400, 'BAD_REQUEST', `"partSize" goes from ${SMALLEST_PART} to ${PART_SIZE}`);
+        }
+
+        const download = await this.fileService.download(currentUser(response).id, params['id'] as string, {
+            actor: currentActor(response),
+            partSize,
+        });
 
         await new HTTPResponse(download, {}).reply(response);
     }

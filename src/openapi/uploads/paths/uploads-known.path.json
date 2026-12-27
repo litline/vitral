@@ -5,6 +5,14 @@
         ],
         "operationId": "getKnownFiles",
         "summary": "Which of these files are already in Vitral, by their path, name, size and date. The trash does not count",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "requestBody": {
             "required": true,
             "content": {

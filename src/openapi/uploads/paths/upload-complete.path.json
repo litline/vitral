@@ -5,6 +5,14 @@
         ],
         "operationId": "completeUpload",
         "summary": "Joins the parts. It can be repeated: it answers the same file",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "parameters": [
             {
                 "name": "id",

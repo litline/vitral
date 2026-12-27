@@ -34,6 +34,22 @@ describe('VitralApiClient', () => {
         expect(lastRequest().headers.get('cookie')).toBe('session=1');
     });
 
+    it('should ask for a token before each call, and say for whom it is', async () => {
+        const token = vi.fn().mockResolvedValueOnce('one').mockReturnValueOnce('two');
+        const client = new VitralApiClient(BASE_URL, { token });
+
+        answer(200, {});
+        await client.files.download('id', 65_536);
+        expect(lastRequest().url).toBe(`${BASE_URL}/api/files/id/download?partSize=65536`);
+        expect(lastRequest().headers.get('authorization')).toBe('Bearer one');
+        expect(lastRequest().headers.has('on-behalf-of')).toBe(false);
+
+        answer(200, {});
+        await client.onBehalfOf('ana').files.search({ rule: { all: [], none: [{ tag: 1 }] } });
+        expect(lastRequest().headers.get('authorization')).toBe('Bearer two');
+        expect(lastRequest().headers.get('on-behalf-of')).toBe('ana');
+    });
+
     it('should reject with the status and the reason', async () => {
         answer(500, { code: 'INTERNAL_SERVER_ERROR', message: 'An error occurred', reason: 'Broken' });
 

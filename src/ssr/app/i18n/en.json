@@ -423,12 +423,14 @@
             "used": "Used",
             "seen": "Last visit",
             "never": "Has not entered yet",
+            "application": "Application",
             "none": "No profile",
             "open": "Open the card of {{name}}",
             "add": "Give someone access",
             "search": "Email or name"
         },
         "person": {
+            "application": "This is not a person: it is another application that keeps its files here, with the service account {{application}}. Its profiles are changed in Bia.",
             "uses": "Uses {{used}} in {{count}} files.",
             "seen": "Last entered on {{date}}.",
             "never": "Has not entered Vitral yet. Once they do, you can set limits of their own.",

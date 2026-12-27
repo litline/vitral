@@ -5,6 +5,19 @@
         ],
         "operationId": "getUploads",
         "summary": "Uploads that have not finished",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
+        "parameters": [
+            {
+                "$ref": "../../common/parameters/on-behalf-of.parameter.json"
+            }
+        ],
         "responses": {
             "200": {
                 "description": "Done",
@@ -36,6 +49,19 @@
         ],
         "operationId": "createUpload",
         "summary": "Reserves the space of a file, or goes on with an upload of the same one",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
+        "parameters": [
+            {
+                "$ref": "../../common/parameters/on-behalf-of.parameter.json"
+            }
+        ],
         "requestBody": {
             "required": true,
             "content": {

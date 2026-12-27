@@ -423,12 +423,14 @@
             "used": "Usado",
             "seen": "Última visita",
             "never": "Aún no ha entrado",
+            "application": "Aplicación",
             "none": "Sin perfil",
             "open": "Abrir la ficha de {{name}}",
             "add": "Dar acceso a alguien",
             "search": "Correo o nombre"
         },
         "person": {
+            "application": "No es una persona: es otra aplicación, que guarda aquí sus ficheros con la cuenta de servicio {{application}}. Sus perfiles se cambian en Bia.",
             "uses": "Usa {{used}} en {{count}} ficheros.",
             "seen": "Entró por última vez el {{date}}.",
             "never": "Aún no ha entrado en Vitral. Cuando lo haga podrás ponerle límites propios.",

@@ -22,6 +22,12 @@ export class OAuthService implements IOAuthService {
         >,
     ) {}
 
+    public async issuer() {
+        const { issuer, jwks_uri: keysUrl } = (await this.discover()).serverMetadata();
+
+        return { issuer, keysUrl: keysUrl! };
+    }
+
     public async login() {
         const configuration = await this.discover();
         const login = {

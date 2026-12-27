@@ -50,7 +50,7 @@ export class TagsController implements IHTTPController {
     ) {
         const params = new ValidateParams(PARAMS);
 
-        this.middlewares = { before: [guard.use] };
+        this.middlewares = { before: [guard.withApplications.use] };
         this.routes = [
             { method: EHTTPMethod.GET, action: this.list.bind(this) },
             {

@@ -5,6 +5,14 @@
         ],
         "operationId": "getConnectionSettings",
         "summary": "What the browser needs before connecting",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "responses": {
             "200": {
                 "description": "Done",
@@ -33,6 +41,19 @@
         ],
         "operationId": "connect",
         "summary": "Exchanges session descriptions with the transfer service (WebRTC)",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
+        "parameters": [
+            {
+                "$ref": "../../common/parameters/on-behalf-of.parameter.json"
+            }
+        ],
         "requestBody": {
             "required": true,
             "content": {

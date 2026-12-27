@@ -57,14 +57,20 @@ export class AdminStore {
             name: person.name,
             profiles: person.profiles,
             person,
+            ...(person.application && { application: person.application }),
         }));
-        const seen = new Set(entered.map(({ id }) => id));
+        const seen = new Set(entered.map(({ id, application }) => application ?? id));
         const waiting = new Map<string, IMember>();
 
         for (const { name, members } of this.profiles()) {
             for (const { id, kind } of members) {
-                if (kind === 'user' && !seen.has(id)) {
-                    const member = waiting.get(id) ?? { id, name: this.nameOf(id), profiles: [] };
+                if ((kind === 'user' || kind === 'application') && !seen.has(id)) {
+                    const member = waiting.get(id) ?? {
+                        id,
+                        name: kind === 'user' ? this.nameOf(id) : id,
+                        profiles: [],
+                        ...(kind === 'application' && { application: id }),
+                    };
 
                     waiting.set(id, { ...member, profiles: [...member.profiles, name] });
                 }
@@ -108,7 +114,8 @@ export class AdminStore {
         return (
             this.people().find((person) => person.id === id)?.name ??
             this.known().find((member) => member.id === id)?.name ??
-            id
+            // As Keto calls another application
+            id.replace(/^ServiceAccount:/, '')
         );
     }
 

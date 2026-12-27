@@ -19,6 +19,7 @@ const tuple = (text: string): Tuple => {
 
 describe('AccessService', () => {
     const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
+    const query = vi.fn();
     let service: AccessService;
 
     /** Keto with these tuples, one per page, that allows `<object> <relation>` to everybody */
@@ -41,7 +42,13 @@ describe('AccessService', () => {
             searchParams.delete('page_token');
             const found = tuples
                 .map(tuple)
-                .filter((one) => [...searchParams].every(([name, value]) => one[name as keyof Tuple] === value));
+                .filter((one) =>
+                    [...searchParams].every(([name, value]) => {
+                        const [field, part] = name.split('.') as [keyof Tuple, string?];
+
+                        return (part ? (one[field] as Record<string, string>)?.[part] : one[field]) === value;
+                    }),
+                );
 
             return reply({
                 relation_tuples: found.slice(page, page + 1),
@@ -58,7 +65,8 @@ describe('AccessService', () => {
     beforeEach(() => {
         vi.stubGlobal('fetch', fetchMock);
         vi.useFakeTimers();
-        service = new AccessService({ ketoReadUrl: 'http://keto', ketoApplication: 'vitral' });
+        service = new AccessService({ ketoReadUrl: 'http://keto', ketoApplication: 'vitral' }, { query });
+        query.mockResolvedValue([]);
     });
     afterEach(() => {
         vi.unstubAllGlobals();
@@ -149,6 +157,7 @@ describe('AccessService', () => {
                 'Role:vitral/user#members_user@ada',
                 'Role:vitral/user#members_group@Group:family',
                 'Role:vitral/user#members_role@Role:vitral/friends',
+                'Role:vitral/user#members_user@ServiceAccount:surco',
             ],
         );
 
@@ -163,6 +172,7 @@ describe('AccessService', () => {
                         { id: 'ada', kind: 'user' },
                         { id: 'family', kind: 'group' },
                         { id: 'vitral/friends', kind: 'role' },
+                        { id: 'surco', kind: 'application' },
                     ],
                 },
             ],
@@ -171,6 +181,24 @@ describe('AccessService', () => {
                 { subject: 'eve', permissions: ['storage:view'] },
             ],
         });
+    });
+
+    it('should ask for another application by its client, also with the owner of its files', async () => {
+        const tuples = ['Role:vitral/no-links#members_user@ServiceAccount:surco', 'Role:vitral/user#members_user@surco'];
+        keto(['vitral use'], tuples);
+        query.mockImplementation(async (_sql, [id]) => (id === 'owner' ? [{ id: 'surco' }] : []));
+
+        for (const who of ['ServiceAccount:surco', 'owner']) {
+            await expect(service.permissions(who)).resolves.toStrictEqual(new Set(['use']));
+            await expect(service.profiles(who)).resolves.toStrictEqual(['no-links']);
+        }
+
+        const asked = fetchMock.mock.calls.flatMap(([url, init]) =>
+            url.includes('/batch/check') ? (JSON.parse(init!.body as string) as { tuples: Tuple[] }).tuples : [],
+        );
+        const subject_set = { namespace: 'ServiceAccount', object: 'surco', relation: '' };
+        expect(asked.every((one) => !one.subject_id && !!one.subject_set)).toBe(true);
+        expect(asked[0]).toMatchObject({ subject_set });
     });
 
     it('should be empty when nobody has written anything yet', async () => {

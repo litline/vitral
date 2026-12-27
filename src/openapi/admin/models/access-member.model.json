@@ -3,12 +3,13 @@
     "properties": {
         "id": {
             "type": "string",
-            "description": "Identity, or the name of the group or role"
+            "description": "Identity, the client of the application, or the name of the group or role"
         },
         "kind": {
             "type": "string",
             "enum": [
                 "user",
+                "application",
                 "group",
                 "role"
             ]

@@ -25,7 +25,9 @@ export const getGuard = (closed: (Permission | 'session')[] = []): IGuard => {
         handle: (...args) => (closed.includes(name) ? refuse : enter).handle(...args),
     });
 
-    return { session: guard('session'), use: guard('use'), can: guard };
+    const doors = { use: guard('use'), can: guard };
+
+    return { session: guard('session'), ...doors, withApplications: doors };
 };
 
 /** Real requests to a controller. Returns how to do them */

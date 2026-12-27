@@ -13,6 +13,8 @@ export interface ITokens {
 }
 
 export interface IOAuthService {
+    /** How it calls itself, and where its public keys are */
+    issuer(): Promise<{ issuer: string; keysUrl: string }>;
     /** Where to send the browser to log in */
     login(): Promise<{ url: string; login: ILogin }>;
     /** Who it is. `url` is the one the browser came back with */

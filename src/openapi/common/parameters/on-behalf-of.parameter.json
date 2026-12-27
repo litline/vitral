@@ -1,0 +1,10 @@
+{
+    "name": "On-Behalf-Of",
+    "in": "header",
+    "required": false,
+    "schema": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "description": "Only for applications: who is going to transfer, by the name that the application wants. The permission is only of use in the connections that were asked for with the same name"
+}

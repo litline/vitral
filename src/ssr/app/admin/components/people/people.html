@@ -9,6 +9,9 @@
             <th ll-header-cell *llHeaderCellDef>{{ 'admin.people.name' | transloco }}</th>
             <td ll-cell *llCellDef="let member">
                 <div class="vitral-break">{{ member.name }}</div>
+                @if (member.application) {
+                    <div class="ll-body-sm vitral-muted">{{ 'admin.people.application' | transloco }}</div>
+                }
                 @if (member.person?.email; as email) {
                     @if (email !== member.name) {
                         <div class="ll-body-sm vitral-muted vitral-break">{{ email }}</div>

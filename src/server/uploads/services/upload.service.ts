@@ -54,7 +54,7 @@ export class UploadService implements IUploadService {
         private readonly environment: Pick<IEnvironmentService, 'transferSecret'>,
     ) {}
 
-    public async create(userId: string, file: UploadCreate) {
+    public async create(userId: string, file: UploadCreate, actor = userId) {
         const { name, size, type = '', modifiedAt, path = '', metadata = {}, location, prepared } = file;
         const places = location?.length ? location : null;
 
@@ -104,7 +104,7 @@ export class UploadService implements IUploadService {
             return created;
         });
 
-        return this.toUpload(userId, row);
+        return this.toUpload(actor, row);
     }
 
     public async known(userId: string, files: UploadsKnown['files']) {
@@ -129,16 +129,16 @@ export class UploadService implements IUploadService {
         return rows.map(({ position }) => position);
     }
 
-    public async list(userId: string) {
+    public async list(userId: string, actor = userId) {
         const rows = await this.database.query<IUploadRow>(
             `select ${COLUMNS} from uploads where owner_id = $1 order by created_at desc`,
             [userId],
         );
 
-        return rows.map((row) => this.toUpload(userId, row));
+        return rows.map((row) => this.toUpload(actor, row));
     }
 
-    public async get(userId: string, id: string) {
+    public async get(userId: string, id: string, actor = userId) {
         const [row] = await this.database.query<IUploadRow>(
             `select ${COLUMNS} from uploads where id = $1 and owner_id = $2`,
             [id, userId],
@@ -148,7 +148,7 @@ export class UploadService implements IUploadService {
             throw notFound('Upload');
         }
 
-        return this.toUpload(userId, row);
+        return this.toUpload(actor, row);
     }
 
     public async cancel(userId: string, id: string) {
@@ -331,7 +331,7 @@ export class UploadService implements IUploadService {
 
     private toUpload(user: string, { createdAt, modifiedAt, location: _, ...row }: IUploadRow): Upload {
         const { id, size, partSize } = row;
-        const exp = grantExpiration();
+        const exp = grantExpiration(user);
 
         return {
             ...row,

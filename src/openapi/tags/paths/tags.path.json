@@ -5,6 +5,14 @@
         ],
         "operationId": "getTags",
         "summary": "Tags of the user, by name",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "responses": {
             "200": {
                 "description": "Done",
@@ -36,6 +44,14 @@
         ],
         "operationId": "createTag",
         "summary": "Creates a tag. `TAG_EXISTS`: there is one with that name, whatever its capital letters",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "requestBody": {
             "required": true,
             "content": {

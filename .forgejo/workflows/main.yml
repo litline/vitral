@@ -118,6 +118,6 @@ jobs:
           tag="$(git describe --tags --abbrev=0 --match 'v*')"
           git checkout --quiet "$tag"
           npm ci
-          node scripts/sync-version.mjs "${tag#v}" package.json src/openapi/definition.json
+          node scripts/sync-version.mjs "${tag#v}" package.json src/package/package.json src/openapi/definition.json
           npm run build
           sh scripts/push-image.sh "${tag#v}"

@@ -5,6 +5,14 @@
         ],
         "operationId": "getFiles",
         "summary": "Files of the user, the newest first",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "parameters": [
             {
                 "name": "after",
@@ -96,6 +104,14 @@
         ],
         "operationId": "updateFiles",
         "summary": "Changes files and leaves them prepared. They can be uploads that have not finished: the file will have the changes",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
         "requestBody": {
             "required": true,
             "content": {

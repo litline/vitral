@@ -9,7 +9,10 @@ export interface IAccessState {
 }
 
 export interface IAccessService {
-    /** Everything someone can do: nothing without `use`, and all of it with `configure` */
+    /**
+     * Everything someone can do: nothing without `use`, and all of it with `configure`. It is a user or, before it has
+     * one, the subject of an application (`applicationSubject`)
+     */
     permissions(userId: string): Promise<ReadonlySet<Permission>>;
     /** Names of the profiles that someone has directly */
     profiles(userId: string): Promise<string[]>;
