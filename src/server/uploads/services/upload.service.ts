@@ -29,10 +29,15 @@ interface IUploadRow {
     modifiedAt: Date | null;
     createdAt: Date;
     parts: number[];
+    moving: boolean;
 }
+
+/** Longer than what a slow connection takes to send a part. Later, whoever was sending it has gone */
+const QUIET = '10 minutes';
 
 const COLUMNS = `id, name, size, part_size as "partSize", created_at as "createdAt", original_name as "originalName",
     path, location, modified_at as "modifiedAt",
+    updated_at > now() - interval '${QUIET}' as moving,
     array(select number from upload_parts where upload_id = uploads.id order by number) as parts`;
 
 /** Always in order and only once: it is how the files are grouped to count them */

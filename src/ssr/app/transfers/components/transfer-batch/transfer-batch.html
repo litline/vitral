@@ -1,0 +1,132 @@
+@let one = batch();
+<header class="transfer-batch__head">
+    <div>
+        <h2 class="ll-headline-md vitral-break">
+            {{ one.name || ('transfers.files' | transloco: { count: one.count | number }) }}
+        </h2>
+        <p class="ll-body-md">
+            <ll-spark [color]="color()" /> {{ 'transfers.batch.' + state() | transloco }}
+            @if (state() === 'working' && left(); as time) {
+                <span class="vitral-muted ll-tabular">· {{ 'transfers.batch.left' | transloco: { time } }}</span>
+            }
+        </p>
+    </div>
+    <div class="vitral-header__buttons">
+        <button ll-button="text" type="button" (click)="cancelled.emit()">{{ 'transfers.cancel' | transloco }}</button>
+        @if (one.live) {
+            <button ll-button type="button" (click)="transfers.pauseAll(one.id)">
+                {{ 'transfers.pause' | transloco }}
+            </button>
+        } @else {
+            <button ll-button="filled" type="button" (click)="transfers.resumeAll(one.id)">
+                {{ (one.paused ? 'transfers.resume' : 'transfers.retry') | transloco }}
+            </button>
+        }
+    </div>
+</header>
+
+<ll-viewer>
+    <ll-viewer-row
+        [label]="'transfers.batch.files' | transloco: { done: one.done | number, total: one.count | number }"
+        color="app"
+        >{{ one.percent }} %</ll-viewer-row
+    >
+    <ll-parts
+        [total]="one.dots.total"
+        [done]="one.dots.done"
+        [active]="one.dots.active"
+        [maxCells]="480"
+        [attr.aria-label]="one.name || ('transfers.title' | transloco)"
+    />
+    <ll-viewer-row [label]="'transfers.progress' | transloco: { done: one.bytes | bytes, total: one.size | bytes }">{{
+        one.speed ? (one.speed | bytes) + '/s' : ''
+    }}</ll-viewer-row>
+    @if (one.dots.of === 'folders') {
+        <p llViewerNote>
+            {{ 'transfers.batch.dots' | transloco: { done: one.dots.done.length, total: one.dots.total } }}
+        </p>
+    }
+</ll-viewer>
+
+@if (one.failed.length) {
+    <section>
+        <div class="transfer-batch__title">
+            <h3 class="ll-title-md">{{ 'transfers.batch.broken' | transloco: { count: one.failed.length | number } }}</h3>
+            @if (one.live) {
+                <button ll-button="text" size="sm" type="button" (click)="transfers.retryAll(one.id)">
+                    {{ 'transfers.retry' | transloco }}
+                </button>
+            }
+        </div>
+        <ul>
+            @for (item of failed(); track item.id) {
+                <li class="transfer-batch__failed">
+                    <span class="ll-body-md vitral-break">{{ item.name }}</span>
+                    <span class="ll-body-sm transfer-batch__why">{{
+                        'transfers.failures.' + item.failure | transloco
+                    }}</span>
+                </li>
+            }
+        </ul>
+        @if (one.failed.length > failed().length) {
+            <p class="ll-body-sm vitral-muted">
+                {{ 'transfers.more' | transloco: { count: one.failed.length - failed().length | number } }}
+            </p>
+        }
+    </section>
+}
+
+@if (one.dots.of === 'folders' && (one.now.length || one.next.length)) {
+    <div class="transfer-batch__lists">
+        @if (one.now.length) {
+            <section>
+                <h3 class="ll-title-md">{{ 'transfers.batch.now' | transloco }}</h3>
+                <ul>
+                    @for (place of one.now; track place.path) {
+                        <li>
+                            <div class="transfer-batch__place">
+                                <span class="ll-body-md transfer-batch__name">{{ nameOf(place) }}</span>
+                                <span class="ll-body-sm vitral-muted ll-tabular">{{
+                                    'transfers.progress' | transloco: { done: place.done, total: place.total }
+                                }}</span>
+                            </div>
+                            @if (aboveOf(place); as above) {
+                                <p class="ll-body-sm vitral-muted transfer-batch__name">{{ above }}</p>
+                            }
+                            @for (item of place.moving; track item.id) {
+                                <div class="transfer-batch__file">
+                                    <span class="ll-body-sm vitral-muted transfer-batch__name">{{ item.name }}</span>
+                                    <ll-progress-bar [value]="percentOf(item)" [attr.aria-label]="item.name" />
+                                </div>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        @if (one.next.length) {
+            <section>
+                <h3 class="ll-title-md">{{ 'transfers.batch.next' | transloco }}</h3>
+                <ul>
+                    @for (place of one.next; track place.path) {
+                        <li>
+                            <div class="transfer-batch__place">
+                                <span class="ll-body-md transfer-batch__name">{{ nameOf(place) }}</span>
+                                @let left = place.total - place.done;
+                                <span class="ll-body-sm vitral-muted ll-tabular">{{
+                                    (left === 1 ? 'transfers.file' : 'transfers.files') | transloco: { count: left }
+                                }}</span>
+                            </div>
+                            @if (aboveOf(place); as above) {
+                                <p class="ll-body-sm vitral-muted transfer-batch__name">{{ above }}</p>
+                            }
+                        </li>
+                    }
+                </ul>
+                @if (one.later) {
+                    <p class="ll-body-sm vitral-muted">{{ 'transfers.more' | transloco: { count: one.later } }}</p>
+                }
+            </section>
+        }
+    </div>
+}

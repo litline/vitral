@@ -479,7 +479,7 @@ describe('Files', () => {
                 ]);
             });
 
-            it('should tag every folder, although only the first ones are seen', async () => {
+            it('should show many folders as a tree, and tag all of them', async () => {
                 const screen = await open();
                 const transfers = Array.from({ length: 40 }, (_, index) =>
                     getTransfer(`${index}.mp3`, { path: `Musica/Disco ${index + 1}` }),
@@ -490,13 +490,20 @@ describe('Files', () => {
                     'Subir carpeta',
                     transfers.map(({ file }) => file as File),
                 );
-                expect(suggested(screen)).toHaveLength(30);
-                expect(screen.text()).toMatch(/Musica, Disco 1, .*Disco 11 y 29 más/);
-                await screen.press('Ver las 12 que faltan');
-                expect(suggested(screen)).toHaveLength(42);
+                const rows = screen.all('.file-dialog__tree li');
+                expect(rows).toHaveLength(41);
+                expect(rows[0].textContent).toContain('Musica');
+                expect(rows[40].style.getPropertyValue('--depth')).toBe('1');
+                expect(screen.text()).toContain('las mismas 41 carpetas');
+                // Gray until they are in a folder, and then all of them have the same color
+                const colors = () => new Set(screen.all('.file-dialog__tree ll-tag').map(({ className }) => className));
+                const [before] = colors();
+                expect(before).toContain('gray');
 
                 screen.all('.file-dialog__option input[type=checkbox]')[0].click();
                 await screen.settle();
+                expect(colors().size).toBe(1);
+                expect(colors()).not.toContain(before);
                 await screen.press('Guardar');
                 await vi.waitFor(() => expect(screen.all('app-file-dialog')).toHaveLength(0));
                 expect(api.folders.create).toHaveBeenCalledTimes(41);
@@ -698,7 +705,7 @@ describe('Files', () => {
             await screen.press('a.pdf');
             await screen.press('Editar');
             await screen.pick('Etiquetas', 'playa');
-            expect(api.tags.create).toHaveBeenCalledWith({ name: 'playa', hue: expect.any(String) });
+            expect(api.tags.create).toHaveBeenCalledWith({ name: 'playa' });
 
             await screen.press('Guardar');
             expect(api.files.update.mock.lastCall![0]).toMatchObject({ addTags: [9] });

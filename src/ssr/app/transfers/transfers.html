@@ -3,7 +3,7 @@
         <div>
             <h1 class="ll-headline-lg">{{ 'transfers.title' | transloco }}</h1>
             <p class="ll-body-md vitral-muted ll-tabular">
-                @if (transfers.summary(); as summary) {
+                @if (!alone() && transfers.summary(); as summary) {
                     {{ 'transfers.count' | transloco: { count: summary.count } }} ·
                     {{ 'transfers.progress' | transloco: { done: summary.bytes | bytes, total: summary.total | bytes } }}
                     @if (summary.speed) {
@@ -17,7 +17,7 @@
                 }
             </p>
         </div>
-        @if (transfers.items().length > 1) {
+        @if (!alone() && transfers.items().length > 1) {
             <div class="vitral-header__buttons">
                 @if (live()) {
                     <button ll-button type="button" (click)="transfers.pauseAll()">
@@ -33,7 +33,7 @@
         }
     </header>
 
-    @if (transfers.summary(); as summary) {
+    @if (!alone() && transfers.summary(); as summary) {
         <ll-progress-bar
             class="transfers__total"
             [value]="summary.percent"
@@ -50,6 +50,9 @@
         </ll-alert>
     }
 
+    @for (batch of transfers.many(); track batch.id) {
+        <app-transfer-batch class="transfers__batch" [batch]="batch" (cancelled)="cancelAll(batch)" />
+    }
     @if (cards().length) {
         <div class="transfers__cards">
             @for (item of cards(); track item.id) {
@@ -66,6 +69,20 @@
     }
     @if (more(); as more) {
         <p class="ll-body-sm vitral-muted transfers__more">{{ 'transfers.more' | transloco: { count: more } }}</p>
+    }
+
+    @if (elsewhere().length) {
+        <h2 class="ll-headline-md vitral-subtitle">{{ 'transfers.elsewhere.title' | transloco }}</h2>
+        <p class="ll-body-md vitral-muted transfers__note">{{ 'transfers.elsewhere.text' | transloco }}</p>
+        <ul class="transfers__list">
+            @for (upload of elsewhere(); track upload.id) {
+                <li class="transfers__elsewhere">
+                    <ll-spark color="app" />
+                    <span class="ll-body-md vitral-break">{{ upload.name }}</span>
+                    <span class="ll-body-sm vitral-muted ll-tabular">{{ upload.percent }} %</span>
+                </li>
+            }
+        </ul>
     }
 
     @if (transfers.unfinished().length || files.unfinished().length) {
@@ -142,7 +159,12 @@
                         aria-hidden="false"
                         >{{ one.kind === 'upload' ? 'upload' : 'download' }}</ll-icon
                     >
-                    <span class="ll-body-md vitral-break">{{ one.name }}</span>
+                    <span class="ll-body-md vitral-break">
+                        {{ one.name || ('transfers.files' | transloco: { count: one.count! | number }) }}
+                        @if (one.name && one.count; as count) {
+                            <span class="vitral-muted">· {{ 'transfers.files' | transloco: { count: count | number } }}</span>
+                        }
+                    </span>
                     <span class="ll-caption ll-tabular">{{ one.size | bytes }}</span>
                     <span class="ll-caption ll-tabular">{{ one.at | date: 'shortTime' }}</span>
                     @if (one.target; as target) {

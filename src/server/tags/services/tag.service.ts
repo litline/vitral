@@ -1,6 +1,6 @@
 import { inject, injectable } from 'inversify';
 
-import { FolderRule, Tag, TagCreate, TagUpdate } from '../../../package';
+import { FolderRule, Hue, Tag, TagCreate, TagUpdate } from '../../../package';
 import { ruleTags } from '../../../rules/named-folders.function';
 
 import { toName } from '../../crosscutting/common/functions/to-name.function';
@@ -10,12 +10,17 @@ import { lockPerson } from '../../people/functions/lock-person.function';
 
 import { ITagService } from '../interfaces/tag.service.interface';
 
+/** Without a color, nobody has chosen it */
+type ITagRow = Omit<Tag, 'hue'> & { hue: Hue | null };
+
+const toTag = ({ hue, ...tag }: ITagRow): Tag => ({ ...tag, ...(hue && { hue }) });
+
 @injectable()
 export class TagService implements ITagService {
     constructor(@inject(DatabaseTokens.IDatabase) private readonly database: IDatabase) {}
 
-    public list(userId: string) {
-        return this.database.query<Tag>(
+    public async list(userId: string) {
+        const rows = await this.database.query<ITagRow>(
             `with used as (
                 select tag, count(*)::int as files from files, unnest(tag_ids) as tag
                 where owner_id = $1 and trashed_at is null group by tag
@@ -24,6 +29,8 @@ export class TagService implements ITagService {
              where owner_id = $1 order by lower(name)`,
             [userId],
         );
+
+        return rows.map(toTag);
     }
 
     public async create(userId: string, { name, hue }: TagCreate) {
@@ -31,12 +38,12 @@ export class TagService implements ITagService {
             await lockPerson(transaction, userId);
             await this.checkName(transaction, userId, toName(name));
 
-            const [tag] = await transaction.query<Omit<Tag, 'files'>>(
+            const [tag] = await transaction.query<Omit<ITagRow, 'files'>>(
                 'insert into tags (owner_id, name, hue) values ($1, $2, $3) returning id, name, hue',
-                [userId, toName(name), hue],
+                [userId, toName(name), hue ?? null],
             );
 
-            return { ...tag, files: 0 };
+            return toTag({ ...tag, files: 0 });
         });
     }
 
@@ -49,9 +56,9 @@ export class TagService implements ITagService {
             }
 
             const changed = await transaction.query(
-                `update tags set name = coalesce($3, name), hue = coalesce($4, hue)
+                `update tags set name = coalesce($3, name), hue = case when $5 then $4 else hue end
                  where id = $2 and owner_id = $1 returning id`,
-                [userId, id, name === undefined ? null : toName(name), hue ?? null],
+                [userId, id, name === undefined ? null : toName(name), hue ?? null, hue !== undefined],
             );
 
             if (!changed.length) {

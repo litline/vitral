@@ -31,6 +31,12 @@ const TAG = {
     properties: { name: { type: 'string', minLength: 1, maxLength: 64 }, hue: { enum: HUES } },
     additionalProperties: false,
 };
+/** Without a color again, it has the one of its folder */
+const CHANGES = {
+    ...TAG,
+    properties: { ...TAG.properties, hue: { enum: [...HUES, null] } },
+    minProperties: 1,
+};
 
 @injectable()
 export class TagsController implements IHTTPController {
@@ -50,13 +56,13 @@ export class TagsController implements IHTTPController {
             {
                 method: EHTTPMethod.POST,
                 action: this.create.bind(this),
-                middlewares: { before: [new ValidateBody({ ...TAG, required: ['name', 'hue'] })] },
+                middlewares: { before: [new ValidateBody({ ...TAG, required: ['name'] })] },
             },
             {
                 method: EHTTPMethod.PATCH,
                 path: '/:id',
                 action: this.update.bind(this),
-                middlewares: { before: [params, new ValidateBody({ ...TAG, minProperties: 1 })] },
+                middlewares: { before: [params, new ValidateBody(CHANGES)] },
             },
             {
                 method: EHTTPMethod.DELETE,

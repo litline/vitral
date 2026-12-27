@@ -150,7 +150,6 @@
         "description": "Descripción",
         "some": "Solo en algunos",
         "suggested": "Propuestas. Quita las que no quieras:",
-        "every": "Ver las {{count}} que faltan",
         "ignored": "Hay {{count}} carpetas más, sin etiqueta propuesta.",
         "folders": "Crear también estas carpetas",
         "making": "Creando etiquetas y carpetas: {{done}} de {{total}}",
@@ -161,7 +160,9 @@
         "enter": "Aparecerá en {{names}}.",
         "leave": "Dejará de estar en {{names}}.",
         "unclassified": "No estará en ninguna carpeta: lo verás en «Sin clasificar».",
-        "later": "Más tarde"
+        "later": "Más tarde",
+        "tree": "Una etiqueta por carpeta, {{count}} en total. Quita las que no quieras:",
+        "foldersMany": "Vitral tendrá las mismas {{count}} carpetas que este dispositivo."
     },
     "details": {
         "edit": "Editar",
@@ -257,6 +258,7 @@
             "confirm": "Borrar"
         },
         "hues": {
+            "auto": "Automático",
             "green": "Verde",
             "blue": "Azul",
             "orange": "Naranja",
@@ -264,7 +266,8 @@
             "yellow": "Amarillo",
             "red": "Rojo",
             "gray": "Gris"
-        }
+        },
+        "auto": "Tendrá el color de su carpeta principal. Si no está en ninguna, gris."
     },
     "trash": {
         "move": "A la papelera",
@@ -375,7 +378,29 @@
             "title": "Nada en marcha",
             "text": "Lo que subas o descargues aparecerá aquí."
         },
-        "started": "Descargando «{{name}}»."
+        "started": "Descargando «{{name}}».",
+        "files": "{{count}} ficheros",
+        "batch": {
+            "working": "Subiendo",
+            "paused": "En pausa",
+            "failed": "Hay ficheros que no se han podido subir",
+            "left": "quedan unos {{time}}",
+            "files": "{{done}} de {{total}} ficheros",
+            "dots": "Cada punto es una carpeta. Completas: {{done}} de {{total}}.",
+            "broken": "No se han podido subir: {{count}}",
+            "now": "Ahora",
+            "next": "A continuación",
+            "cancel": {
+                "title": "Cancelar la subida",
+                "text": "Falta por subir, y no se subirá: {{count}}. Lo que ya ha llegado se queda en Vitral.",
+                "confirm": "Cancelar la subida"
+            }
+        },
+        "elsewhere": {
+            "title": "En otro dispositivo",
+            "text": "Se está subiendo desde otro dispositivo o ventana. Aquí no tienes que hacer nada."
+        },
+        "file": "1 fichero"
     },
     "admin": {
         "title": "Administración",

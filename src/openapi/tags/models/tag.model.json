@@ -19,7 +19,7 @@
     "required": [
         "id",
         "name",
-        "hue",
         "files"
-    ]
+    ],
+    "description": "Without `hue`, nobody has chosen its color: it takes the one of its folder"
 }

@@ -1,0 +1,91 @@
+:host {
+    display: grid;
+    gap: var(--ll-space-lg);
+    min-width: 0;
+}
+
+h2,
+h3,
+p {
+    margin: 0;
+}
+
+ul {
+    margin: var(--ll-space-sm) 0 0;
+    padding: 0;
+    border-top: 1px solid var(--ll-seam);
+    list-style: none;
+}
+
+li {
+    padding-block: 10px;
+    border-bottom: 1px solid var(--ll-seam);
+}
+
+section {
+    min-width: 0;
+
+    > p {
+        margin-top: var(--ll-space-sm);
+    }
+}
+
+.transfer-batch__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px var(--ll-space-lg);
+
+    > :first-child {
+        display: grid;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    ll-spark {
+        margin-inline-end: 6px;
+    }
+}
+
+.transfer-batch__lists {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: var(--ll-space-lg) var(--ll-space-xl);
+}
+
+.transfer-batch__title,
+.transfer-batch__place {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+
+    > :last-child {
+        flex: none;
+    }
+}
+
+.transfer-batch__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.transfer-batch__file {
+    display: grid;
+    gap: 4px;
+    margin-top: 8px;
+}
+
+.transfer-batch__failed {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 14px;
+}
+
+.transfer-batch__why {
+    color: var(--ll-red-text);
+}

@@ -100,9 +100,11 @@ Al nombrar carpetas que nombran a otras, una regla puede crecer sin fin. Hay un 
 
 Si todo fuera etiqueta, habría cientos que nadie usa. Las automáticas se proponen una sola vez: las que quites no vuelven.
 
-- **Propuestas:** el tipo (`foto`, `vídeo`, `música`, `documento`), cada carpeta de la ruta (todas: una colección de música tiene cientos, y se ven las 30 primeras hasta que se pide el resto) y el año, solo si el fichero dice cuándo se hizo.
+- **Propuestas:** el tipo (`foto`, `vídeo`, `música`, `documento`), cada carpeta de la ruta (todas: una colección de música tiene cientos, y con más de 12 se ven como un árbol) y el año, solo si el fichero dice cuándo se hizo.
 - **"Crear también estas carpetas"** está sin marcar. Rehace el árbol del dispositivo con reglas: `Fotos` pide la etiqueta `Fotos`, y dentro, `Roma` pide `Roma`. Si ya existe una con ese nombre en ese sitio, se usa.
 - **Al volver a elegir una carpeta**, lo que ya estaba subido y sigue por preparar se etiqueta con el resto.
+
+**El color** de una etiqueta es el de su carpeta principal, y todo lo que cuelga de ella lo comparte: así dice dónde está algo. Sin carpeta es gris. Si se elige uno, manda sobre lo que tiene dentro. En la base de datos, `hue` vacío significa que nadie lo ha elegido.
 
 Dos ficheros con el mismo nombre conviven. Se distinguen por fecha, tamaño y ruta de origen.
 
@@ -165,6 +167,8 @@ Una parte se da por subida cuando está en Block IO y apuntada en la base de dat
   - Chrome y Edge de escritorio recuerdan los ficheros, y solo piden permiso. En Firefox, y con fotos sueltas en Android, hay que volver a elegirlos.
   - Las bajadas siguen sin elegir nada, con lo que ya había en el almacén privado.
   - Lo apuntado dura 7 días y se borra al cerrar sesión. Solo lo ve quien lo empezó, y solo en una pestaña.
+- **Desde otro dispositivo** se ve lo que está subiendo, sin nada que pulsar. Solo se ofrece seguir con ello cuando lleva 10 minutos sin recibir nada (`moving`).
+- **Más de 6 ficheros elegidos a la vez son una sola cosa** en la pantalla: un punto por carpeta, lo que sube ahora y lo que va después. Al terminar queda una línea.
 - Una subida abandonada caduca a los 7 días y libera su cuota.
 
 ### Probado con el Block IO real

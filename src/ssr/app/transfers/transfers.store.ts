@@ -29,8 +29,10 @@ import { TranslocoService } from '@jsverse/transloco';
 import { LlTheme } from '@litline/design/core';
 
 import { CommonTokens } from '@common/common.tokens';
+import { inLanes } from '@common/functions/in-lanes.function';
 import { SessionStore } from '@common/stores/session.store';
 
+import { IBatchView, UploadBatch } from './upload-batch.class';
 import { uploadKey } from './upload-key.function';
 import { createPrivateWorker } from './create-private-worker.function';
 
@@ -39,11 +41,19 @@ export interface ITransferItem extends ITransferView {
     speed: number;
     /** The one of Vitral, in a download */
     file?: string;
+    /** Folders where it is in the device, in an upload */
+    path?: string;
+    /** Its turn has arrived, although it may still be asking the API */
+    started: boolean;
+    /** It is seen with the ones that were chosen with it */
+    batch?: string;
 }
 
 /** What has already ended in this visit */
 export interface IFinished extends Pick<ITransferView, 'id' | 'kind' | 'name' | 'size'> {
     at: number;
+    /** Files, when they were many at once */
+    count?: number;
     /** Only in the app: which one it is there, to open it */
     target?: string;
 }
@@ -70,17 +80,31 @@ const JUST_NOW = 3000;
 
 const RUNNING: ITransferView['status'][] = ['waiting', 'working', 'finishing'];
 
-/** Uploads that were chosen at once */
-interface IBatch {
-    record: IUploadRecord;
-    transfers: UploadTransfer[];
-    changed: boolean;
-}
-
-interface IEntry {
-    transfer: Transfer;
+interface IMeter {
     speed: number;
     measured: { at: number; bytes: number };
+}
+
+interface IEntry extends IMeter {
+    transfer: Transfer;
+}
+
+function measure(meter: IMeter, bytes: number, moving: boolean, now: number) {
+    const seconds = (now - meter.measured.at) / 1000;
+
+    if (!moving) {
+        meter.speed = 0;
+        meter.measured = { at: now, bytes };
+    } else if (seconds >= 1) {
+        // A part that is tried again takes bytes away
+        const speed = Math.max(0, bytes - meter.measured.bytes) / seconds;
+
+        meter.speed = meter.speed ? meter.speed * 0.7 + speed * 0.3 : speed;
+        meter.speed = meter.speed < 1000 ? 0 : meter.speed;
+        meter.measured = { at: now, bytes };
+    }
+
+    return meter.speed;
 }
 
 /** Uploads and downloads of this page. They go on while the user moves through the screens */
@@ -92,7 +116,10 @@ export class TransfersStore {
     private readonly transloco = inject(TranslocoService);
     private readonly theme = inject(LlTheme);
     private readonly memory = new TransferMemory();
-    private readonly batches: IBatch[] = [];
+    private readonly batches: UploadBatch[] = [];
+    private readonly batchViews = signal<IBatchView[]>([]);
+    /** Uploads of the API that were cancelled here: a list that was asked before still has them */
+    private readonly cancelled = new Set<string>();
     private readonly left = signal<IUploadRecord[]>([]);
     private readonly reads = signal(0);
     /** What was written of each download */
@@ -124,6 +151,8 @@ export class TransfersStore {
     private wakeLock?: Promise<{ release(): Promise<void> } | undefined>;
 
     public readonly items = this.views.asReadonly();
+    /** Many files that were chosen at once: each one is seen as only one thing */
+    public readonly many = this.batchViews.asReadonly();
     public readonly state = this.queueState.asReadonly();
     public readonly running = computed(() => this.items().some(({ status }) => RUNNING.includes(status)));
     /** All of them together. Nothing when none is left */
@@ -137,7 +166,9 @@ export class TransfersStore {
         const sum = (value: (item: ITransferItem) => number) => items.reduce((total, item) => total + value(item), 0);
         const total = sum(({ size }) => size) + this.behind();
         const bytes = sum((item) => item.bytes) + this.behind();
-        const speed = sum((item) => item.speed);
+        // Small files end before their speed is known: the one of all of them is
+        const speed =
+            sum((item) => (item.batch ? 0 : item.speed)) + this.many().reduce((total, { speed }) => total + speed, 0);
 
         return {
             count: items.length,
@@ -246,11 +277,9 @@ export class TransfersStore {
         if (user && transfers.length) {
             const id = crypto.randomUUID();
 
-            this.batches.push({
-                record: { id, kind: 'upload', user, handles, entries: [], at: 0 },
-                transfers,
-                changed: true,
-            });
+            this.batches.push(
+                new UploadBatch({ id, kind: 'upload', user, handles, entries: [], at: 0 }, [...transfers]),
+            );
             this.rememberSoon();
         }
 
@@ -422,9 +451,12 @@ export class TransfersStore {
 
     /** Ids of the API of the uploads that are here */
     public uploadIds() {
-        return this.entries.flatMap(({ transfer }) =>
-            transfer instanceof UploadTransfer ? (transfer.uploadId ?? []) : [],
-        );
+        return [
+            ...this.cancelled,
+            ...this.entries.flatMap(({ transfer }) =>
+                transfer instanceof UploadTransfer ? (transfer.uploadId ?? []) : [],
+            ),
+        ];
     }
 
     public pause(id: string) {
@@ -438,21 +470,37 @@ export class TransfersStore {
         this.goOnWith([this.find(id)]);
     }
 
-    public pauseAll() {
-        this.entries
-            .filter(({ transfer }) => transfer.current === 'waiting' || transfer.current === 'working')
-            .forEach(({ transfer }) => {
+    /** All of them, or only the ones that were chosen at once */
+    public pauseAll(batch?: string) {
+        this.some(batch)
+            .filter(({ current }) => current === 'waiting' || current === 'working')
+            .forEach((transfer) => {
                 this.unqueue(transfer);
                 transfer.pause();
             });
     }
 
-    public resumeAll() {
-        this.goOnWith(
-            this.entries
-                .map(({ transfer }) => transfer)
-                .filter(({ current }) => current === 'paused' || current === 'failed'),
-        );
+    public resumeAll(batch?: string) {
+        this.goOnWith(this.some(batch).filter(({ current }) => current === 'paused' || current === 'failed'));
+    }
+
+    /** Only what failed, while the rest goes on */
+    public retryAll(batch: string) {
+        this.goOnWith(this.some(batch).filter(({ current }) => current === 'failed'));
+    }
+
+    /** What has already arrived stays */
+    public async cancelAll(batch: string) {
+        const transfers = this.some(batch);
+        const gone = new Set(transfers);
+
+        this.fresh.splice(0, this.fresh.length, ...this.fresh.filter((one) => !gone.has(one)));
+        this.unread.splice(0, this.unread.length, ...this.unread.filter((one) => !gone.has(one)));
+        this.entries.splice(0, this.entries.length, ...this.entries.filter(({ transfer }) => !gone.has(transfer)));
+        transfers.forEach((transfer) => this.gone(transfer));
+        this.refresh();
+        this.next();
+        await inLanes(transfers, (transfer) => this.drain(transfer));
     }
 
     public clearHistory() {
@@ -464,12 +512,7 @@ export class TransfersStore {
         const transfer = this.find(id);
 
         this.forget(id);
-
-        try {
-            await transfer.cancel();
-        } catch {
-            // The API deletes the uploads nobody continues
-        }
+        await this.drain(transfer);
     }
 
     /** It is finished: only from the list */
@@ -513,6 +556,24 @@ export class TransfersStore {
 
         if (store) {
             await transfer.saveIn(store);
+        }
+    }
+
+    private some(batch?: string): Transfer[] {
+        return batch
+            ? [...this.batches.find(({ record }) => record.id === batch)!.transfers]
+            : this.entries.map(({ transfer }) => transfer);
+    }
+
+    private async drain(transfer: Transfer) {
+        if (transfer instanceof UploadTransfer && transfer.uploadId) {
+            this.cancelled.add(transfer.uploadId);
+        }
+
+        try {
+            await transfer.cancel();
+        } catch {
+            // The API deletes the uploads nobody continues
         }
     }
 
@@ -572,7 +633,21 @@ export class TransfersStore {
         }
 
         this.behind.update((bytes) => bytes + size);
-        this.ended.update((ended) => [{ id, kind, name, size, at: Date.now(), target }, ...ended].slice(0, HISTORY));
+
+        // Thousands of them say less than one that counts them, when all of them are over
+        if (!this.batchOf(transfer)?.whole) {
+            this.note({ id, kind, name, size, at: Date.now(), target });
+        }
+    }
+
+    private note(one: IFinished) {
+        this.ended.update((ended) => [one, ...ended].slice(0, HISTORY));
+    }
+
+    private batchOf(transfer: Transfer) {
+        return transfer instanceof UploadTransfer
+            ? this.batches.find(({ transfers }) => transfers.includes(transfer))
+            : undefined;
     }
 
     private notice(fileId: string) {
@@ -598,19 +673,20 @@ export class TransfersStore {
     }
 
     /** It finished, or it will not go on */
-    private gone(transfer: Transfer) {
-        if (transfer instanceof UploadTransfer) {
-            const batch = this.batches.find(({ transfers }) => transfers.includes(transfer));
+    private gone(transfer: Transfer, arrived = false) {
+        const batch = this.batchOf(transfer);
 
-            if (batch) {
-                batch.transfers.splice(batch.transfers.indexOf(transfer), 1);
-                batch.changed = true;
+        if (batch) {
+            batch.remove(transfer as UploadTransfer, arrived);
 
-                // If the page is closed now, nothing has to look as if it was halfway
-                if (!batch.transfers.length && !this.leaving) {
-                    void this.remember().catch(() => {});
-                    return;
-                }
+            if (!batch.transfers.length && batch.whole && batch.arrived.count) {
+                this.note({ id: batch.record.id, kind: 'upload', name: batch.name, at: Date.now(), ...batch.arrived });
+            }
+
+            // If the page is closed now, nothing has to look as if it was halfway
+            if (!batch.transfers.length && !this.leaving) {
+                void this.remember().catch(() => {});
+                return;
             }
         }
 
@@ -747,7 +823,7 @@ export class TransfersStore {
                     this.phone?.arrived(entry.transfer.view);
                     this.end(entry.transfer);
                     this.entries.splice(this.entries.indexOf(entry), 1);
-                    this.gone(entry.transfer);
+                    this.gone(entry.transfer, true);
                 });
 
             if (this.entries.length <= MANY) {
@@ -768,26 +844,47 @@ export class TransfersStore {
         clearTimeout(this.refreshing);
         clearTimeout(this.heartbeat);
         this.refreshing = undefined;
+
+        const whole = this.batches.filter((batch) => batch.whole && batch.transfers.length);
+        const batches = new Map<Transfer, UploadBatch>(
+            whole.flatMap((batch) => batch.transfers.map((transfer) => [transfer, batch] as const)),
+        );
+        const fresh = new Set(this.fresh);
+        const inside = new Map(whole.map((batch) => [batch, [] as ITransferItem[]]));
+
         this.views.set(
             this.entries.map((entry) => {
                 const { transfer } = entry;
                 const { view } = transfer;
-                const file = transfer instanceof DownloadTransfer ? transfer.file.id : undefined;
-                const seconds = (now - entry.measured.at) / 1000;
+                const batch = batches.get(transfer);
+                const item: ITransferItem = {
+                    ...view,
+                    speed: measure(entry, view.bytes, view.status === 'working', now),
+                    file: transfer instanceof DownloadTransfer ? transfer.file.id : undefined,
+                    path: transfer instanceof UploadTransfer ? transfer.path : undefined,
+                    started: RUNNING.includes(view.status) && !fresh.has(transfer),
+                    batch: batch?.record.id,
+                };
 
-                if (view.status !== 'working') {
-                    entry.speed = 0;
-                    entry.measured = { at: now, bytes: view.bytes };
-                } else if (seconds >= 1) {
-                    // A part that is tried again takes bytes away
-                    const speed = Math.max(0, view.bytes - entry.measured.bytes) / seconds;
-
-                    entry.speed = entry.speed ? entry.speed * 0.7 + speed * 0.3 : speed;
-                    entry.speed = entry.speed < 1000 ? 0 : entry.speed;
-                    entry.measured = { at: now, bytes: view.bytes };
+                if (batch) {
+                    inside.get(batch)!.push(item);
                 }
 
-                return { ...view, speed: entry.speed, file };
+                return item;
+            }),
+        );
+        this.batchViews.set(
+            whole.map((batch) => {
+                const items = inside.get(batch)!;
+
+                measure(
+                    batch.meter,
+                    batch.bytesOf(items),
+                    items.some(({ status }) => RUNNING.includes(status)),
+                    now,
+                );
+
+                return batch.look(items);
             }),
         );
 

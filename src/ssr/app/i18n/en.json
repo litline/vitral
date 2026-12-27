@@ -150,7 +150,6 @@
         "description": "Description",
         "some": "Only in some",
         "suggested": "Suggested. Remove the ones you do not want:",
-        "every": "Show the other {{count}}",
         "ignored": "There are {{count}} more folders, without a suggested tag.",
         "folders": "Create these folders too",
         "making": "Creating tags and folders: {{done}} of {{total}}",
@@ -161,7 +160,9 @@
         "enter": "It will show up in {{names}}.",
         "leave": "It will no longer be in {{names}}.",
         "unclassified": "It will not be in any folder: you will see it in “Unclassified”.",
-        "later": "Later"
+        "later": "Later",
+        "tree": "One tag for each folder, {{count}} in total. Remove the ones you do not want:",
+        "foldersMany": "Vitral will have the same {{count}} folders as this device."
     },
     "details": {
         "edit": "Edit",
@@ -257,6 +258,7 @@
             "confirm": "Delete"
         },
         "hues": {
+            "auto": "Automatic",
             "green": "Green",
             "blue": "Blue",
             "orange": "Orange",
@@ -264,7 +266,8 @@
             "yellow": "Yellow",
             "red": "Red",
             "gray": "Gray"
-        }
+        },
+        "auto": "It will have the color of its main folder. If it is in none, gray."
     },
     "trash": {
         "move": "To the trash",
@@ -375,7 +378,29 @@
             "title": "Nothing in progress",
             "text": "What you upload or download will show up here."
         },
-        "started": "Downloading “{{name}}”."
+        "started": "Downloading “{{name}}”.",
+        "files": "{{count}} files",
+        "batch": {
+            "working": "Uploading",
+            "paused": "Paused",
+            "failed": "Some files could not be uploaded",
+            "left": "about {{time}} left",
+            "files": "{{done}} of {{total}} files",
+            "dots": "Each dot is a folder. Complete: {{done}} of {{total}}.",
+            "broken": "Could not be uploaded: {{count}}",
+            "now": "Now",
+            "next": "Up next",
+            "cancel": {
+                "title": "Cancel the upload",
+                "text": "Left to upload, and it will not be: {{count}}. What has already arrived stays in Vitral.",
+                "confirm": "Cancel the upload"
+            }
+        },
+        "elsewhere": {
+            "title": "On another device",
+            "text": "It is being uploaded from another device or window. There is nothing to do here."
+        },
+        "file": "1 file"
     },
     "admin": {
         "title": "Administration",

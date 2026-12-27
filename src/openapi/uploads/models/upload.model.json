@@ -48,6 +48,10 @@
         "modifiedAt": {
             "type": "string",
             "format": "date-time"
+        },
+        "moving": {
+            "type": "boolean",
+            "description": "Something has arrived lately: another device may be sending it"
         }
     },
     "required": [
@@ -60,6 +64,7 @@
         "expiresAt",
         "createdAt",
         "originalName",
-        "path"
+        "path",
+        "moving"
     ]
 }

@@ -72,8 +72,8 @@ export class FilesStore {
     public readonly more = computed(() => !!this.next());
     /** The folder has been deleted, or it never was */
     public readonly missing = this.notThere.asReadonly();
-    /** Uploads that another visit left halfway, and this browser does not remember: it needs the file again to go on */
-    public readonly unfinished = computed(() => {
+    /** Uploads that this browser does not know */
+    private readonly foreign = computed(() => {
         // They would be asked for a moment, and then not
         if (this.transfers.recalling()) {
             return [];
@@ -85,6 +85,10 @@ export class FilesStore {
 
         return this.left().filter((upload) => !here.includes(upload.id) && !remembered.has(uploadKey(upload)));
     });
+    /** Another visit left them halfway: they need the file again to go on */
+    public readonly unfinished = computed(() => this.foreign().filter(({ moving }) => !moving));
+    /** They are going up from another device, or from another window: there is nothing to do here */
+    public readonly elsewhere = computed(() => this.foreign().filter(({ moving }) => moving));
 
     constructor() {
         this.transfers.uploaded.subscribe((file) => {

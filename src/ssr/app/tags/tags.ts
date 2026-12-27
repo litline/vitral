@@ -9,13 +9,11 @@ import { LlIcon } from '@litline/design/icon';
 import { LL_TABLE } from '@litline/design/table';
 import { LlTag } from '@litline/design/tag';
 
-import { Tag } from '@package';
-
 import { FeedbackService } from '@common/services/feedback.service';
 
 import { TagDialog } from '../library/components/tag-dialog/tag-dialog';
 import { errorKey } from '../library/functions/error-key.function';
-import { LibraryStore } from '../library/library.store';
+import { IColoredTag, LibraryStore } from '../library/library.store';
 
 @Component({
     selector: 'app-tags',
@@ -30,11 +28,11 @@ export class Tags {
     protected readonly library = inject(LibraryStore);
     protected readonly columns = ['name', 'files', 'folders', 'actions'];
 
-    protected open(tag?: Tag) {
+    protected open(tag?: IColoredTag) {
         this.dialog.open(TagDialog, { data: { tag } });
     }
 
-    protected async delete(tag: Tag) {
+    protected async delete(tag: IColoredTag) {
         const folders = this.library.foldersWithTag(tag.id);
 
         if (folders.length) {

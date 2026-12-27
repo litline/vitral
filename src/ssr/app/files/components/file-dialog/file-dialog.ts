@@ -7,7 +7,6 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LlAlert } from '@litline/design/alert';
 import { LlButton } from '@litline/design/button';
 import { LlCheckbox } from '@litline/design/checkbox';
-import { llHueOf } from '@litline/design/core';
 import { LL_DIALOG, LL_DIALOG_DATA } from '@litline/design/dialog';
 import { LL_FORM_FIELD_DIRECTIVES } from '@litline/design/form-field';
 import { LlInput } from '@litline/design/input';
@@ -27,12 +26,14 @@ import { LibraryStore } from '../../../library/library.store';
 import { TransfersStore } from '../../../transfers/transfers.store';
 
 import { FileChanges, FilesStore } from '../../files.store';
+import { folderTree } from '../../functions/folder-tree.function';
 import { planFolders } from '../../functions/plan-folders.function';
 import { suggestTags, tagKey } from '../../functions/suggest-tags.function';
 
-/** With more, nobody reads them */
-const MOST_TAGS = 30;
+/** With more, nobody reads them: folders are seen as a tree, and of the rest only the first ones */
 const MOST_NAMES = 12;
+/** After the ones that there are */
+const NEW_ID = 2 ** 40;
 
 export interface IFileDialogData {
     files?: VitralFile[];
@@ -82,8 +83,26 @@ interface IGroup {
         p {
             margin: 0;
         }
-        .file-dialog__every {
-            justify-self: start;
+        .file-dialog__tree {
+            max-height: min(280px, 38vh);
+            margin: 0;
+            padding: 0;
+            overflow: hidden auto;
+            overscroll-behavior: contain;
+            border-block: 1px solid var(--ll-seam);
+            list-style: none;
+        }
+        .file-dialog__tree li {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            box-sizing: border-box;
+            min-height: 34px;
+            padding-inline: calc(var(--depth) * 20px) 10px;
+        }
+        .file-dialog__tree ll-tag {
+            min-width: 0;
         }
         .file-dialog__making {
             margin-inline-end: auto;
@@ -149,6 +168,7 @@ export class FileDialog {
         document: this.transloco.translate<string>('kinds.document'),
     };
     private readonly removed = signal<ReadonlySet<string>>(new Set());
+    protected readonly withFolders = signal(false);
 
     /** Files that have not said yet what they are */
     protected readonly unread = computed(() => {
@@ -173,8 +193,34 @@ export class FileDialog {
         );
     });
     private readonly idByKey = computed(() => new Map(this.library.tags().map(({ id, name }) => [tagKey(name), id])));
+    protected readonly planned = computed(() =>
+        planFolders(
+            [...this.drafts, ...this.transfers].map(({ path }) => path),
+            (key) => !this.removed().has(key) && this.offered().names.has(key),
+        ),
+    );
+    /** The colors that they will have, with the folders if they are wanted */
+    private readonly hues = computed(() => {
+        const known = this.idByKey();
+        const fresh = [...this.offered().names]
+            .filter(([key]) => !known.has(key))
+            .map(([key, name], index) => ({ key, name, id: NEW_ID + index }));
+        const ids = new Map([...known, ...fresh.map(({ key, id }) => [key, id] as const)]);
+        const planned = this.withFolders() ? this.planned() : [];
+        const root = planned.length ? this.root() : null;
+        const hues = this.library.huesWith(
+            fresh,
+            planned.map(({ tag, parent }, index) => ({
+                id: `new ${index}`,
+                parentId: parent === undefined ? root : `new ${parent}`,
+                rule: { all: [{ any: [{ tag: ids.get(tag)! }] }], none: [] },
+            })),
+        );
+
+        return new Map([...ids].map(([key, id]) => [key, hues.get(id) ?? 'gray']));
+    });
     /** With how many files each one is for */
-    protected readonly suggestions = computed(() => {
+    private readonly suggestions = computed(() => {
         const { names, of } = this.offered();
         const counts = new Map<string, number>();
 
@@ -189,16 +235,25 @@ export class FileDialog {
                 return {
                     key,
                     name: tag?.name ?? name,
-                    hue: tag?.hue ?? llHueOf(name),
+                    hue: this.hues().get(key)!,
                     count: count < this.count ? count : 0,
                 };
             });
     });
-    private readonly every = signal(false);
-    protected readonly shown = computed(() =>
-        this.every() ? this.suggestions() : this.suggestions().slice(0, MOST_TAGS),
-    );
-    protected readonly hidden = computed(() => this.suggestions().length - this.shown().length);
+    /** Only with many: a few are better seen at once */
+    protected readonly tree = computed(() => {
+        const rows = this.planned().length > MOST_NAMES ? folderTree(this.planned()) : [];
+        const byKey = new Map(this.suggestions().map((one) => [one.key, one]));
+
+        // The ones that are already chosen are not offered again
+        return rows.flatMap((row) => ({ ...row, suggestion: byKey.get(row.tag) })).filter(({ suggestion }) => suggestion);
+    });
+    /** What is not in the tree */
+    protected readonly shown = computed(() => {
+        const inTree = new Set(this.tree().map(({ tag }) => tag));
+
+        return this.suggestions().filter(({ key }) => !inTree.has(key));
+    });
     protected readonly ignored = computed(() => this.offered().ignored);
     private readonly groups = computed(() => {
         const { of } = this.offered();
@@ -223,13 +278,6 @@ export class FileDialog {
         return [...groups.values()];
     });
 
-    protected readonly withFolders = signal(false);
-    protected readonly planned = computed(() =>
-        planFolders(
-            [...this.drafts, ...this.transfers].map(({ path }) => path),
-            (key) => !this.removed().has(key) && this.offered().names.has(key),
-        ),
-    );
     protected readonly plannedNames = computed(() => this.enumerate(this.planned().map(({ name }) => name)));
 
     /** Files that say where they were made */
@@ -275,10 +323,6 @@ export class FileDialog {
 
     protected dropSome(id: number) {
         this.some.update((ids) => ids.filter((one) => one !== id));
-    }
-
-    protected showEvery() {
-        this.every.set(true);
     }
 
     protected dropSuggestion(key: string) {

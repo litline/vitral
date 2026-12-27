@@ -72,6 +72,17 @@ describe('Tags', () => {
         expect(screen.all('app-tag-dialog')).toHaveLength(0);
     });
 
+    it('should let it have again the color of its folder', async () => {
+        api.tags.update.mockResolvedValue();
+        const screen = await open();
+        await screen.press('Editar viaje');
+        await screen.press('Automático');
+        expect(screen.text()).toContain('el color de su carpeta principal');
+        await screen.press('Guardar');
+
+        expect(api.tags.update).toHaveBeenCalledWith(2, { name: 'viaje', hue: null });
+    });
+
     it('should delete only the ones that no folder uses', async () => {
         api.tags.delete.mockResolvedValue();
         const screen = await open();

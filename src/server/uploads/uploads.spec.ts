@@ -63,6 +63,16 @@ describe('Uploads', () => {
         await expect(call('GET', '/uploads')).resolves.toMatchObject({ body: [{ name: 'b' }, { name: file.name }] });
     });
 
+    it('should say whether something has arrived lately, from any device', async () => {
+        const { id } = await service.create(ADA, file);
+        await expect(call('GET', '/uploads')).resolves.toMatchObject({ body: [{ id, moving: true }] });
+
+        await database.query(`update uploads set updated_at = now() - interval '11 minutes'`);
+        await expect(call('GET', '/uploads')).resolves.toMatchObject({ body: [{ id, moving: false }] });
+        await part(id, 0);
+        await expect(call('GET', '/uploads')).resolves.toMatchObject({ body: [{ id, moving: true }] });
+    });
+
     it('should go on with the same file, but not with one that changed', async () => {
         const first = await service.create(ADA, file);
         await part(first.id, 1);

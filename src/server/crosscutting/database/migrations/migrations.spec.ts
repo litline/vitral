@@ -3,6 +3,15 @@ import { PGlite } from '@electric-sql/pglite';
 import { MIGRATIONS } from '.';
 
 const OWNER = 'aaaaaaaa-0000-4000-8000-000000000001';
+/** With the color that they had by their name */
+const AUTOMATIC = [
+    ['Musica', 'blue'],
+    ['20 Golpes', 'red'],
+    ['Boikot', 'red'],
+    ['Año ñandú', 'green'],
+    ['日本 🎵', 'red'],
+    ['a', 'yellow'],
+];
 
 /** With what was already there: an empty database would accept almost anything */
 describe('Migrations', () => {
@@ -94,5 +103,20 @@ describe('Migrations', () => {
         const { rows } = await database.query('select blob_id from blob_deletions');
         expect(rows).toStrictEqual([{ blob_id: 'blob' }]);
         await expect(database.query('select from installers')).rejects.toThrow();
+    });
+
+    it('should forget the colors that nobody chose, and keep the others', async () => {
+        await database.query('delete from tags');
+
+        for (const [name, hue] of [...AUTOMATIC, ['Capaz', 'gray']]) {
+            await database.query('insert into tags (owner_id, name, hue) values ($1, $2, $3)', [OWNER, name, hue]);
+        }
+
+        for (const statement of MIGRATIONS[6]) {
+            await database.query(statement);
+        }
+
+        const { rows } = await database.query<{ hue: string | null }>('select hue from tags order by id');
+        expect(rows.map(({ hue }) => hue)).toStrictEqual([...AUTOMATIC.map(() => null), 'gray']);
     });
 });

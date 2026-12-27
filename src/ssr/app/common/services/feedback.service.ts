@@ -6,6 +6,9 @@ import { TranslocoService } from '@jsverse/transloco';
 import { LlDialog } from '@litline/design/dialog';
 import { LlSnackBar } from '@litline/design/snackbar';
 
+/** Time to read it and to press its button. Nothing stays there until somebody closes it */
+const WITH_ACTION = 10_000;
+
 type Params = Record<string, string | number>;
 
 /** What the screens tell and ask, always with the texts of the translations */
@@ -29,13 +32,13 @@ export class FeedbackService {
     }
 
     public refuse(key: string, params?: Params) {
-        this.snackBar.open(this.text(key, params), undefined, { color: 'error' });
+        this.snackBar.open(this.text(key, params), undefined, { color: 'error', dismissible: true });
     }
 
     /** What has just begun. It goes away by itself */
     public started(key: string, params: Params, see: () => void, action: string) {
         this.snackBar
-            .open(this.text(key, params), this.text(action), { duration: 4000 })
+            .open(this.text(key, params), this.text(action), { duration: 4000, dismissible: true })
             .onAction()
             .subscribe(() => see());
     }
@@ -43,7 +46,7 @@ export class FeedbackService {
     /** With a way back, or something else to do */
     public done(key: string, params: Params, undo: () => void, action = 'undo') {
         this.snackBar
-            .open(this.text(key, params), this.text(action))
+            .open(this.text(key, params), this.text(action), { duration: WITH_ACTION, dismissible: true })
             .onAction()
             .subscribe(() => undo());
     }

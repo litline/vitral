@@ -2,7 +2,7 @@ import { computed, inject, Injectable, LOCALE_ID, signal } from '@angular/core';
 
 import { TranslocoService } from '@jsverse/transloco';
 
-import { LlHue, llHueOf } from '@litline/design/core';
+import { LlHue } from '@litline/design/core';
 
 import { Folder, FolderCreate, FolderRule, FolderUpdate, Library, RuleItem, Tag, TagUpdate } from '@package';
 
@@ -13,6 +13,13 @@ import { inLanes } from '@common/functions/in-lanes.function';
 import { onceRendered } from '@common/functions/once-rendered.function';
 
 import { ruleText } from './functions/rule-text.function';
+import { Colored, tagHues } from './functions/tag-hues.function';
+
+/** As it is seen: `hue` is always there, and `chosen` only if somebody chose it */
+export interface IColoredTag extends Tag {
+    hue: LlHue;
+    chosen?: LlHue;
+}
 
 /** Tags and folders of the user: everything that is needed to know where a file is */
 @Injectable({ providedIn: 'root' })
@@ -28,8 +35,12 @@ export class LibraryStore {
     private readonly tagsById = computed(() => new Map(this.tags().map((tag) => [tag.id, tag])));
     private readonly foldersById = computed(() => new Map(this.folders().map((folder) => [folder.id, folder])));
 
-    public readonly tags = this.loadedTags.asReadonly();
     public readonly folders = computed(() => this.library().folders);
+    public readonly tags = computed(() => {
+        const hues = tagHues(this.loadedTags(), this.folders());
+
+        return this.loadedTags().map((tag): IColoredTag => ({ ...tag, hue: hues.get(tag.id)!, chosen: tag.hue }));
+    });
     public readonly counts = this.library.asReadonly();
 
     public async load() {
@@ -89,6 +100,11 @@ export class LibraryStore {
         return first ? this.hue(first) : 'gray';
     }
 
+    /** The colors that there will be with some more tags and folders */
+    public huesWith(tags: Pick<Tag, 'id' | 'name'>[], folders: Colored[]) {
+        return tagHues([...this.loadedTags(), ...tags], [...this.folders(), ...folders]);
+    }
+
     /** What `ll-folder` draws */
     public drawing({ all, none }: FolderRule) {
         return {
@@ -122,8 +138,9 @@ export class LibraryStore {
         return this.folders().filter(({ rule }) => ruleTags(rule).includes(id));
     }
 
-    public async createTag(name: string, hue: LlHue = llHueOf(name)) {
-        const tag = await this.api.tags.create({ name, hue });
+    /** Without a color, it has the one of its folder */
+    public async createTag(name: string, hue?: LlHue) {
+        const tag = await this.api.tags.create({ name, ...(hue && { hue }) });
 
         this.loadedTags.update((tags) => [...tags, tag].sort((a, b) => a.name.localeCompare(b.name, this.locale)));
 

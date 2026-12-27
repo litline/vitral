@@ -22,7 +22,7 @@
             </ll-form-field>
         }
         <app-item-picker [label]="'tags.title' | transloco" [(items)]="items" />
-        @if (suggestions().length) {
+        @if (shown().length) {
             <div class="file-dialog__some">
                 <p class="ll-caption vitral-muted">{{ 'editor.suggested' | transloco }}</p>
                 <ll-tag-set>
@@ -35,20 +35,44 @@
                         </ll-tag>
                     }
                 </ll-tag-set>
-                @if (hidden(); as count) {
-                    <button ll-button="text" type="button" size="sm" class="file-dialog__every" (click)="showEvery()">
-                        {{ 'editor.every' | transloco: { count } }}
-                    </button>
-                }
-                @if (ignored()) {
-                    <p class="ll-caption vitral-muted">{{ 'editor.ignored' | transloco: { count: ignored() } }}</p>
-                }
             </div>
+        }
+        @if (tree().length) {
+            <div class="file-dialog__some">
+                <p class="ll-caption vitral-muted" id="file-dialog-tree">
+                    {{ 'editor.tree' | transloco: { count: tree().length } }}
+                </p>
+                <ul class="file-dialog__tree" tabindex="0" aria-labelledby="file-dialog-tree">
+                    @for (row of tree(); track row.id) {
+                        <li [style.--depth]="row.depth">
+                            <ll-tag
+                                size="sm"
+                                removable
+                                [hue]="row.suggestion!.hue"
+                                (removed)="dropSuggestion(row.tag)"
+                                >{{ row.name }}</ll-tag
+                            >
+                            @if (row.suggestion!.count; as count) {
+                                <span class="ll-caption vitral-muted ll-tabular">{{ count }}</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+        @if (ignored()) {
+            <p class="ll-caption vitral-muted">{{ 'editor.ignored' | transloco: { count: ignored() } }}</p>
         }
         @if (planned().length) {
             <div class="file-dialog__option">
                 <ll-checkbox [(checked)]="withFolders">{{ 'editor.folders' | transloco }}</ll-checkbox>
-                <p class="ll-caption vitral-muted">{{ plannedNames() }}</p>
+                <p class="ll-caption vitral-muted">
+                    @if (tree().length) {
+                        {{ 'editor.foldersMany' | transloco: { count: planned().length } }}
+                    } @else {
+                        {{ plannedNames() }}
+                    }
+                </p>
             </div>
         }
         @if (located()) {

@@ -56,6 +56,20 @@ describe('Tags and folders', () => {
             ]);
         });
 
+        it('should let a tag be without a color, and choose it or forget it later', async () => {
+            const { body } = await call('POST', '/tags', { name: 'disco' });
+            expect(body).toStrictEqual({ id: body.id, name: 'disco', files: 0 });
+
+            const change = async (changes: object) => {
+                await expect(call('PATCH', `/tags/${body.id}`, changes)).resolves.toMatchObject({ status: 204 });
+
+                return ((await call('GET', '/tags')).body as Tag[])[0].hue;
+            };
+            await expect(change({ hue: 'pink' })).resolves.toBe('pink');
+            await expect(change({ name: 'discos' })).resolves.toBe('pink');
+            await expect(change({ hue: null })).resolves.toBeUndefined();
+        });
+
         it('should not have two with the same name, whatever the capital letters', async () => {
             const photo = await newTag('Foto');
             const other = await newTag('otra');

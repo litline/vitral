@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 
 import { ADA_ME, getApi } from '@mocks/api.mock';
 import { provideAppTesting } from '@mocks/app-testing.mock';
@@ -22,6 +23,7 @@ import { RtcConnection } from '../../../transfer/browser/rtc-connection.class';
 import { PrivateStore } from '../../../transfer/browser/stores/private-store.class';
 import { UploadTransfer } from '../../../transfer/browser/upload-transfer.class';
 
+import { FilesStore } from '../files/files.store';
 import { UploadsService } from '../files/uploads.service';
 
 import { Transfers } from './transfers';
@@ -257,6 +259,107 @@ describe('Transfers', () => {
         await vi.waitFor(() => expect(store.items()).toHaveLength(0));
     });
 
+    describe('many at once', () => {
+        const isMoving = ({ status }: { status: string }) => status === 'working';
+
+        beforeEach(async () => {
+            api.me.mockResolvedValue(ADA_ME);
+            vi.spyOn(TransferMemory.prototype, 'save').mockResolvedValue();
+            vi.spyOn(TransferMemory.prototype, 'delete').mockResolvedValue();
+            await TestBed.inject(SessionStore).load();
+        });
+
+        /** Four discs of three songs */
+        const choose = () =>
+            store.upload(
+                Array.from({ length: 12 }, (_, index) =>
+                    toSource(new File(['ab'], `${index}.mp3`), `Musica/Capaz/Disco ${Math.floor(index / 3)}`),
+                ),
+            );
+
+        it('should be only one thing, by folders, and one line when it is over', async () => {
+            let open = () => {};
+            gate = new Promise((resolve) => (open = resolve));
+            choose();
+            await vi.waitFor(() => expect(store.items().filter(isMoving)).toHaveLength(3));
+            const { element, stable } = await render();
+
+            expect(element.querySelectorAll('app-transfer-batch')).toHaveLength(1);
+            expect(element.querySelectorAll('app-transfer-card, app-transfer-row')).toHaveLength(0);
+            expect(element.querySelectorAll('.ll-part')).toHaveLength(4);
+            expect(element.querySelectorAll('.ll-part--active')).toHaveLength(1);
+            const text = element.textContent!.replace(/\s+/g, ' ');
+            expect(text).toContain('0 de 12 ficheros');
+            expect(text).toMatch(/Ahora ?Disco 0 ?0 de 3 ?Capaz/);
+            expect(text).toMatch(/A continuación ?Disco 1 ?3 ficheros/);
+            // The group already says it
+            expect(text).not.toContain('12 sin terminar');
+
+            open();
+            await vi.waitFor(() => expect(store.items()).toHaveLength(0));
+            await stable();
+            expect(store.many()).toHaveLength(0);
+            expect(store.history()).toMatchObject([{ name: 'Musica', count: 12, size: 24 }]);
+            expect(element.querySelector('.transfers__ended')!.textContent).toMatch(/Musica\s+·\s+12 ficheros/);
+        });
+
+        it('should pause, go on and cancel all of them, and keep what had arrived', async () => {
+            let left = 3;
+            put.mockImplementation(async ({ onBytes }, data) => {
+                if (left-- <= 0) {
+                    await new Promise(() => {});
+                }
+
+                onBytes(data.length);
+            });
+            choose();
+            await vi.waitFor(() => {
+                expect(store.many()[0].done).toBe(3);
+                expect(store.items().filter(isMoving)).toHaveLength(3);
+            });
+            const { element, press, stable } = await render();
+
+            await press('Pausar');
+            expect(store.many()[0]).toMatchObject({ live: false, paused: true, speed: 0 });
+            await press('Continuar');
+            expect(store.many()[0].live).toBe(true);
+
+            const confirm = vi.spyOn(TestBed.inject(LlDialog), 'confirm').mockReturnValue(of(false));
+            await press('Cancelar');
+            expect(store.many()).toHaveLength(1);
+            confirm.mockReturnValue(of(true));
+            await press('Cancelar');
+            await vi.waitFor(() => expect(store.items()).toHaveLength(0));
+            await stable();
+            expect(store.history()).toMatchObject([{ name: 'Musica', count: 3 }]);
+            expect(element.querySelector('app-transfer-batch')).toBeNull();
+            // They are not from another device, although a list of before still has them
+            const cancelled = api.uploads.cancel.mock.calls.flat();
+            expect(cancelled.length).toBeGreaterThan(0);
+            expect(store.uploadIds()).toEqual(expect.arrayContaining(cancelled));
+        });
+
+        it('should say what failed while the rest goes on, and try only that again', async () => {
+            api.uploads.create.mockImplementation(async ({ name }) => {
+                if (name === '1.mp3') {
+                    throw { status: 409, code: 'QUOTA_EXCEEDED' };
+                }
+
+                return upload(name);
+            });
+            choose();
+            await vi.waitFor(() => expect(store.items()).toHaveLength(1));
+            const { element, press } = await render();
+            expect(element.textContent).toContain('No se han podido subir: 1');
+            expect(element.textContent).toContain('No cabe en tu espacio');
+            expect(store.many()[0]).toMatchObject({ live: false, paused: false, done: 11 });
+
+            api.uploads.create.mockImplementation(async ({ name }) => upload(name));
+            await press('Reintentar');
+            await vi.waitFor(() => expect(store.history()).toMatchObject([{ name: 'Musica', count: 12 }]));
+        });
+    });
+
     it('should say what is wrong with the network', async () => {
         vi.mocked(RtcConnection.open).mockRejectedValue(new TypeError('fetch failed'));
         store.upload([toSource(new File(['a'], 'a.txt'))]);
@@ -421,6 +524,24 @@ describe('Transfers', () => {
             expect(api.uploads.cancel).toHaveBeenCalledWith('half');
             expect(screen.text()).not.toContain('half.mkv');
         });
+
+        it('should not offer what is going up from another device, and follow it', async () => {
+            const other = { ...half, moving: true, size: 40, partSize: 10, parts: [0] };
+            api.uploads.list.mockResolvedValue([other]);
+            const files = TestBed.inject(FilesStore);
+            const screen = await show();
+            await screen.settle();
+            expect(screen.text()).toMatch(/En otro dispositivo.*half\.mkv ?25 %/);
+            expect(screen.text()).not.toContain('A medias');
+            expect(screen.text()).not.toContain('Descartar');
+            expect(files.unfinished()).toHaveLength(0);
+
+            // It stopped there
+            api.uploads.list.mockResolvedValue([{ ...other, moving: false }]);
+            await vi.waitFor(() => expect(files.unfinished()).toHaveLength(1), 7000);
+            await screen.settle();
+            expect(screen.text()).toContain('A medias');
+        }, 10_000);
 
         it.each([
             // Chrome: without choosing anything
