@@ -19,8 +19,6 @@ export interface IOAuthService {
     callback(url: URL, login: ILogin): Promise<{ user: IUser; tokens: ITokens }>;
     /** New tokens. `undefined` when Ory says that the session has finished */
     refresh(refreshToken: string): Promise<ITokens | undefined>;
-    /** Whether Hydra knows that client, and lets it use the scope */
-    allows(clientId: string, clientSecret: string, scope: string): Promise<boolean>;
     /** Where to send the browser to close also the session of Ory */
     logout(idToken?: string): Promise<string>;
 }

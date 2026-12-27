@@ -332,9 +332,7 @@ Una ventana (Tauri) que carga la web de siempre. Lo que cambia es quién mueve l
 - **No abre puertos:** UPnP va desactivado. Y las direcciones no se publican en el servicio de nombres de iroh: solo las da la API, a quien ha entrado.
 - **Cada dispositivo tiene su pase**, firmado por la API para su clave. El pase de otro no sirve.
 - **Vitral reparte sus instaladores**, en la portada, en los ajustes y en el menú de la cuenta. Primero el del dispositivo, según su navegador, y después el resto. En un Mac o un iPhone no se recomienda ninguno, porque no hay.
-  - Están en Block IO, y la tabla `installers` guarda el último de cada formato. No son de nadie ni ocupan espacio de nadie.
-  - Se bajan por HTTP, a través del túnel, sin sesión: son públicos y pequeños. Los ficheros de las personas siguen sin pasar por ahí.
-  - Los publica una máquina, no una persona: el cliente de Hydra del pipeline (`ci-vitral`), con el permiso `vitral.publish`. Bia no interviene.
+  - Están en las releases de GitHub, y se descargan de allí. Vitral solo pregunta cuáles hay, cada 10 minutos como mucho. Por el túnel de Cloudflare no pasa ninguno: no es para repartir ficheros.
 - **La página nunca ve rutas del disco**, solo un identificador de lo que eliges. Y solo la dirección de Vitral puede pedir algo a la aplicación.
 - **Se entra con tu navegador, no dentro de la aplicación** ([RFC 8252][rfc8252]). Ahí están tus contraseñas, tus passkeys y tu sesión, y la aplicación nunca ve una contraseña:
   1. Abre `/auth/login` en el navegador, con un puerto suyo y la huella de un secreto que se guarda.

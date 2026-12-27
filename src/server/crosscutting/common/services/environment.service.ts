@@ -30,6 +30,7 @@ export class EnvironmentService implements IEnvironmentService {
     public readonly blockIoToken;
     public readonly transferSecret;
     public readonly stunUrls;
+    public readonly installersRepository;
     public readonly defaultQuota;
     public readonly storageLimit;
     public readonly appVersion;
@@ -54,6 +55,7 @@ export class EnvironmentService implements IEnvironmentService {
         this.blockIoToken = process.env['BLOCK_IO_TOKEN'] || undefined;
         this.transferSecret = process.env['TRANSFER_SECRET'] || '';
         this.stunUrls = list(process.env['STUN_URLS'] ?? 'stun:stun.cloudflare.com:3478,stun:stun.l.google.com:19302');
+        this.installersRepository = process.env['INSTALLERS_REPOSITORY'] || undefined;
         this.defaultQuota = parseSize(process.env['DEFAULT_QUOTA'] || '20GB');
         this.storageLimit = parseSize(process.env['STORAGE_LIMIT'] || '80GB');
         this.appVersion = process.env['APP_VERSION'] || undefined;

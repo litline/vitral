@@ -65,34 +65,6 @@ export class OAuthService implements IOAuthService {
         }
     }
 
-    public async allows(clientId: string, clientSecret: string, scope: string) {
-        const client = new oauth.Configuration(
-            (await this.discover()).serverMetadata(),
-            clientId,
-            undefined,
-            oauth.ClientSecretBasic(clientSecret),
-        );
-
-        if (this.local) {
-            oauth.allowInsecureRequests(client);
-        }
-
-        try {
-            const granted = await oauth.clientCredentialsGrant(client, { scope });
-
-            return (granted.scope ?? scope).split(' ').includes(scope);
-        } catch (error) {
-            // It does not exist, the secret is another one, or the scope is not for it. Anything else is a problem of ours
-            if (error instanceof oauth.ResponseBodyError || error instanceof oauth.WWWAuthenticateChallengeError) {
-                if (error.status < 500) {
-                    return false;
-                }
-            }
-
-            throw error;
-        }
-    }
-
     public async logout(idToken?: string) {
         const back = this.url('/');
 
@@ -111,18 +83,15 @@ export class OAuthService implements IOAuthService {
         return { idToken: id_token, refreshToken: refresh_token };
     }
 
-    /** The one of this machine, to develop */
-    private get local() {
-        return new URL(this.environment.oauthIssuerUrl).hostname === 'localhost';
-    }
-
     /** Asked once. If it fails, the next one tries again */
     private discover() {
         const { oauthClientId, oauthClientSecret, oauthIssuerUrl } = this.environment;
+        const issuer = new URL(oauthIssuerUrl);
 
         this.configuration ??= oauth
-            .discovery(new URL(oauthIssuerUrl), oauthClientId, undefined, oauth.ClientSecretBasic(oauthClientSecret), {
-                execute: this.local ? [oauth.allowInsecureRequests] : [],
+            .discovery(issuer, oauthClientId, undefined, oauth.ClientSecretBasic(oauthClientSecret), {
+                // Only the one of this machine, to develop
+                execute: issuer.hostname === 'localhost' ? [oauth.allowInsecureRequests] : [],
             })
             .catch((error) => {
                 this.configuration = undefined;

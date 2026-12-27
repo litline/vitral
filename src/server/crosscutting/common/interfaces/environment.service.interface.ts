@@ -29,6 +29,8 @@ export interface IEnvironmentService {
     readonly transferSecret: string;
     /** They tell each side the address it has outside */
     readonly stunUrls: string[];
+    /** `owner/name` in GitHub: the installers of the app are in its releases. Without it, nobody hears about the app */
+    readonly installersRepository?: string;
     /** Bytes each person can keep, until another limit is set in the administration */
     readonly defaultQuota: number;
     /** Bytes everybody together can keep, the same way */

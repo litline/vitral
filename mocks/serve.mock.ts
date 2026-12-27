@@ -21,7 +21,7 @@ const refuse: IHTTPMiddleware = { handle: (_request, response) => void response.
 export const getGuard = (closed: (keyof IGuard)[] = []): IGuard => {
     const guard = (name: keyof IGuard) => (closed.includes(name) ? refuse : enter);
 
-    return { session: guard('session'), use: guard('use'), configure: guard('configure'), publish: guard('publish') };
+    return { session: guard('session'), use: guard('use'), configure: guard('configure') };
 };
 
 /** Real requests to a controller. Returns how to do them */

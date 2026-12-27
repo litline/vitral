@@ -23,7 +23,6 @@ describe('AuthController', () => {
         callback: vi.fn<IOAuthService['callback']>(),
         refresh: vi.fn<IOAuthService['refresh']>(),
         logout: vi.fn<IOAuthService['logout']>(),
-        allows: vi.fn<IOAuthService['allows']>(),
     };
     const sessionService = {
         create: vi.fn<ISessionService['create']>(),
@@ -191,8 +190,7 @@ describe('MeController', () => {
 describe('Guard', () => {
     const get = vi.fn<ISessionService['get']>();
     const permissions = vi.fn<IAccessService['permissions']>();
-    const allows = vi.fn<IOAuthService['allows']>();
-    const guard = new Guard({ get }, { permissions }, { publicUrl: PUBLIC_URL }, { allows });
+    const guard = new Guard({ get }, { permissions }, { publicUrl: PUBLIC_URL });
     const ask = async (name: 'session' | 'use' | 'configure') => {
         const { call } = await serve({
             path: '/',
@@ -208,25 +206,6 @@ describe('Guard', () => {
 
         await expect(ask('session')).resolves.toMatchObject({ status: 401 });
         expect(get).toHaveBeenCalledWith('token');
-    });
-
-    it('should let the pipeline publish with its client of Hydra', async () => {
-        const { call } = await serve({
-            path: '/',
-            middlewares: { before: [guard.publish] },
-            routes: [{ method: 'get' as never, action: (_request, response) => void response.json({}) }],
-        });
-        const basic = (text: string) => ({ authorization: `Basic ${Buffer.from(text).toString('base64')}` });
-        allows.mockResolvedValue(true);
-
-        await expect(call('GET', '/', undefined, basic('ci:se:cret'))).resolves.toMatchObject({ status: 200 });
-        expect(allows).toHaveBeenCalledExactlyOnceWith('ci', 'se:cret', 'vitral.publish');
-        await expect(call('GET', '/')).resolves.toMatchObject({ status: 401 });
-        await expect(call('GET', '/', undefined, basic('ci'))).resolves.toMatchObject({ status: 401 });
-        expect(allows).toHaveBeenCalledTimes(1);
-
-        allows.mockResolvedValue(false);
-        await expect(call('GET', '/', undefined, basic('ci:other'))).resolves.toMatchObject({ status: 401 });
     });
 
     it('should check the permission of the route', async () => {

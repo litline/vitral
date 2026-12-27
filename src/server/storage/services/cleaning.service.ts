@@ -66,7 +66,6 @@ export class CleaningService implements ICleaningService {
                 `select blob as id from unnest($1::text[]) as blob
                  where not exists (select from files where blob_id = blob)
                     and not exists (select from upload_parts where blob_id = blob)
-                    and not exists (select from installers where blob_id = blob)
                     and not exists (select from blob_deletions where blob_id = blob)`,
                 [data],
             );

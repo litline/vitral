@@ -77,4 +77,22 @@ describe('Migrations', () => {
             ['blue', 'blue', 'green', 'green', 'yellow', 'orange', 'red', 'pink', 'pink', 'gray'],
         );
     });
+
+    it('should give back the space of the installers, which are in GitHub now', async () => {
+        for (const statement of MIGRATIONS[4]) {
+            await database.query(statement);
+        }
+
+        await database.query(
+            `insert into installers (format, name, version, size, sha256, blob_id) values ('deb', 'a', '1', 1, 'a', 'blob')`,
+        );
+
+        for (const statement of MIGRATIONS[5]) {
+            await database.query(statement);
+        }
+
+        const { rows } = await database.query('select blob_id from blob_deletions');
+        expect(rows).toStrictEqual([{ blob_id: 'blob' }]);
+        await expect(database.query('select from installers')).rejects.toThrow();
+    });
 });

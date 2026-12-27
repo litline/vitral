@@ -14,7 +14,7 @@ import { InstallersStore } from '../../stores/installers.store';
     imports: [BytesPipe, LlButton, LlIcon, TranslocoPipe],
     template: `
         @if (installers.recommended(); as one) {
-            <a ll-button [href]="one.url" download>
+            <a ll-button [href]="one.url">
                 <ll-icon>download</ll-icon> {{ 'installers.' + one.format | transloco }}
             </a>
             <p class="ll-caption ll-tabular">{{ one.version }} · {{ one.size | bytes }}</p>
@@ -23,7 +23,7 @@ import { InstallersStore } from '../../stores/installers.store';
             <p class="ll-body-sm vitral-muted">
                 {{ (installers.recommended() ? 'installers.also' : 'installers.for') | transloco }}
                 @for (one of installers.others(); track one.format; let last = $last) {
-                    <a [href]="one.url" download>{{ 'installers.' + one.format | transloco }}</a
+                    <a [href]="one.url">{{ 'installers.' + one.format | transloco }}</a
                     >{{ last ? '' : ' · ' }}
                 }
             </p>

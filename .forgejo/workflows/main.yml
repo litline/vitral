@@ -1,5 +1,6 @@
 # Build and tests and, in main, the version (tag and release notes, semantic-release) and the image of the cluster,
-# registry.xuty.dev/vitral, which Flux deploys. When `native/` changes, the installers of the app too, published in Vitral.
+# registry.xuty.dev/vitral, which Flux deploys. When `native/` changes, the installers of the app too, in the releases
+# of GitHub.
 #
 # Run by hand (workflow_dispatch) it builds the image of the last version again, e.g. for an empty registry after a
 # clean install.
@@ -82,7 +83,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # the tags, to know what changed since the installers that Vitral offers
+          fetch-depth: 0 # the tags, to know what changed since the installers that GitHub has
       - uses: https://git.xuty.dev/xuty-lab/xuty-dev/actions/buildkit@main
         with:
           username: ${{ secrets.REGISTRY_USERNAME }}
@@ -93,9 +94,9 @@ jobs:
           node scripts/release-app.mjs
         env:
           BUILDX: buildx
-          # The client of the registry, with one more scope (access/clients/registry.yaml in xuty-dev)
-          PUBLISH_CLIENT_ID: ${{ secrets.REGISTRY_USERNAME }}
-          PUBLISH_CLIENT_SECRET: ${{ secrets.REGISTRY_PASSWORD }}
+          INSTALLERS_REPOSITORY: litline/vitral
+          # The token of the mirror (infrastructure/forgejo/bootstrap/cronjob.yaml in xuty-dev)
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
 

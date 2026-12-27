@@ -3,6 +3,7 @@ import { TAGS } from './002-tags';
 import { METADATA } from './003-metadata';
 import { HUES } from './004-hues';
 import { INSTALLERS } from './005-installers';
+import { INSTALLERS_OUT } from './006-installers-out';
 
 /** In order. The version of each one is its position */
-export const MIGRATIONS = [FILES, TAGS, METADATA, HUES, INSTALLERS];
+export const MIGRATIONS = [FILES, TAGS, METADATA, HUES, INSTALLERS, INSTALLERS_OUT];

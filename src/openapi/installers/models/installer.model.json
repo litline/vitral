@@ -28,16 +28,13 @@
             "type": "integer",
             "description": "Bytes"
         },
-        "sha256": {
-            "type": "string"
-        },
         "publishedAt": {
             "type": "string",
             "format": "date-time"
         },
         "url": {
             "type": "string",
-            "description": "Where to download it, in this server"
+            "description": "Where to download it, in GitHub"
         }
     },
     "required": [
@@ -46,7 +43,6 @@
         "format",
         "version",
         "size",
-        "sha256",
         "publishedAt",
         "url"
     ]

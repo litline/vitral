@@ -133,15 +133,16 @@ sh scripts/android-key.sh
 
 ## Publicar los instaladores
 
-Vitral los ofrece en la portada, en los ajustes y en el menú de la cuenta. Cada uno sustituye al anterior de su formato.
+Vitral los ofrece en la portada, en los ajustes y en el menú de la cuenta, y se descargan de GitHub. **Por el túnel de Cloudflare no pasa ninguno.** Vitral tarda hasta 10 minutos en ver uno nuevo.
 
-**No hay que hacer nada.** Al subir a `main`, cuando la versión nueva está desplegada, el trabajo `app` del pipeline compila y publica los tres sistemas, uno detrás de otro. Solo lo hace si `native/` ha cambiado desde los que ofrece Vitral: la aplicación carga la web, así que lo demás no le afecta. Si falla, se repite desde Forgejo, o solo con la siguiente versión.
+**No hay que hacer nada.** Al subir a `main`, el trabajo `app` del pipeline compila los tres sistemas, uno detrás de otro, y los publica en las [releases de GitHub](https://github.com/litline/vitral/releases). Solo lo hace si `native/` ha cambiado desde los que hay allí: la aplicación carga la web, así que lo demás no le afecta. Si falla, se repite desde Forgejo, o solo con la siguiente versión.
 
 **La primera vez tarda bastante**, porque prepara las herramientas.
 
 Lo que necesita está en `xuty-dev`:
 
-- El cliente de Hydra que ya sube la imagen, `ci-vitral`, tiene también el permiso `vitral.publish`.
+- El token de GitHub es el mismo del espejo, `github-mirror-litline`. La tarea `forgejo-bootstrap` se lo da al pipeline como `GH_TOKEN`. Si caduca, se cambia solo allí.
+- `INSTALLERS_REPOSITORY`, en `apps/vitral/deployment.yaml`, dice a Vitral de qué repositorio los ofrece. Sin ella no ofrece ninguno.
 - La clave que firma Android va en el secreto `actions-vitral`. Se pone una vez, en la raíz de `xuty-dev`. Después, commit y push:
 
 ```bash
@@ -153,7 +154,6 @@ SOPS_AGE_KEY_FILE="$PWD/age.key" ./sops-secret.sh -n actions-vitral -N forgejo -
 Forgejo la recibe en unos 10 minutos. Mientras no la tenga, el pipeline publica Windows y Linux, y avisa de que falta Android.
 
 - **`xuty-dev` es público**, así que la clave queda a la vista de todos, cifrada. Los demás secretos se pueden cambiar si algún día se escapa `age.key`; esta no, porque los móviles solo aceptan la misma. Cuida `age.key` como si fuera ella.
-- Cloudflare no deja subir más de 100 MB de una vez. El mayor es el AppImage, con unos 88.
 - **Los hechos hasta la 1.4.0 no sirven:** van a `vitral.xuty.dev`, que ya no existe. Hay que instalar los nuevos.
 
 ## Si algo va mal
@@ -168,7 +168,8 @@ Forgejo la recibe en unos 10 minutos. Mientras no la tenga, el pipeline publica 
 | La de Android abre el navegador, entras, y no vuelve | Que Vitral sea de una versión que conozca la de Android: la posterior a la 1.3.1 |
 | La aplicación tiene el borde del sistema, y no el suyo | Que la web y la aplicación sean las dos de una versión con la ventana propia. Una aplicación nueva con una web antigua lo recupera a los cinco segundos |
 | La aplicación no transfiere, y la web sí | El contenedor `quic` del mismo pod, con la orden de arriba |
-| El trabajo `app` responde 401 | El permiso `vitral.publish` de `ci-vitral` en Hydra, o su secreto |
+| El trabajo `app` recibe un 401 o un 403 de GitHub | El token de `github-mirror-litline`: que no haya caducado, y que tenga *Contents: read and write* en `litline/vitral` |
+| El trabajo `app` dice que falta la etiqueta | El espejo de `vitral` en Forgejo: *Settings → Mirror settings* |
 | "Esta red no permite conectar" | Es la red del dispositivo. Prueba con otra |
 
 **Para quitarlo:** revierte el commit. Flux borra lo de Vitral, pero la base de datos y lo guardado en Block IO se quedan.

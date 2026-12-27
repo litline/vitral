@@ -6,9 +6,8 @@ const getInstaller = (system: Installer['system'], format: Installer['format'], 
     format,
     version: '1.4.0',
     size: 5_600_000,
-    sha256: '',
     publishedAt: '2026-12-26T10:00:00.000Z',
-    url: `/api/installers/Vitral_1.4.0_${ending}`,
+    url: `https://github.com/litline/vitral/releases/download/v1.4.0/Vitral_1.4.0_${ending}`,
 });
 
 export const EXE = getInstaller('windows', 'exe', 'x64-setup.exe');

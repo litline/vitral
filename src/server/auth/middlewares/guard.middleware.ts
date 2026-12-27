@@ -9,10 +9,7 @@ import { IHTTPMiddleware } from '../../crosscutting/http-server/interfaces';
 import { AuthTokens } from '../auth.tokens';
 import { SESSION_COOKIE } from '../consts/cookies.const';
 import { cookie, readCookie } from '../functions/cookies.function';
-import { IGuard, IOAuthService, ISessionService } from '../interfaces';
-
-/** What a client of Hydra needs to publish */
-const PUBLISH = 'vitral.publish';
+import { IGuard, ISessionService } from '../interfaces';
 
 /** Who can call a route. Express answers 500 if it can not be checked: nobody enters by mistake */
 @injectable()
@@ -20,35 +17,15 @@ export class Guard implements IGuard {
     public readonly session: IHTTPMiddleware;
     public readonly use: IHTTPMiddleware;
     public readonly configure: IHTTPMiddleware;
-    public readonly publish: IHTTPMiddleware;
 
     constructor(
         @inject(AuthTokens.ISessionService) private readonly sessionService: Pick<ISessionService, 'get'>,
         @inject(AccessTokens.IAccessService) private readonly accessService: Pick<IAccessService, 'permissions'>,
         @inject(CommonTokens.IEnvironmentService) private readonly environment: Pick<IEnvironmentService, 'publicUrl'>,
-        @inject(AuthTokens.IOAuthService) private readonly oauthService: Pick<IOAuthService, 'allows'>,
     ) {
         this.session = this.for();
         this.use = this.for('use');
         this.configure = this.for('configure');
-        this.publish = this.machine(PUBLISH);
-    }
-
-    /** `Authorization: Basic`, the same as the registry of images */
-    private machine(scope: string): IHTTPMiddleware {
-        return {
-            handle: async ({ headers }: Request, response: Response, next: NextFunction) => {
-                const [, credentials = ''] = /^Basic ([\w+/]+=*)$/i.exec(headers.authorization ?? '') ?? [];
-                const [, id, secret] = /^([^:]+):(.+)$/.exec(Buffer.from(credentials, 'base64').toString()) ?? [];
-
-                if (!id || !(await this.oauthService.allows(id, secret, scope))) {
-                    new UnauthenticatedHTTPResponse(`A client with the scope ${scope} is required.`).reply(response);
-                    return;
-                }
-
-                next();
-            },
-        };
     }
 
     private for(permission?: 'use' | 'configure'): IHTTPMiddleware {

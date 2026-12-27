@@ -63,12 +63,8 @@ desktop.
 ## Release
 
 Pushing to `main` in Forgejo runs the tests, and releases a version and its image from the commits
-([Conventional Commits](https://www.conventionalcommits.org)). When it is deployed and
-`native/` has changed, the job `app` builds the installers with the same script as here, `scripts/build-app.sh`, and
-publishes them in Vitral, which offers them to everybody.
+([Conventional Commits](https://www.conventionalcommits.org)). When `native/` has
+changed, the job `app` builds the installers with the same script as here, `scripts/build-app.sh`, and publishes them in
+the [releases of GitHub](https://github.com/litline/vitral/releases) (`scripts/release-app.mjs`).
 
-To publish them locally, with the server running:
-
-```bash
-VITRAL_URL=http://localhost:4300 node --env-file=.env scripts/publish-app.mjs dist/app/Vitral_1.4.0_*
-```
+Vitral asks GitHub which ones there are and links them, if `INSTALLERS_REPOSITORY` says where. It never serves them.

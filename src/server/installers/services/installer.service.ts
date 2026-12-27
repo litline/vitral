@@ -1,156 +1,99 @@
 import { inject, injectable } from 'inversify';
-import { createHash } from 'node:crypto';
-import { Readable } from 'node:stream';
 
 import { Installer } from '../../../package';
 
-import { HTTPError, notFound } from '../../crosscutting/common/errors/http-error';
-import { DatabaseTokens, IDatabase } from '../../crosscutting/database';
-import { IBlobDeletionService, IBlockIo, StorageTokens } from '../../storage';
+import { CommonTokens, IEnvironmentService, ILoggerService } from '../../crosscutting/common';
 
 import { parseInstaller, systemOf } from '../functions/parse-installer.function';
 import { IInstallerService } from '../interfaces/installer.service.interface';
 
-type IRow = Omit<Installer, 'system' | 'url' | 'size'> & { size: string };
-type IPublished = Pick<Installer, 'format' | 'name' | 'version' | 'size' | 'sha256'> & { blob: string };
+/** What is used of each release. docs.github.com/rest/releases/releases */
+type IRelease = {
+    draft: boolean;
+    prerelease: boolean;
+    assets: { name: string; state: string; size: number; updated_at: string; browser_download_url: string }[];
+};
 
-const COLUMNS = 'format, name, version, size, sha256, published_at as "publishedAt"';
+/** GitHub answers 60 times each hour to who does not say who it is */
+const FRESH = 10 * 60_000;
+const TIMEOUT = 5000;
 
-/** What is in memory of each transfer */
-const PIECE = 4 * 1024 * 1024;
-const MAX_SIZE = 300 * 1024 * 1024;
-
+/**
+ * They are in the releases of GitHub (scripts/release-app.mjs). What it said last time is given at once, and asked again
+ * behind: only the first one waits. If GitHub does not answer, that is still good
+ */
 @injectable()
 export class InstallerService implements IInstallerService {
+    private installers: Installer[] = [];
+    private askedAt = -Infinity;
+    private asking?: Promise<void>;
+    private answered = false;
+
     constructor(
-        @inject(DatabaseTokens.IDatabase) private readonly database: IDatabase,
-        @inject(StorageTokens.IBlockIo) private readonly blockIo: Pick<IBlockIo, 'join' | 'read' | 'upload'>,
-        @inject(StorageTokens.IBlobDeletionService) private readonly deletions: Pick<IBlobDeletionService, 'add'>,
+        @inject(CommonTokens.IEnvironmentService)
+        private readonly environment: Pick<IEnvironmentService, 'installersRepository'>,
+        @inject(CommonTokens.ILoggerService) private readonly loggerService: ILoggerService,
     ) {}
 
     public async list() {
-        const rows = await this.database.query<IRow>(`select ${COLUMNS} from installers order by format`);
+        const { installersRepository } = this.environment;
 
-        return rows.map((row) => this.toInstaller(row));
-    }
-
-    public async publish(name: string, content: AsyncIterable<Uint8Array>) {
-        const known = parseInstaller(name);
-
-        if (!known) {
-            throw notFound('Installer');
+        if (installersRepository && !this.asking && Date.now() - this.askedAt >= FRESH) {
+            this.askedAt = Date.now();
+            this.asking = this.ask(installersRepository)
+                .then((installers) => {
+                    this.installers = installers;
+                    this.answered = true;
+                })
+                .catch((error) => this.loggerService.warn('GitHub does not say its installers', { error }))
+                .finally(() => (this.asking = undefined));
         }
 
-        const parts: string[] = [];
-
-        try {
-            const { size, sha256 } = await this.save(content, parts);
-            const metadata = { app: 'vitral', kind: 'installer', name, date: new Date().toISOString() };
-            const { id } = await this.blockIo.join(parts, metadata);
-
-            return await this.replace({ ...known, name, size, sha256, blob: id }).catch(async (error) => {
-                await this.deletions.add(this.database, [id]);
-                throw error;
-            });
-        } finally {
-            // Joined or not, they are not needed anymore
-            await this.deletions.add(this.database, parts);
-        }
-    }
-
-    public async open(name: string) {
-        const [row] = await this.database.query<{ blob: string; size: string }>(
-            'select blob_id as blob, size from installers where name = $1',
-            [name],
-        );
-
-        if (!row) {
-            throw notFound('Installer');
+        if (!this.answered) {
+            await this.asking;
         }
 
-        const size = Number(row.size);
-
-        return { size, content: Readable.from(this.read(row.blob, size), { objectMode: false, highWaterMark: 1 }) };
+        return this.installers;
     }
 
-    private replace({ format, name, version, size, sha256, blob }: IPublished) {
-        return this.database.transaction(async (transaction) => {
-            const before = await transaction.query<{ blob: string }>(
-                'delete from installers where format = $1 returning blob_id as blob',
-                [format],
-            );
-            const [row] = await transaction.query<IRow>(
-                `insert into installers (format, name, version, size, sha256, blob_id)
-                 values ($1, $2, $3, $4, $5, $6) returning ${COLUMNS}`,
-                [format, name, version, size, sha256, blob],
-            );
-
-            await this.deletions.add(
-                transaction,
-                before.map((one) => one.blob),
-            );
-
-            return this.toInstaller(row);
+    private async ask(repository: string) {
+        const response = await fetch(`https://api.github.com/repos/${repository}/releases?per_page=30`, {
+            headers: { accept: 'application/vnd.github+json', 'user-agent': 'vitral' },
+            signal: AbortSignal.timeout(TIMEOUT),
         });
-    }
 
-    /** `parts` is filled on the way: if it breaks, it is known what to delete */
-    private async save(content: AsyncIterable<Uint8Array>, parts: string[]) {
-        const hash = createHash('sha256');
-        let size = 0;
-        let waiting: Uint8Array[] = [];
-        let length = 0;
-        const send = async () => {
-            const { id } = await this.blockIo.upload(new Uint8Array(Buffer.concat(waiting)), {
-                app: 'vitral',
-                kind: 'part',
-            });
+        if (!response.ok) {
+            throw new Error(`GitHub: ${response.status}`);
+        }
 
-            parts.push(id);
-            waiting = [];
-            length = 0;
-        };
+        const last = new Map<Installer['format'], Installer>();
 
-        for await (const chunk of content) {
-            size += chunk.length;
+        for (const { draft, prerelease, assets } of (await response.json()) as IRelease[]) {
+            for (const { name, state, size, updated_at, browser_download_url } of assets) {
+                const known = parseInstaller(name);
 
-            if (size > MAX_SIZE) {
-                throw new HTTPError(413, 'TOO_LARGE', `An installer has ${MAX_SIZE} bytes at most`);
-            }
+                if (!known || draft || prerelease || state !== 'uploaded') {
+                    continue;
+                }
 
-            hash.update(chunk);
-            waiting.push(chunk);
-            length += chunk.length;
+                const { format, version } = known;
+                const before = last.get(format);
 
-            if (length >= PIECE) {
-                await send();
+                // A release only has the ones of the systems that were built with it
+                if (!before || version.localeCompare(before.version, 'en', { numeric: true }) > 0) {
+                    last.set(format, {
+                        name,
+                        format,
+                        version,
+                        size,
+                        system: systemOf(format),
+                        publishedAt: updated_at,
+                        url: browser_download_url,
+                    });
+                }
             }
         }
 
-        if (length) {
-            await send();
-        }
-
-        if (!size) {
-            throw new HTTPError(400, 'BAD_REQUEST', 'The installer is empty');
-        }
-
-        return { size, sha256: hash.digest('hex') };
-    }
-
-    private async *read(blob: string, size: number) {
-        for (let offset = 0; offset < size; offset += PIECE) {
-            yield await this.blockIo.read(blob, offset, Math.min(PIECE, size - offset));
-        }
-    }
-
-    private toInstaller({ size, publishedAt, ...row }: IRow): Installer {
-        return {
-            ...row,
-            system: systemOf(row.format),
-            size: Number(size),
-            publishedAt: new Date(publishedAt).toISOString(),
-            url: `/api/installers/${row.name}`,
-        };
+        return [...last.values()];
     }
 }
