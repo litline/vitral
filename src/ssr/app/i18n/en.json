@@ -108,7 +108,8 @@
         "downloading": "Downloading {{name}}: {{percent}}%",
         "choosing": "Choose how to save {{name}}",
         "downloaded": "Downloaded: {{name}}",
-        "goOn": "Resume downloading {{name}}"
+        "goOn": "Resume downloading {{name}}",
+        "notPrepared": "{{count}} files could not be tagged. They are in “To prepare”."
     },
     "places": {
         "root": {
@@ -149,8 +150,10 @@
         "description": "Description",
         "some": "Only in some",
         "suggested": "Suggested. Remove the ones you do not want:",
+        "every": "Show the other {{count}}",
         "ignored": "There are {{count}} more folders, without a suggested tag.",
         "folders": "Create these folders too",
+        "making": "Creating tags and folders: {{done}} of {{total}}",
         "location": "Remove the location",
         "locatedOne": "The file says where it was made.",
         "located": "They say where they were made: {{count}} of {{total}}.",

@@ -8,8 +8,8 @@ export interface IPlannedFolder {
     parent?: number;
 }
 
-/** Each one is a request, and nobody wants to look for something among more */
-const MOST = 50;
+/** Each one is a request. The same as the tags: a folder without its files would be worse than none */
+const MOST = 1000;
 
 /**
  * The same folders that the files had in the device, but made of rules. The ones whose tag is not wanted are skipped, and

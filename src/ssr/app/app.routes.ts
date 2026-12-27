@@ -31,7 +31,7 @@ export const routes: Routes = [
                     ].map((route) => ({
                         ...route,
                         // After the session of the route above
-                        resolve: { files: filesResolver },
+                        resolve: { arrival: filesResolver },
                         loadComponent: () => import('./files/files').then((c) => c.Files),
                     })),
                     {

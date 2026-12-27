@@ -1,14 +1,16 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 
-import { FilePage, FilesQuery, FilesUpdate, Upload, VitralFile } from '@package';
+import { FilePage, FilesQuery, FilesUpdate, Library, Tag, Upload, VitralFile } from '@package';
 
-import { fileKey } from '../../../transfer/browser/picker/file-key.function';
+import { factsOf, fileKey } from '../../../transfer/browser/picker/file-key.function';
 import { IPickedFile } from '../../../transfer/browser/picker/picked-file.interface';
 import { IUploadPlan, UploadTransfer } from '../../../transfer/browser/upload-transfer.class';
 import { IUploadRecord } from '../../../transfer/browser/memory/memory-record.type';
 
 import { CommonTokens } from '@common/common.tokens';
+import { inLanes } from '@common/functions/in-lanes.function';
 import { onceRendered } from '@common/functions/once-rendered.function';
+import { FeedbackService } from '@common/services/feedback.service';
 import { SessionStore } from '@common/stores/session.store';
 
 import { LibraryStore } from '../library/library.store';
@@ -17,6 +19,14 @@ import { uploadKey } from '../transfers/upload-key.function';
 
 export type Place = Pick<FilesQuery, 'folder' | 'in' | 'search'>;
 export type FileChanges = Omit<FilesUpdate, 'ids'>;
+
+/** Everything that a place needs to be seen */
+export interface IArrival {
+    place: Place;
+    page?: FilePage;
+    uploads: Upload[];
+    library: { tags: Tag[]; library: Library };
+}
 
 /** The most that the API takes in one request */
 const BATCH = 1000;
@@ -28,10 +38,15 @@ const NOT_SO_SOON = 2000;
 const MANY = 10;
 const RETRY = 5000;
 
+/** Nobody has changed its name yet */
+const draftKey = ({ path, name, size, modifiedAt }: VitralFile) =>
+    fileKey({ path, name, size, modifiedAt: modifiedAt ? Date.parse(modifiedAt) : NaN });
+
 /** Files of the place that is on the screen */
 @Injectable({ providedIn: 'root' })
 export class FilesStore {
     private readonly api = inject(CommonTokens.API);
+    private readonly feedback = inject(FeedbackService);
     private readonly library = inject(LibraryStore);
     private readonly session = inject(SessionStore);
     private readonly transfers = inject(TransfersStore);
@@ -48,6 +63,8 @@ export class FilesStore {
 
     private place: Place = {};
     private soon?: ReturnType<typeof setTimeout>;
+    /** Something changed after asking */
+    private missed = false;
     /** Uploads with something decided. If the API knew them before, it has to be told */
     private planned: UploadTransfer[] = [];
 
@@ -82,11 +99,16 @@ export class FilesStore {
         });
     }
 
-    public async open(place: Place) {
+    /** Only asks. What is on the screen does not change until the user is in the other place */
+    public async bring(place: Place): Promise<IArrival> {
+        const [found, library] = await Promise.all([this.first(place), this.library.bring()]);
+
+        return { place, library, ...found };
+    }
+
+    public enter({ place, page, uploads, library }: IArrival) {
         this.place = place;
-
-        const [{ page, uploads }] = await Promise.all([this.first(place), this.library.load()]);
-
+        this.library.show(library);
         this.left.set(uploads);
         this.show(place, page);
     }
@@ -99,9 +121,8 @@ export class FilesStore {
     /** What is on the screen, after something changed */
     public async reload() {
         const { place } = this;
-        const limit = Math.min(MAX_PAGE, Math.max(PAGE, this.loaded().length));
         const [page] = await Promise.all([
-            this.ask({ ...place, limit }),
+            this.askAgain(place, this.loaded().length),
             this.library.refresh(),
             this.session.refresh(),
         ]);
@@ -131,6 +152,25 @@ export class FilesStore {
         this.transfers.plan(transfers, plan);
         this.planned.push(...transfers);
         this.sendChanges();
+    }
+
+    /** The ones that arrived in another moment, and nobody has prepared yet. Without them, they can still be prepared apart */
+    public async draftsOf(files: IPickedFile[]): Promise<VitralFile[]> {
+        const wanted = new Set(files.map((file) => fileKey(factsOf(file))));
+        const drafts: VitralFile[] = [];
+
+        try {
+            for (let after: string | undefined, more = wanted.size > 0; more; more = !!after) {
+                const { data, next } = await this.api.files.list({ in: 'drafts', limit: MAX_PAGE, after });
+
+                drafts.push(...data.filter((file) => wanted.has(draftKey(file))));
+                after = next;
+            }
+        } catch {
+            return [];
+        }
+
+        return drafts;
     }
 
     public async trash(files: VitralFile[]) {
@@ -202,9 +242,10 @@ export class FilesStore {
 
         // The API knows the plan of the others when it knows them
         this.planned = this.planned.filter(({ uploadId }) => !uploadId);
-        late.forEach((transfers, { tagIds, ...changes }) => {
-            void this.send(transfers, { ...changes, addTags: tagIds, removeTags: [] });
-        });
+        // A folder with many others inside has a plan for each one
+        void inLanes([...late], ([{ tagIds, ...changes }, transfers]) =>
+            this.send(transfers, { ...changes, addTags: tagIds, removeTags: [] }),
+        );
     }
 
     private async send(transfers: UploadTransfer[], changes: FileChanges) {
@@ -219,21 +260,54 @@ export class FilesStore {
         } catch (error) {
             const { status = 0 } = error as { status?: number };
 
-            // The rest have no solution: for example, it was cancelled meanwhile
-            if (status === 0 || status >= 500) {
-                setTimeout(() => void this.send(transfers, changes), RETRY);
+            // It was cancelled meanwhile: there is nothing to tell
+            if (status === 404) {
+                return;
             }
+
+            // What was sent has no solution, and without this they would be left to prepare in silence
+            if (status === 400) {
+                this.feedback.refuse('files.notPrepared', { count: transfers.length });
+                return;
+            }
+
+            setTimeout(() => void this.send(transfers, changes), RETRY);
         }
     }
 
     private reloadSoon() {
         const wait = this.transfers.items().length > MANY ? NOT_SO_SOON : SOON;
 
-        this.soon ??= setTimeout(() => {
-            this.soon = undefined;
+        this.missed = true;
+        // One after another: with thousands of files on the screen, an old answer could arrive the last one
+        this.soon ??= setTimeout(async () => {
+            this.missed = false;
             // The next change tries again
-            this.reload().catch(() => {});
+            await this.reload().catch(() => {});
+            this.soon = undefined;
+
+            if (this.missed) {
+                this.reloadSoon();
+            }
         }, wait);
+    }
+
+    /** As many as there were: with fewer, the screen would jump */
+    private async askAgain(place: Place, count: number): Promise<FilePage | undefined> {
+        const page = await this.ask({ ...place, limit: Math.min(MAX_PAGE, Math.max(PAGE, count)) });
+
+        while (page?.next && page.data.length < count) {
+            const more = await this.ask({
+                ...place,
+                limit: Math.min(MAX_PAGE, Math.max(PAGE, count - page.data.length)),
+                after: page.next,
+            });
+
+            page.data.push(...(more?.data ?? []));
+            page.next = more?.next;
+        }
+
+        return page;
     }
 
     private async ask(query: FilesQuery): Promise<FilePage | undefined> {

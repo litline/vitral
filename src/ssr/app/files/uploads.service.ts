@@ -3,7 +3,7 @@ import { effect, inject, Injectable, signal, Type, untracked } from '@angular/co
 import { LlDialog } from '@litline/design/dialog';
 import { LlDroppedFile } from '@litline/design/dropzone';
 
-import { Folder } from '@package';
+import { Folder, VitralFile } from '@package';
 
 import { IUploadRecord } from '../../../transfer/browser/memory/memory-record.type';
 import { canRemember, droppedHandles, folderOf, pick, withoutRubbish } from '../../../transfer/browser/picker/pick.function';
@@ -169,13 +169,15 @@ export class UploadsService {
         this.forgetRepeated();
         this.looking.set(true);
         const { fresh, known } = await this.transfers.divide(this.transfers.withoutRunning(wanted));
+        // What was left to prepare is prepared with the rest, or it would be the only one without its tags
+        const drafts = await this.store.draftsOf(known);
         this.looking.set(false);
 
         if (known.length) {
             this.known.set({ files: known, handles });
         }
 
-        await this.upload(fresh, handles);
+        await this.upload(fresh, handles, drafts);
     }
 
     private async resume(record: IUploadRecord, files?: IPickedFile[]) {
@@ -198,8 +200,8 @@ export class UploadsService {
     }
 
     /** They are uploaded while the user prepares them */
-    private async upload(files: IPickedFile[], handles: Remembered[]) {
-        if (!files.length) {
+    private async upload(files: IPickedFile[], handles: Remembered[], drafts: VitralFile[] = []) {
+        if (!files.length && !drafts.length) {
             return;
         }
 
@@ -207,14 +209,19 @@ export class UploadsService {
             // With its forms, it is a good part of the page: only when it is needed
             const { FileDialog } = await import('./components/file-dialog/file-dialog');
 
-            this.prepare(FileDialog, files, handles);
+            this.prepare(FileDialog, files, handles, drafts);
         });
     }
 
-    private prepare(dialog: Type<unknown>, files: IPickedFile[], handles: Remembered[]) {
+    private prepare(dialog: Type<unknown>, files: IPickedFile[], handles: Remembered[], drafts: VitralFile[]) {
         const transfers = this.transfers.upload(files, handles);
         const folder = this.folder();
-        const data: IFileDialogData = { transfers, folder, tagIds: folder ? this.library.tagsFor(folder) : [] };
+        const data: IFileDialogData = {
+            files: drafts,
+            transfers,
+            folder,
+            tagIds: folder ? this.library.tagsFor(folder) : [],
+        };
 
         this.dialog.open(dialog, { data }).closed.subscribe(() => {
             // Whoever leaves it for later has already said what it wants for all of them

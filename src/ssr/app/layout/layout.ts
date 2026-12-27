@@ -17,6 +17,7 @@ import { LivingLogo } from '@common/components/living-logo/living-logo';
 import { ThemeToggle } from '@common/components/theme-toggle/theme-toggle';
 import { WindowControls } from '@common/components/window-controls/window-controls';
 import { currentUrl } from '@common/functions/current-url.function';
+import { screenScroll } from '@common/functions/screen-scroll.function';
 import { APP_VERSION } from '@common/providers/app-version.provider';
 import { AppWindow } from '@common/services/app-window.service';
 import { InstallersStore } from '@common/stores/installers.store';
@@ -78,10 +79,12 @@ export class Layout {
 
     constructor() {
         afterNextRender(() => this.drawn.set(true));
-        // Another screen starts from the top
+        const place = screenScroll(() => this.content()?.nativeElement.scrollTop ?? 0);
+
+        // Another screen starts from the top, and one of before, where it was
         afterRenderEffect(() => {
             this.path();
-            this.content()?.nativeElement.scrollTo?.({ top: 0 });
+            this.content()?.nativeElement.scrollTo?.({ top: place() });
         });
     }
 

@@ -1,6 +1,13 @@
 import { ApplicationConfig, inject, isDevMode, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
-import { ActivatedRouteSnapshot, provideRouter, withComponentInputBinding, withViewTransitions } from '@angular/router';
+import {
+    ActivatedRouteSnapshot,
+    PreloadAllModules,
+    provideRouter,
+    withComponentInputBinding,
+    withPreloading,
+    withViewTransitions,
+} from '@angular/router';
 
 import { provideTransloco } from '@jsverse/transloco';
 
@@ -25,6 +32,8 @@ export const appConfig: ApplicationConfig = {
         provideRouter(
             routes,
             withComponentInputBinding(),
+            // Once the first one is seen, the rest do not wait for their code
+            withPreloading(PreloadAllModules),
             withViewTransitions({
                 skipInitialTransition: true,
                 // Opening a file, or looking for something, does not change the screen

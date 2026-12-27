@@ -1,5 +1,17 @@
 import { Location } from '@angular/common';
-import { Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, signal } from '@angular/core';
+import {
+    afterRenderEffect,
+    Component,
+    computed,
+    DestroyRef,
+    effect,
+    ElementRef,
+    inject,
+    input,
+    linkedSignal,
+    signal,
+    untracked,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -23,7 +35,8 @@ import { LibraryStore } from '../library/library.store';
 import { FileDetails } from './components/file-details/file-details';
 import { FileDialog, IFileDialogData } from './components/file-dialog/file-dialog';
 import { FileTable } from './components/file-table/file-table';
-import { FilesStore, Place } from './files.store';
+import { FilesStore, IArrival, Place } from './files.store';
+import { keepRows } from './functions/keep-rows.function';
 import { UploadsService } from './uploads.service';
 
 /** The root, a folder, what is not prepared yet and the trash: the same screen with other files */
@@ -49,6 +62,8 @@ export class Files {
     public readonly place = input<Place['in'] | 'search'>();
     /** What is looked for */
     public readonly q = input<string>();
+    /** What the route has brought */
+    public readonly arrival = input<IArrival>();
     /** The one that is open */
     public readonly file = input<string>();
 
@@ -111,7 +126,29 @@ export class Files {
         return { previous: files[index - 1], next: index < 0 ? undefined : files[index + 1] };
     });
 
+    private rowsStay?: () => void;
+
     constructor() {
+        // It is before the first thing that is seen here
+        effect(() => {
+            const arrival = this.arrival();
+
+            if (arrival) {
+                untracked(() => this.store.enter(arrival));
+            }
+        });
+        // The signals have changed, and the page has not yet
+        effect(() => {
+            this.store.files();
+            this.library.folders();
+            this.rowsStay = keepRows(this.host);
+        });
+        afterRenderEffect(() => {
+            this.store.files();
+            this.library.folders();
+            this.rowsStay?.();
+            this.rowsStay = undefined;
+        });
         effect(() => this.uploads.folder.set(this.folder()));
         inject(DestroyRef).onDestroy(() => this.uploads.folder.set(undefined));
     }

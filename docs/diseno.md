@@ -100,8 +100,9 @@ Al nombrar carpetas que nombran a otras, una regla puede crecer sin fin. Hay un 
 
 Si todo fuera etiqueta, habría cientos que nadie usa. Las automáticas se proponen una sola vez: las que quites no vuelven.
 
-- **Propuestas:** el tipo (`foto`, `vídeo`, `música`, `documento`), cada carpeta de la ruta (30 como mucho, empezando por las de arriba) y el año, solo si el fichero dice cuándo se hizo.
+- **Propuestas:** el tipo (`foto`, `vídeo`, `música`, `documento`), cada carpeta de la ruta (todas: una colección de música tiene cientos, y se ven las 30 primeras hasta que se pide el resto) y el año, solo si el fichero dice cuándo se hizo.
 - **"Crear también estas carpetas"** está sin marcar. Rehace el árbol del dispositivo con reglas: `Fotos` pide la etiqueta `Fotos`, y dentro, `Roma` pide `Roma`. Si ya existe una con ese nombre en ese sitio, se usa.
+- **Al volver a elegir una carpeta**, lo que ya estaba subido y sigue por preparar se etiqueta con el resto.
 
 Dos ficheros con el mismo nombre conviven. Se distinguen por fecha, tamaño y ruta de origen.
 

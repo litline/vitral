@@ -15,14 +15,15 @@ export interface ISuggestions {
     names: Map<string, string>;
     /** Keys for each file, in the same order as the files */
     of: string[][];
-    /** Folders that were left out: with a tag for each one there would be no way to choose */
+    /** Folders that were left out. Only with more than anybody has */
     ignored: number;
 }
 
 /** `Disco 2` before `Disco 10` */
 export const byName = new Intl.Collator(undefined, { numeric: true, caseFirst: 'upper' }).compare;
 
-const MOST_FOLDERS = 30;
+/** Each one is a tag, and a request to create it. A collection of music has hundreds */
+const MOST_FOLDERS = 1000;
 /** The one of a tag */
 const LONGEST = 64;
 
@@ -63,10 +64,12 @@ export function suggestTags(files: ISuggestable[], kinds: Record<FileKind, strin
 /** The ones that are nearer to what was chosen say more */
 function chooseFolders(paths: string[][]) {
     const all = new Map<string, string>();
-    const depth = paths.reduce((most, { length }) => Math.max(most, length), 0);
+    // Thousands of files are in a few hundred folders
+    const different = [...new Map(paths.map((path) => [path.join('/'), path])).values()];
+    const depth = different.reduce((most, { length }) => Math.max(most, length), 0);
 
     for (let level = 0; level < depth; level++) {
-        paths
+        different
             .flatMap((path) => path[level] ?? [])
             .sort(byName)
             .filter((name) => !all.has(tagKey(name)))

@@ -11,6 +11,7 @@ import { getFile, getFolder, getLibrary, PHOTO, PHOTOS, TRAVEL, TRIPS, WORK } fr
 import { getScreen } from '@mocks/screen.mock';
 
 import { Upload, UploadCreate } from '@package';
+import { FeedbackService } from '@common/services/feedback.service';
 import { SessionStore } from '@common/stores/session.store';
 
 import { NativeApp } from '../../../transfer/app/native-app.class';
@@ -47,10 +48,11 @@ describe('Files', () => {
     }: { id?: string; place?: Place['in'] | 'search'; q?: string; file?: string } = {}) => {
         TestBed.configureTestingModule({ providers: provideAppTesting(api) });
         await TestBed.inject(SessionStore).load();
-        await TestBed.runInInjectionContext(() =>
+        const arrival = await TestBed.runInInjectionContext(() =>
             filesResolver({ params: { id }, data: { place }, queryParams: { q } } as never, {} as never),
         );
         const fixture = TestBed.createComponent(Files);
+        fixture.componentRef.setInput('arrival', arrival);
         fixture.componentRef.setInput('id', id);
         fixture.componentRef.setInput('place', id ? undefined : place);
         fixture.componentRef.setInput('q', q);
@@ -166,13 +168,46 @@ describe('Files', () => {
             const store = TestBed.inject(FilesStore);
             let answer!: (page: { data: ReturnType<typeof getFile>[] }) => void;
             api.files.list.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-            const late = store.open({ in: 'trash' });
+            const late = store.reload();
             api.files.list.mockResolvedValue({ data: [getFile('drafts')] });
-            await store.open({ in: 'drafts' });
-            answer({ data: [getFile('trash')] });
+            store.enter(await store.bring({ in: 'drafts' }));
+            answer({ data: [getFile('root')] });
             await late;
 
             expect(store.files().map(({ id }) => id)).toStrictEqual(['drafts']);
+        });
+
+        it('should not change what is on the screen until the user is in the other place', async () => {
+            const screen = await open();
+            api.files.list.mockResolvedValue({ data: [getFile('draft')] });
+            const arrival = await TestBed.inject(FilesStore).bring({ in: 'drafts' });
+            await screen.settle();
+            expect(screen.all('tr[ll-row]')[0].textContent).toContain('a.pdf');
+
+            TestBed.inject(FilesStore).enter(arrival);
+            await screen.settle();
+            expect(screen.all('tr[ll-row]')[0].textContent).toContain('draft.pdf');
+        });
+
+        it('should have as many files as before when something changes', async () => {
+            const files = Array.from({ length: 450 }, (_, index) => getFile(`f${index}`));
+            const page = (from: number, count: number) => {
+                const data = files.slice(from, from + count);
+
+                return { data, next: from + count < files.length ? data.at(-1)!.id : undefined };
+            };
+            api.files.list.mockImplementation(async ({ after, limit = 100 } = {}) =>
+                page(files.findIndex(({ id }) => id === after) + 1, limit),
+            );
+            await open();
+            const store = TestBed.inject(FilesStore);
+            await store.loadMore();
+            await store.loadMore();
+            expect(store.files()).toHaveLength(300);
+
+            await store.reload();
+            expect(store.files().map(({ id }) => id)).toStrictEqual(files.slice(0, 300).map(({ id }) => id));
+            expect(store.more()).toBe(true);
         });
     });
 
@@ -307,6 +342,19 @@ describe('Files', () => {
                 store.prepare([transfer], { tagIds: [1] });
                 await vi.advanceTimersByTimeAsync(20_000);
                 expect(api.files.update).toHaveBeenCalledTimes(3);
+
+                // The session was over for a moment: what was decided is not lost
+                api.files.update.mockRejectedValueOnce({ status: 401 });
+                store.prepare([transfer], { tagIds: [1] });
+                await vi.advanceTimersByTimeAsync(6000);
+                expect(api.files.update).toHaveBeenCalledTimes(5);
+
+                const refuse = vi.spyOn(TestBed.inject(FeedbackService), 'refuse');
+                api.files.update.mockRejectedValueOnce({ status: 400 });
+                store.prepare([transfer], { tagIds: [1] });
+                await vi.advanceTimersByTimeAsync(20_000);
+                expect(api.files.update).toHaveBeenCalledTimes(6);
+                expect(refuse).toHaveBeenCalledExactlyOnceWith('files.notPrepared', { count: 1 });
             } finally {
                 vi.useRealTimers();
             }
@@ -424,10 +472,64 @@ describe('Files', () => {
                 expect(api.tags.create.mock.calls.map(([{ name }]) => name)).toStrictEqual([
                     'música',
                     'Fotos',
-                    'Fotos',
                     'Roma',
                     '2024',
+                    // Only the one that failed
+                    'Fotos',
                 ]);
+            });
+
+            it('should tag every folder, although only the first ones are seen', async () => {
+                const screen = await open();
+                const transfers = Array.from({ length: 40 }, (_, index) =>
+                    getTransfer(`${index}.mp3`, { path: `Musica/Disco ${index + 1}` }),
+                );
+                vi.spyOn(TestBed.inject(TransfersStore), 'upload').mockReturnValue(transfers);
+                await give(
+                    screen,
+                    'Subir carpeta',
+                    transfers.map(({ file }) => file as File),
+                );
+                expect(suggested(screen)).toHaveLength(30);
+                expect(screen.text()).toMatch(/Musica, Disco 1, .*Disco 11 y 29 más/);
+                await screen.press('Ver las 12 que faltan');
+                expect(suggested(screen)).toHaveLength(42);
+
+                screen.all('.file-dialog__option input[type=checkbox]')[0].click();
+                await screen.settle();
+                await screen.press('Guardar');
+                await vi.waitFor(() => expect(screen.all('app-file-dialog')).toHaveLength(0));
+                expect(api.folders.create).toHaveBeenCalledTimes(41);
+                expect(api.folders.create.mock.lastCall![0]).toMatchObject({ name: 'Disco 40', parentId: 'Musica' });
+                expect(new Set(transfers.map(({ plan }) => plan!.tagIds.length))).toStrictEqual(new Set([3]));
+            });
+
+            it('should tag with the rest what had arrived before and nobody prepared', async () => {
+                const screen = await open();
+                const [old, fresh] = ['old.mp3', 'new.mp3'].map((name) =>
+                    Object.defineProperty(new File(['a'], name, { lastModified: 1000 }), 'webkitRelativePath', {
+                        value: `Musica/${name}`,
+                    }),
+                );
+                const transfer = getTransfer('new.mp3', { path: 'Musica' });
+                const draft = { path: 'Musica', name: 'old.mp3', size: 1, ready: false };
+                vi.spyOn(TestBed.inject(TransfersStore), 'upload').mockReturnValue([transfer]);
+                api.uploads.known.mockResolvedValue([0]);
+                api.files.list.mockImplementation(async ({ after } = {}) =>
+                    after
+                        ? { data: [getFile('draft', { ...draft, modifiedAt: '1970-01-01T00:00:01.000Z' })] }
+                        : { data: [getFile('another', draft)], next: 'another' },
+                );
+                await give(screen, 'Subir carpeta', [old, fresh]);
+                expect(screen.text()).toContain('Preparar 2 ficheros');
+                await screen.press('Guardar');
+
+                expect(api.files.update).toHaveBeenCalledExactlyOnceWith({
+                    ids: ['draft'],
+                    addTags: [10, 11],
+                    removeTags: [],
+                });
+                expect(transfer.plan).toStrictEqual({ tagIds: [10, 11] });
             });
 
             it('should also offer them for what was left to prepare', async () => {
@@ -451,8 +553,9 @@ describe('Files', () => {
 
         it('should not upload again what is already here, unless it is asked', async () => {
             const screen = await open();
-            api.uploads.known.mockResolvedValue([1]);
             await choose(screen, 'new.jpg');
+            api.uploads.known.mockResolvedValue([1]);
+            api.files.list.mockResolvedValue({ data: [] });
             await screen.press('Más tarde');
             const store = TestBed.inject(TransfersStore);
             const upload = vi.mocked(store.upload);

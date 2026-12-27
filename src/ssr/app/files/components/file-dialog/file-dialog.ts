@@ -30,6 +30,10 @@ import { FileChanges, FilesStore } from '../../files.store';
 import { planFolders } from '../../functions/plan-folders.function';
 import { suggestTags, tagKey } from '../../functions/suggest-tags.function';
 
+/** With more, nobody reads them */
+const MOST_TAGS = 30;
+const MOST_NAMES = 12;
+
 export interface IFileDialogData {
     files?: VitralFile[];
     /** They are being uploaded: the API may not know them yet */
@@ -78,6 +82,12 @@ interface IGroup {
         p {
             margin: 0;
         }
+        .file-dialog__every {
+            justify-self: start;
+        }
+        .file-dialog__making {
+            margin-inline-end: auto;
+        }
     `,
 })
 export class FileDialog {
@@ -85,6 +95,8 @@ export class FileDialog {
     protected readonly library = inject(LibraryStore);
     protected readonly failed = signal(false);
     protected readonly saving = signal(false);
+    /** Tags and folders that have to be there before saving. Hundreds take a while */
+    protected readonly making = signal({ done: 0, total: 0 });
 
     private readonly data = inject<IFileDialogData>(LL_DIALOG_DATA);
     private readonly store = inject(FilesStore);
@@ -182,6 +194,11 @@ export class FileDialog {
                 };
             });
     });
+    private readonly every = signal(false);
+    protected readonly shown = computed(() =>
+        this.every() ? this.suggestions() : this.suggestions().slice(0, MOST_TAGS),
+    );
+    protected readonly hidden = computed(() => this.suggestions().length - this.shown().length);
     protected readonly ignored = computed(() => this.offered().ignored);
     private readonly groups = computed(() => {
         const { of } = this.offered();
@@ -213,7 +230,7 @@ export class FileDialog {
             (key) => !this.removed().has(key) && this.offered().names.has(key),
         ),
     );
-    protected readonly plannedNames = computed(() => this.list.format(this.planned().map(({ name }) => name)));
+    protected readonly plannedNames = computed(() => this.enumerate(this.planned().map(({ name }) => name)));
 
     /** Files that say where they were made */
     protected readonly located = computed(() => {
@@ -260,6 +277,10 @@ export class FileDialog {
         this.some.update((ids) => ids.filter((one) => one !== id));
     }
 
+    protected showEvery() {
+        this.every.set(true);
+    }
+
     protected dropSuggestion(key: string) {
         this.removed.update((keys) => new Set([...keys, key]));
     }
@@ -274,20 +295,22 @@ export class FileDialog {
         try {
             // They would be others when the first ones are created
             const [groups, planned] = [this.groups(), this.withFolders() ? this.planned() : []];
-            const ids = await this.createTags([
-                ...groups.flatMap(({ keys }) => keys),
-                ...planned.map(({ tag }) => tag),
-            ]);
+            const keys = new Set([...groups.flatMap((group) => group.keys), ...planned.map(({ tag }) => tag)]);
+            const tell = () => this.making.update(({ done, total }) => ({ done: done + 1, total }));
+
+            this.making.set({ done: 0, total: keys.size + planned.length });
+            const ids = await this.createTags(keys, tell);
 
             if (planned.length) {
                 await this.library.ensureFolders(
                     planned.map(({ name, tag, parent }) => ({ name, parent, tagId: ids.get(tag)! })),
                     this.root(),
+                    tell,
                 );
             }
 
-            const all = groups.map(({ files, transfers, keys }) => {
-                const tags = keys.map((key) => ids.get(key)!);
+            const all = groups.map(({ files, transfers, keys: own }) => {
+                const tags = own.map((key) => ids.get(key)!);
 
                 return { files, transfers, tags: [...new Set([...addTags, ...tags])] };
             });
@@ -295,7 +318,9 @@ export class FileDialog {
             if (this.uploading) {
                 all.forEach(({ transfers, tags }) => this.store.prepare(transfers, { ...texts, tagIds: tags }));
                 this.transfersStore.decide(this.transfers, this.removeLocation());
-            } else {
+            }
+
+            if (this.files.length) {
                 await this.store.update(
                     all.map(({ files, tags }) => ({
                         files,
@@ -311,10 +336,13 @@ export class FileDialog {
         }
     }
 
-    private async createTags(keys: string[]) {
+    private async createTags(keys: Set<string>, tell: () => void) {
         const { names } = this.offered();
-        const wanted = [...names.keys()].filter((key) => keys.includes(key));
-        const ids = await this.library.ensureTags(wanted.map((key) => names.get(key)!));
+        const wanted = [...names.keys()].filter((key) => keys.has(key));
+        const ids = await this.library.ensureTags(
+            wanted.map((key) => names.get(key)!),
+            tell,
+        );
 
         return new Map(wanted.map((key, index) => [key, ids[index]]));
     }
@@ -327,6 +355,14 @@ export class FileDialog {
     }
 
     private names(ids: Set<string>) {
-        return this.list.format([...ids].map((id) => this.library.folder(id)!.name));
+        return this.enumerate([...ids].map((id) => this.library.folder(id)!.name));
+    }
+
+    private enumerate(names: string[]) {
+        const more = names.length - MOST_NAMES;
+
+        return more > 0
+            ? `${names.slice(0, MOST_NAMES).join(', ')} ${this.transloco.translate('files.halfway.more', { count: more })}`
+            : this.list.format(names);
     }
 }

@@ -22,12 +22,28 @@ describe('suggestTags', () => {
     });
 
     it('should leave out the deepest folders when there are too many', () => {
-        const files = Array.from({ length: 40 }, (_, index) => file('a.zip', `Discos/${index}/CD${index}`));
+        const files = Array.from({ length: 600 }, (_, index) => file('a.zip', `Discos/${index}/CD${index}`));
         const { names, ignored } = suggestTags(files, KINDS);
 
-        expect(names.size).toBe(30);
+        expect(names.size).toBe(1000);
         expect([...names.keys()].slice(0, 3)).toStrictEqual(['discos', '0', '1']);
-        expect(ignored).toBe(51);
+        expect(ignored).toBe(201);
+    });
+
+    it('should not leave out any disc of a collection of music', () => {
+        const files = Array.from({ length: 210 }, (_, index) =>
+            file('a.mp3', `Musica/Grupo ${index % 50}/Disco ${index}`),
+        );
+        const { names, of, ignored } = suggestTags(files, KINDS);
+        const folders = planFolders(
+            files.map(({ path }) => path),
+            (key) => names.has(key),
+        );
+
+        expect(ignored).toBe(0);
+        expect(of[209]).toStrictEqual(['música', 'musica', 'grupo 9', 'disco 209']);
+        expect(folders).toHaveLength(261);
+        expect(folders[folders.find(({ name }) => name === 'Disco 209')!.parent!].name).toBe('Grupo 9');
     });
 
     it('should put them as people count', () => {
@@ -70,7 +86,7 @@ describe('planFolders', () => {
         expect(plan(['Fotos/2024/Roma'], ['fotos', '2024', 'roma'])).toStrictEqual([]);
     });
 
-    it('should not make more than what anyone would look at', () => {
-        expect(plan(Array.from({ length: 80 }, (_, index) => `Discos/${index}`))).toHaveLength(50);
+    it('should not make more than what anybody has', () => {
+        expect(plan(Array.from({ length: 1200 }, (_, index) => `Discos/${index}`))).toHaveLength(1000);
     });
 });

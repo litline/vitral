@@ -9,6 +9,7 @@ import { Folder, FolderCreate, FolderRule, FolderUpdate, Library, RuleItem, Tag,
 import { ruleTags } from '../../../rules/named-folders.function';
 
 import { CommonTokens } from '@common/common.tokens';
+import { inLanes } from '@common/functions/in-lanes.function';
 import { onceRendered } from '@common/functions/once-rendered.function';
 
 import { ruleText } from './functions/rule-text.function';
@@ -32,7 +33,12 @@ export class LibraryStore {
     public readonly counts = this.library.asReadonly();
 
     public async load() {
-        this.show(await this.first());
+        this.show(await this.bring());
+    }
+
+    /** Without showing it yet */
+    public bring() {
+        return this.first();
     }
 
     /** The counts change with every file */
@@ -124,27 +130,30 @@ export class LibraryStore {
         return tag;
     }
 
-    /** The ones that are not there are created. Returns the id of each name */
-    public async ensureTags(names: string[]) {
-        const ids: number[] = [];
-
-        for (const name of names) {
+    /** The ones that are not there are created. Returns the id of each name. `tell` is called with each one */
+    public ensureTags(names: string[], tell = () => {}) {
+        return inLanes(names, async (name) => {
             const known = this.tags().find((tag) => tag.name.toLowerCase() === name.toLowerCase());
+            const { id } = known ?? (await this.createTag(name));
 
-            ids.push((known ?? (await this.createTag(name))).id);
-        }
+            tell();
 
-        return ids;
+            return id;
+        });
     }
 
-    /** From the first to the last: `parent` is the position of one before. The ones that are there are used */
-    public async ensureFolders(folders: { name: string; tagId: number; parent?: number }[], root: string | null) {
-        const ids: string[] = [];
+    /** `parent` is the position of one before. The ones that are there are used. `tell` is called with each one */
+    public async ensureFolders(
+        folders: { name: string; tagId: number; parent?: number }[],
+        root: string | null,
+        tell = () => {},
+    ) {
+        const ids: Promise<string>[] = [];
         const known = [...this.folders()];
 
         try {
-            for (const { name, tagId, parent } of folders) {
-                const parentId = parent === undefined ? root : ids[parent];
+            const create = async ({ name, tagId, parent }: (typeof folders)[number]) => {
+                const parentId = parent === undefined ? root : await ids[parent];
                 const same = known.find(
                     (folder) => folder.parentId === parentId && folder.name.toLowerCase() === name.toLowerCase(),
                 );
@@ -156,8 +165,12 @@ export class LibraryStore {
                         rule: { all: [{ any: [{ tag: tagId }] }], none: [] },
                     }));
 
-                ids.push(folder.id);
-            }
+                tell();
+
+                return folder.id;
+            };
+
+            await inLanes(folders, (folder, index) => (ids[index] = create(folder)));
         } finally {
             // Also when only some could be created
             await this.refresh();
@@ -199,7 +212,7 @@ export class LibraryStore {
         return { tags, library };
     }
 
-    private show({ tags, library }: { tags: Tag[]; library: Library }) {
+    public show({ tags, library }: { tags: Tag[]; library: Library }) {
         this.loadedTags.set(tags);
         this.library.set(library);
     }

@@ -108,7 +108,8 @@
         "downloading": "Descargando {{name}}: {{percent}} %",
         "choosing": "Elegir cómo guardar {{name}}",
         "downloaded": "Descargado: {{name}}",
-        "goOn": "Continuar la descarga de {{name}}"
+        "goOn": "Continuar la descarga de {{name}}",
+        "notPrepared": "No se han podido etiquetar {{count}} ficheros. Están en «Por preparar»."
     },
     "places": {
         "root": {
@@ -149,8 +150,10 @@
         "description": "Descripción",
         "some": "Solo en algunos",
         "suggested": "Propuestas. Quita las que no quieras:",
+        "every": "Ver las {{count}} que faltan",
         "ignored": "Hay {{count}} carpetas más, sin etiqueta propuesta.",
         "folders": "Crear también estas carpetas",
+        "making": "Creando etiquetas y carpetas: {{done}} de {{total}}",
         "location": "Quitar la ubicación",
         "locatedOne": "El fichero dice dónde se hizo.",
         "located": "Dicen dónde se hicieron: {{count}} de {{total}}.",
