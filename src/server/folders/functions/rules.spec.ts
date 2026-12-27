@@ -1,6 +1,7 @@
 import { ADA, addPeople, getDatabase } from '@mocks/database.mock';
 
 import { RuleItem } from '../../../package';
+import { folderFinder } from '../../../rules/folder-finder.function';
 import { foldersOf } from '../../../rules/folders-of.function';
 import { dependents, usersOfFolder, withSubfolders } from '../../../rules/named-folders.function';
 import { RuleFolder } from '../../../rules/rule-folder.type';
@@ -138,6 +139,38 @@ describe('Rules', () => {
             const rest = await select((params) => unclassifiedCondition(toMap(folders), params));
             expect(rest.sort()).toStrictEqual(evaluate(folders, (found) => !found.size));
         }
+    });
+
+    it('should look only at the folders that the tags open, with thousands of them', () => {
+        let looked = 0;
+        const folders = [folder('music', [[tag(1)]])];
+
+        for (let index = 0; index < 2000; index++) {
+            const artist = index % 500;
+
+            if (index < 500) {
+                folders.push(folder(`artist ${index}`, [[tag(1)], [tag(1000 + index)]], [], 'music'));
+            }
+
+            folders.push(folder(`album ${index}`, [[tag(10_000 + index)]], [], `artist ${artist}`));
+        }
+
+        const find = folderFinder(
+            folders.map(({ rule, ...rest }) => ({
+                ...rest,
+                get rule() {
+                    looked++;
+
+                    return rule;
+                },
+            })),
+        );
+        looked = 0;
+
+        expect([...find([1, 1007, 10_507])]).toStrictEqual(['music', 'artist 7', 'album 507']);
+        expect(looked).toBe(3);
+        // The album of someone else
+        expect([...find([1, 1008, 10_507])]).toStrictEqual(['music', 'artist 8']);
     });
 
     describe('checkFolders', () => {

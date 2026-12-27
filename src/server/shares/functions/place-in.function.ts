@@ -1,5 +1,5 @@
 import { Folder } from '../../../package';
-import { foldersOf } from '../../../rules/folders-of.function';
+import { folderFinder } from '../../../rules/folder-finder.function';
 import { withSubfolders } from '../../../rules/named-folders.function';
 
 type Named = Pick<Folder, 'id' | 'name' | 'parentId' | 'rule'>;
@@ -10,6 +10,7 @@ type Named = Pick<Folder, 'id' | 'name' | 'parentId' | 'rule'>;
  */
 export function placeIn(rootId: string, folders: Named[]): (tagIds: number[]) => string[] {
     const inside = withSubfolders(rootId, folders);
+    const foldersOf = folderFinder(folders);
     const byId = new Map(folders.map((folder) => [folder.id, folder]));
     const pathOf = (id: string): string[] => {
         const { name, parentId } = byId.get(id)!;
@@ -28,7 +29,7 @@ export function placeIn(rootId: string, folders: Named[]): (tagIds: number[]) =>
             return before;
         }
 
-        const [path = []] = [...foldersOf(tagIds, folders)]
+        const [path = []] = [...foldersOf(tagIds)]
             .flatMap((id) => (inside.has(id) ? [paths.get(id)!] : []))
             .sort((a, b) => b.length - a.length || (a.join('\n') < b.join('\n') ? -1 : 1));
 

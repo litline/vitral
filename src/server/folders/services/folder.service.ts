@@ -2,7 +2,7 @@ import { inject, injectable } from 'inversify';
 import { randomUUID } from 'node:crypto';
 
 import { Folder, FolderCreate, FolderUpdate } from '../../../package';
-import { foldersOf } from '../../../rules/folders-of.function';
+import { folderFinder } from '../../../rules/folder-finder.function';
 import { namedFolders, ruleTags, usersOfFolder, withSubfolders } from '../../../rules/named-folders.function';
 
 import { conflict, HTTPError, notFound } from '../../crosscutting/common/errors/http-error';
@@ -40,11 +40,12 @@ export class FolderService implements IFolderService {
                 [userId],
             ),
         ]);
+        const foldersOf = folderFinder(folders);
         const counts = new Map<string, number>();
         let unclassified = 0;
 
         for (const { tagIds, files } of groups) {
-            const inside = foldersOf(tagIds, folders);
+            const inside = foldersOf(tagIds);
 
             inside.forEach((id) => counts.set(id, (counts.get(id) ?? 0) + files));
             unclassified += inside.size ? 0 : files;

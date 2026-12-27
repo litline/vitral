@@ -73,7 +73,7 @@ A la izquierda, un menú; en el móvil, abajo. La cabecera y el menú no se muev
 La regla está escrita dos veces, y una prueba con reglas al azar compara el resultado de las dos:
 
 - **En SQL**, para listar los ficheros de una carpeta (`folder-condition.function.ts`).
-- **En TypeScript** (`src/rules`), para contar los de todas a la vez y para que el editor avise antes de guardar.
+- **En TypeScript** (`src/rules`), para contar los de todas a la vez y para que el editor avise antes de guardar. De cada fichero solo mira las carpetas que alguna de sus etiquetas puede abrir: con miles de carpetas, mirarlas todas pararía el servidor.
 
 Al nombrar carpetas que nombran a otras, una regla puede crecer sin fin. Hay un tope de 500 condiciones, y al pasarlo no deja guardar.
 

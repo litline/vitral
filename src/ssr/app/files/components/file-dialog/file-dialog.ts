@@ -15,6 +15,7 @@ import { LlTag, LlTagSet } from '@litline/design/tag';
 
 import { Folder, RuleItem, VitralFile } from '@package';
 
+import { folderFinder } from '../../../../../rules/folder-finder.function';
 import { foldersOf } from '../../../../../rules/folders-of.function';
 import { UploadTransfer } from '../../../../../transfer/browser/upload-transfer.class';
 
@@ -292,7 +293,7 @@ export class FileDialog {
 
     /** What the change of tags will do, before saving it */
     protected readonly result = computed(() => {
-        const folders = this.library.folders();
+        const find = folderFinder(this.library.folders());
         const { addTags, removeTags } = this.changes();
         const enter = new Set<string>();
         const leave = new Set<string>();
@@ -306,11 +307,12 @@ export class FileDialog {
                 ...(transfers.length ? [{ tagIds: [] as number[], ready: false }] : []),
             ]) {
                 // Until it is prepared, it is in none
-                const before = ready ? foldersOf(tagIds, folders) : new Set<string>();
-                const after = foldersOf(
-                    [...tagIds.filter((id) => !removeTags.includes(id)), ...addTags, ...suggested],
-                    folders,
-                );
+                const before = ready ? find(tagIds) : new Set<string>();
+                const after = find([
+                    ...tagIds.filter((id) => !removeTags.includes(id)),
+                    ...addTags,
+                    ...suggested,
+                ]);
 
                 after.forEach((id) => !before.has(id) && enter.add(id));
                 before.forEach((id) => !after.has(id) && leave.add(id));
