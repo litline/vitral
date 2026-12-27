@@ -113,7 +113,8 @@ describe('RtcConnection', () => {
             channel.say({ type: 'sent', id, sha256: hash(data) });
         };
 
-        await expect(connection.get(request, data.length)).resolves.toStrictEqual(data);
+        // Not `toStrictEqual`: it goes byte by byte, and takes seconds in a busy machine
+        expect(Buffer.from(await connection.get(request, data.length)).equals(data)).toBe(true);
         expect(JSON.parse(channel.sent[0] as string)).toStrictEqual({ type: 'get', id: 1, token: 'token', part: 3 });
         expect(onBytes.mock.calls).toStrictEqual([[65_536], [84_464]]);
         // One byte is missing, and one too many

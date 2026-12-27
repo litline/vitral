@@ -400,7 +400,8 @@ describe('Sharing', () => {
 
             await database.query(`update shares set attempts_since = now() - interval '16 minutes'`);
             await expect(open(link, 'open sesame')).resolves.toMatchObject({ status: 200 });
-        });
+            // Checking a password is slow on purpose, and here there are many
+        }, 20_000);
     });
 
     describe('downloading', () => {
