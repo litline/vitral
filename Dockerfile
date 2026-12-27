@@ -19,7 +19,8 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund --os=linux --libc=mu
     && cp -r node_modules/node-datachannel node_modules/@node-datachannel node_modules/detect-libc /webrtc
 
 # Both architectures at once, on the one of the machine: to emulate the other would take many times longer. Zig is what
-# compiles the pieces in C, with the C library of Alpine inside of the program. It only runs again when `native` changes
+# compiles the pieces in C, with the C library of Alpine inside of the program. It only runs again when `native` changes,
+# and then the dependencies are already compiled
 FROM --platform=$BUILDPLATFORM ghcr.io/rust-cross/cargo-zigbuild:0.23.4 AS quic
 WORKDIR /build
 RUN rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
@@ -28,7 +29,9 @@ COPY native/protocol protocol
 COPY native/client client
 COPY native/service service
 # The app is not in the image
-RUN sed -i 's/^members = .*/members = ["client", "protocol", "service"]/' Cargo.toml \
+RUN --mount=type=cache,id=vitral-quic-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=vitral-quic-target,target=/build/target \
+    sed -i 's/^members = .*/members = ["client", "protocol", "service"]/' Cargo.toml \
     && cargo zigbuild --release --package vitral-service \
         --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl \
     && install -D target/x86_64-unknown-linux-musl/release/vitral-service /out/amd64/vitral-service \
