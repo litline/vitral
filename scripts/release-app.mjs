@@ -11,8 +11,9 @@
  * ANDROID_KEYSTORE (in base64) and ANDROID_KEYSTORE_PASSWORD: the key that signs the app of Android, which is left out
  * without them.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,6 +23,7 @@ const { ANDROID_KEYSTORE, ANDROID_KEYSTORE_PASSWORD, GH_TOKEN, INSTALLERS_REPOSI
 const FORMATS = { windows: ['exe'], linux: ['deb', 'AppImage'], android: ['apk'] };
 /** Forgejo sends each tag to GitHub in a moment */
 const MIRRORED_IN = 10 * 60_000;
+const TRIES = 4;
 
 if (!GH_TOKEN || !INSTALLERS_REPOSITORY) {
     throw new Error('GH_TOKEN and INSTALLERS_REPOSITORY are needed');
@@ -31,6 +33,35 @@ if (!GH_TOKEN || !INSTALLERS_REPOSITORY) {
 const repository = `${env.GH_API_URL ?? 'https://api.github.com'}/repos/${INSTALLERS_REPOSITORY}`;
 const tag = execFileSync('git', ['describe', '--tags', '--abbrev=0', '--match', 'v*'], { encoding: 'utf8' }).trim();
 const version = tag.slice(1);
+
+/** The network fails, and GitHub too. What it refuses is not asked again */
+async function insist(action) {
+    for (let left = TRIES - 1; ; left--) {
+        try {
+            return await action();
+        } catch (error) {
+            // A TypeError is what `fetch` gives when there was no answer
+            if (!left || !(error instanceof TypeError || error.status >= 500)) {
+                throw error;
+            }
+
+            console.warn(`${error.cause ?? error.message}. Trying again`);
+            await sleep(10_000);
+        }
+    }
+}
+
+/**
+ * Without blocking: it takes many minutes, and meanwhile Node has to close the connections with GitHub. Otherwise, the
+ * next request goes through one that is already dead
+ */
+async function build(system) {
+    const [code] = await once(spawn('sh', ['scripts/build-app.sh', version, system], { env, stdio: 'inherit' }), 'exit');
+
+    if (code !== 0) {
+        throw new Error(`The app for ${system} was not built`);
+    }
+}
 
 /** `undefined` when it does not exist */
 async function github(url, { headers, ...options } = {}) {
@@ -49,7 +80,9 @@ async function github(url, { headers, ...options } = {}) {
     }
 
     if (!response.ok) {
-        throw new Error(`${options.method ?? 'GET'} ${url}: ${response.status} ${await response.text()}`);
+        const message = `${options.method ?? 'GET'} ${url}: ${response.status} ${await response.text()}`;
+
+        throw Object.assign(new Error(message), { status: response.status });
     }
 
     return response.status === 204 ? undefined : response.json();
@@ -84,7 +117,8 @@ async function release() {
     });
 }
 
-async function publish({ assets, upload_url }, name) {
+async function publish(name) {
+    const { assets, upload_url } = await release();
     const content = readFileSync(join('dist/app', name));
     // From another try, whole or not
     const before = assets.find((asset) => asset.name === name);
@@ -111,7 +145,7 @@ async function publish({ assets, upload_url }, name) {
     console.log(`${browser_download_url} (${content.length} bytes)`);
 }
 
-const releases = await github(`${repository}/releases?per_page=100`);
+const releases = await insist(() => github(`${repository}/releases?per_page=100`));
 
 if (!releases) {
     throw new Error(`The token can not see ${INSTALLERS_REPOSITORY}`);
@@ -144,14 +178,13 @@ if (systems.includes('android')) {
 // One after the other, because BuildKit has 4 GB of memory, and each one is published when it is ready
 for (const system of systems) {
     console.log(`\n${system} ${version}`);
-    execFileSync('sh', ['scripts/build-app.sh', version, system], { env, stdio: 'inherit' });
+    await build(system);
 
     const files = readdirSync('dist/app').filter(
         (name) => name.startsWith(`Vitral_${version}_`) && FORMATS[system].some((format) => name.endsWith(`.${format}`)),
     );
-    const target = await release();
 
     for (const name of files) {
-        await publish(target, name);
+        await insist(() => publish(name));
     }
 }
