@@ -97,7 +97,7 @@ Los dos tienen que estar listos. El de transferencias solo lo está cuando ha co
 
 Una sola vez, para pasar de los roles `vitral-user` y `vitral-admin` a los [perfiles](diseno.md#permisos). **El orden importa**: la versión nueva pregunta por permisos que antes no existían, y sin ellos nadie puede subir ni compartir.
 
-**1. Bia primero.** Sube sus cambios y espera a que se despliegue y publique `@litline/bia` 1.12.0:
+**1. Bia primero.** Sube sus cambios y espera a que se despliegue y publique `@litline/bia` 1.13.0:
 
 ```bash
 npm view @litline/bia version
@@ -114,7 +114,7 @@ Cada persona pasa del rol viejo al perfil equivalente, en una sola operación. L
 **3. El cliente nuevo**, en la raíz de Vitral y antes del commit. Sin esto el flujo no compila:
 
 ```bash
-npm install @litline/bia@^1.12.0
+npm install @litline/bia@^1.13.0
 ```
 
 **4. Sube Vitral.** Quien tuviera quitado compartir se queda con un máximo de 0 enlaces, que se cambia en su ficha.
@@ -192,7 +192,7 @@ Forgejo la recibe en unos 10 minutos. Mientras no la tenga, el pipeline publica 
 | `vitral` se reinicia | `kubectl -n vitral logs deploy/vitral`. Suele ser la base de datos del paso 4 |
 | "Todavía no puedes entrar" | El paso 5. Los permisos se recuerdan 30 segundos |
 | Nadie puede subir ni compartir tras actualizar | [Los perfiles](#actualizar-a-los-perfiles): falta el paso 2 |
-| "Bia no responde" en Administración | Que Bia sea la 1.12.0 o posterior, y que `ALLOWED_ORIGINS` incluya a Vitral |
+| "Bia no responde" en Administración | Que Bia sea la 1.13.0 o posterior, y que `ALLOWED_ORIGINS` incluya a Vitral |
 | Las transferencias no empiezan | `kubectl -n vitral logs deploy/vitral-transfer`. Tiene que decir `Connected with the API` |
 | La aplicación abre el navegador para entrar, pero no entra | Que Vitral sea de una versión con ese login. La aplicación y la web tienen que ser las dos posteriores a la 1.3.0 |
 | La de Android abre el navegador, entras, y no vuelve | Que Vitral sea de una versión que conozca la de Android: la posterior a la 1.3.1 |
