@@ -354,6 +354,9 @@ Una ventana (Tauri) que carga la web de siempre. Lo que cambia es quién mueve l
 - **Cerrar sesión en la aplicación** cierra solo la suya. La de Ory es del navegador.
 - **La ventana no lleva el borde del sistema.** Lo pone Vitral en su cabecera: se arrastra desde ella, y con doble clic se maximiza. Una página que no carga, o de antes de esto, no tiene esos botones: si en cinco segundos no dice que los pinta, vuelve el borde del sistema, para que siempre se pueda cerrar.
 - **En Linux depende del servicio nuevo:** su ventana (WebKitGTK) no tiene WebRTC.
+- **En Linux se cambia de pantalla sin movimiento:** con él, WebKitGTK perdía la cabecera, y con ella los botones de la ventana.
+- **El AppImage se apunta solo en el menú** cada vez que se abre, con su icono: es un fichero suelto y nadie más lo hace. Si se borra, desaparece del menú. Si se mueve, basta con abrirlo una vez.
+- **Ajustes dice las versiones** de la web que está abierta, del servidor y de la aplicación. Si las dos primeras no coinciden, ofrece recargar.
 
 ### La de Android
 

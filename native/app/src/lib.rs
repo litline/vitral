@@ -4,6 +4,8 @@
 mod commands;
 #[cfg_attr(target_os = "android", path = "login_android.rs")]
 mod login;
+#[cfg(target_os = "linux")]
+mod menu;
 #[cfg_attr(target_os = "android", path = "system_android.rs")]
 mod system;
 
@@ -127,6 +129,10 @@ pub fn run() {
             let handle = app.handle().clone();
             let memory = app.path().app_local_data_dir()?.join("files.json");
 
+            // Before there is a window: the desktop looks for its icon when it appears
+            #[cfg(target_os = "linux")]
+            menu::register(&handle);
+
             app.manage(App::new(Files::new(memory, system::device(&handle)?)));
             app.manage(login::Waiting::default());
 
@@ -140,6 +146,9 @@ pub fn run() {
             for command in commands::ALL {
                 capability = capability.permission(format!("allow-{}", command.replace('_', "-")));
             }
+
+            // The page says it in the settings: the app and the web have each one its own
+            capability = capability.permission("core:app:allow-version");
 
             // The first screen also has the bar of the window, and nothing else
             let mut opening = CapabilityBuilder::new("opening")

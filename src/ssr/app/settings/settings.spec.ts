@@ -10,12 +10,20 @@ import { getScreen } from '@mocks/screen.mock';
 import { InstallersStore } from '@common/stores/installers.store';
 import { SessionStore } from '@common/stores/session.store';
 
+import { version } from '../../../../package.json';
+
 import { Settings } from './settings';
+
+const { getVersion } = vi.hoisted(() => ({ getVersion: vi.fn<() => Promise<string>>() }));
+
+vi.mock('@tauri-apps/api/app', () => ({ getVersion }));
 
 describe('Settings', () => {
     const api = getApi();
-    const open = async () => {
+    const HEALTH = { code: 200, timestamp: '', uptime: 1 };
+    const open = async (server: () => Promise<{ version?: string }> = async () => ({})) => {
         api.me.mockResolvedValue(ADA_ME);
+        api.healthCheck.mockImplementation(async () => ({ ...HEALTH, ...(await server()) }));
         api.installers.mockResolvedValue(INSTALLERS);
         vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(WINDOWS);
         TestBed.configureTestingModule({ providers: provideAppTesting(api) });
@@ -71,8 +79,46 @@ describe('Settings', () => {
         document.body.replaceChildren();
         TestBed.resetTestingModule();
         vi.stubGlobal('isTauri', true);
+        getVersion.mockResolvedValue('1.10.0');
         const app = await open();
         expect(app.all('app-get-app')).toHaveLength(0);
         expect(app.text()).toContain('Ya la estás usando');
+    });
+
+    describe('The versions', () => {
+        const shown = (all: (query: string) => HTMLElement[]) =>
+            all('.settings__versions dd').map((one) => one.textContent!.trim());
+        const again = () => {
+            document.body.replaceChildren();
+            TestBed.resetTestingModule();
+        };
+
+        it('should say the ones of the page and the server, and warn when they are not the same', async () => {
+            const same = await open(async () => ({ version }));
+            expect(shown(same.all)).toStrictEqual([version, version]);
+            expect(same.all('.settings__old')).toHaveLength(0);
+            again();
+
+            const other = await open(async () => ({ version: '9.0.0' }));
+            expect(shown(other.all)).toStrictEqual([version, '9.0.0']);
+            expect(other.text()).toContain('de otra versión que el servidor');
+        });
+
+        it('should say that the server does not answer', async () => {
+            const { all } = await open(() => Promise.reject(new Error('Any')));
+
+            expect(shown(all)).toStrictEqual([version, 'No responde']);
+            expect(all('.settings__old')).toHaveLength(0);
+        });
+
+        it('should say the one of the app, also when it is too old to know it', async () => {
+            vi.stubGlobal('isTauri', true);
+            getVersion.mockResolvedValue('1.10.0');
+            expect(shown((await open()).all)).toStrictEqual([version, '1.10.0']);
+            again();
+
+            getVersion.mockRejectedValue('not allowed');
+            expect(shown((await open()).all)[1]).toContain('Es antigua');
+        });
     });
 });

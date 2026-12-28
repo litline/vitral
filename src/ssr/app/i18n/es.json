@@ -214,7 +214,18 @@
             "light": "Claro",
             "dark": "Oscuro"
         },
-        "inApp": "Ya la estás usando."
+        "inApp": "Ya la estás usando.",
+        "versions": {
+            "title": "Versiones",
+            "text": "Sirven para saber qué estás usando si algo falla.",
+            "page": "Web",
+            "server": "Servidor",
+            "app": "Aplicación",
+            "silent": "No responde",
+            "unknown": "Es antigua y no dice cuál: instala la última",
+            "old": "Esta página es de otra versión que el servidor.",
+            "reload": "Recargar"
+        }
     },
     "folders": {
         "new": "Nueva carpeta",

@@ -80,7 +80,30 @@
         </section>
     }
 
-    @if (version(); as version) {
-        <p class="ll-caption ll-tabular settings__version">Vitral {{ version }}</p>
-    }
+    <section class="settings__section">
+        <div>
+            <h2 class="ll-title-md">{{ 'settings.versions.title' | transloco }}</h2>
+            <p class="ll-body-sm vitral-muted">{{ 'settings.versions.text' | transloco }}</p>
+        </div>
+        <dl class="settings__versions ll-body-md">
+            <dt class="vitral-muted">{{ 'settings.versions.page' | transloco }}</dt>
+            <dd class="ll-tabular">{{ version }}</dd>
+            @if (server() !== '') {
+                <dt class="vitral-muted">{{ 'settings.versions.server' | transloco }}</dt>
+                <dd class="ll-tabular">{{ server() ?? ('settings.versions.silent' | transloco) }}</dd>
+            }
+            @if (installed() !== undefined) {
+                <dt class="vitral-muted">{{ 'settings.versions.app' | transloco }}</dt>
+                <dd class="ll-tabular">{{ installed() || ('settings.versions.unknown' | transloco) }}</dd>
+            }
+        </dl>
+        @if (old()) {
+            <ll-alert class="settings__old" color="warning" icon="sync">
+                {{ 'settings.versions.old' | transloco }}
+                <button llAlertAction ll-button="text" size="sm" type="button" (click)="reload()">
+                    {{ 'settings.versions.reload' | transloco }}
+                </button>
+            </ll-alert>
+        }
+    </section>
 </main>

@@ -5,7 +5,7 @@ import { readFile } from '../../metadata/read-file.function';
 import { ITransferView } from '../browser/transfer.class';
 import { ConnectionBlockedError, ConnectionLostError, PartError, toFailure } from '../browser/errors';
 
-import { isApp, isPhoneApp } from './is-app.function';
+import { isApp, isLinuxApp, isPhoneApp } from './is-app.function';
 import { NativeApp } from './native-app.class';
 
 type Values = Record<string, unknown> & { moved?: { onmessage(bytes: number): void } };
@@ -49,6 +49,9 @@ describe('App', () => {
         expect(isPhoneApp()).toBe(false);
         vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 16; wv)' });
         expect(isPhoneApp()).toBe(true);
+        expect(isLinuxApp()).toBe(false);
+        vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15' });
+        expect([isLinuxApp(), isPhoneApp()]).toStrictEqual([true, false]);
     });
 
     it('should open one connection for everything that is asked at once', async () => {

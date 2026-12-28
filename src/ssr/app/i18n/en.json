@@ -214,7 +214,18 @@
             "light": "Light",
             "dark": "Dark"
         },
-        "inApp": "You are already using it."
+        "inApp": "You are already using it.",
+        "versions": {
+            "title": "Versions",
+            "text": "They say what you are using, if something fails.",
+            "page": "Web",
+            "server": "Server",
+            "app": "App",
+            "silent": "It does not answer",
+            "unknown": "It is old and does not say which: install the last one",
+            "old": "This page is not of the version that the server has.",
+            "reload": "Reload"
+        }
     },
     "folders": {
         "new": "New folder",

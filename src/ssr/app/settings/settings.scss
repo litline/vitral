@@ -28,6 +28,17 @@
     gap: 14px;
 }
 
-.settings__version {
-    margin-top: 26px !important;
+.settings__versions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 24px;
+    margin: 0;
+
+    dd {
+        margin: 0;
+    }
+}
+
+.settings__old {
+    grid-column: 1 / -1;
 }

@@ -13,6 +13,8 @@ import { provideTransloco } from '@jsverse/transloco';
 
 import { provideLlTheme } from '@litline/design/core';
 
+import { isLinuxApp } from '../../transfer/app/is-app.function';
+
 import { DEFAULT_LANGUAGE, LANGUAGES } from '@common/i18n/language.const';
 import { provideLanguage } from '@common/i18n/language.provider';
 import { provideLlIntlTranslations } from '@common/i18n/ll-intl.provider';
@@ -38,7 +40,7 @@ export const appConfig: ApplicationConfig = {
                 skipInitialTransition: true,
                 // Opening a file, or looking for something, does not change the screen
                 onViewTransitionCreated: ({ transition, from, to }) => {
-                    if (pathOf(from) === pathOf(to)) {
+                    if (pathOf(from) === pathOf(to) || isLinuxApp()) {
                         transition.skipTransition();
                     }
                 },
