@@ -154,13 +154,13 @@ describe('Applications', () => {
         permissions.mockResolvedValue(new Set<Permission>(['use', 'configure', 'uploads:manage']));
         await ask('POST', '/trash', { ids: [FILE] });
 
-        for (const [method, path, body] of [
+        for (const [method, path] of [
             ['DELETE', '/trash'],
             ['DELETE', `/files/${FILE}`],
             ['DELETE', `/files/${FILE}/location`],
             ['GET', '/me'],
         ] as const) {
-            await expect(ask(method, path, body)).resolves.toMatchObject({ status: 403 });
+            await expect(ask(method, path)).resolves.toMatchObject({ status: 403 });
         }
 
         await expect(ask('POST', '/trash/restore', { ids: [FILE] })).resolves.toMatchObject({ status: 204 });
