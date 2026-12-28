@@ -4,7 +4,7 @@ import { inject, injectable } from 'inversify';
 import { ConnectionSettings, NodeAccess } from '../../../package';
 
 import { AuthTokens, IGuard } from '../../auth';
-import { currentActor, currentUser } from '../../auth/functions/current-user.function';
+import { currentActor } from '../../auth/functions/current-user.function';
 import { CommonTokens, IEnvironmentService } from '../../crosscutting/common';
 import { ValidateBody } from '../../crosscutting/common/middlewares';
 import { HTTPResponse } from '../../crosscutting/http-server/classes/responses';
@@ -51,8 +51,7 @@ export class ConnectionsController implements IHTTPController {
                 method: EHTTPMethod.POST,
                 path: '/node',
                 action: this.node.bind(this),
-                // The app of Vitral is only for the people of Vitral
-                middlewares: { before: [guard.use, new ValidateBody(ENDPOINT)] },
+                middlewares: { before: [new ValidateBody(ENDPOINT)] },
             },
         ];
     }
@@ -73,7 +72,7 @@ export class ConnectionsController implements IHTTPController {
     }
 
     public async node({ body }: Request, response: Response) {
-        const access: NodeAccess = this.connectionService.access(currentUser(response).id, body.endpoint);
+        const access: NodeAccess = this.connectionService.access(currentActor(response), body.endpoint);
 
         await new HTTPResponse(access, {}).reply(response);
     }

@@ -43,6 +43,7 @@ describe('Applications', () => {
     let database: Awaited<ReturnType<typeof getDatabase>>;
     let call: Awaited<ReturnType<typeof serve>>['call'];
     let owner: string;
+    let connections: ConnectionService;
     const permissions = vi.fn<(id: string) => Promise<ReadonlySet<Permission>>>();
     const onOffer = vi.fn();
     const from = (headers: Record<string, string> = {}, token = 'surco') => ({
@@ -73,7 +74,7 @@ describe('Applications', () => {
             environment,
         );
         const folders = new FolderService(database);
-        const connections = new ConnectionService(environment);
+        connections = new ConnectionService(environment);
         const trash = new TrashService(database, { add: vi.fn(), run: vi.fn() } as never, getLoggerService());
         const quota = new QuotaService(database, { profiles: async () => [] }, environment);
 
@@ -157,7 +158,6 @@ describe('Applications', () => {
             ['DELETE', '/trash'],
             ['DELETE', `/files/${FILE}`],
             ['DELETE', `/files/${FILE}/location`],
-            ['POST', '/connections/node', { endpoint: 'e'.repeat(64) }],
             ['GET', '/me'],
         ] as const) {
             await expect(ask(method, path, body)).resolves.toMatchObject({ status: 403 });
@@ -186,6 +186,12 @@ describe('Applications', () => {
             body: { sdp: 'answer' },
         });
         expect(onOffer).toHaveBeenLastCalledWith('app:surco:ana');
+
+        // Also through QUIC, for the app that Surco has
+        connections.announce({ id: 'a'.repeat(64), addresses: [], relays: [] });
+        const endpoint = 'e'.repeat(64);
+        const node = await ask('POST', '/connections/node', { endpoint }, { 'on-behalf-of': 'ana' });
+        expect(readGrant(node.body.ticket, 'secret')).toMatchObject({ kind: 'connect', user: 'app:surco:ana', endpoint });
 
         const upload = await ask('POST', '/uploads', { name: 'b', size: 5 }, { 'on-behalf-of': 'ana' });
         expect(readGrant(upload.body.token, 'secret')).toMatchObject({ kind: 'upload', user: 'app:surco:ana' });
