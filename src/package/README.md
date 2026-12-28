@@ -30,6 +30,9 @@ const vitral = new VitralApiClient('https://vitral.example.com', { token: () => 
 // What is in a folder and also has a tag, without saving anything
 await vitral.files.search({ rule: { all: [{ any: [{ folder }] }, { any: [{ tag }] }], none: [] } });
 
+// How much it can keep, and how much still fits
+const { limit, used, free } = await vitral.quota();
+
 // For someone who uses the application. Any name of letters, numbers, `-` and `_`, without personal data
 const forAna = vitral.onBehalfOf('8f14e45f');
 const { sdp } = await forAna.connections.connect(offer);

@@ -1,4 +1,4 @@
-import { Limits, StorageUpdate } from '../../../package';
+import { Limits, Quota, StorageUpdate } from '../../../package';
 
 import { IDatabase } from '../../crosscutting/database';
 
@@ -17,6 +17,8 @@ export interface ILimits {
 export interface IQuotaService {
     /** What someone can keep and what it keeps, in bytes, and the rest of its limits */
     of(userId: string): Promise<{ limit: number; used: number } & Omit<Limits, 'quota'>>;
+    /** The same, with what still fits: the space of everybody can end before */
+    room(userId: string): Promise<Quota>;
     /** The ones that count for someone */
     limitsOf(userId: string, database?: IDatabase): Promise<IPersonLimits>;
     /**

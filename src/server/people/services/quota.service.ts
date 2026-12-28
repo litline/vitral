@@ -35,6 +35,16 @@ export class QuotaService implements IQuotaService {
         return { limit: quota, used, maxFile, maxLinks };
     }
 
+    public async room(userId: string) {
+        const [{ limit, used, maxFile }, everybody, taken] = await Promise.all([
+            this.of(userId),
+            this.limits(),
+            this.used(),
+        ]);
+
+        return { limit, used, free: Math.max(0, Math.min(limit - used, everybody.limit - taken)), maxFile };
+    }
+
     public async limitsOf(userId: string, database = this.database): Promise<IPersonLimits> {
         const { defaultQuota, maxFile, maxLinks } = await this.read(database);
         const names = await this.accessService.profiles(userId);

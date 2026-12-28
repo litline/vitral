@@ -495,6 +495,7 @@ sequenceDiagram
 - **Tiene su propio espacio.** Nunca ve los ficheros de una persona, y ninguna ve los suyos. La tabla `applications` le da un dueño propio la primera vez que entra.
 - **Hay cosas que solo hace una persona**, tenga el perfil que tenga: administrar, compartir, vaciar la papelera, borrar para siempre, quitar la ubicación y usar la aplicación de Vitral. Con un token, la cookie ni se mira.
 - **Dice para quién pide** cada conexión, subida o descarga, con un nombre que Vitral no conoce (`On-Behalf-Of`). El permiso de uno no sirve en la conexión de otro.
+- **Sabe cuánto le queda**, con `GET /api/quota`: su espacio, lo que ocupa y lo que todavía cabe. Si el disco de todos se acaba antes que el suyo, manda el disco.
 - **Elige el tamaño de las partes** al descargar, de 16 KiB a 16 MiB. Las pequeñas llegan antes, para reproducir algo.
 - **`POST /api/files/search`** pregunta con una regla sin guardarla en ninguna carpeta. También sirve a las personas.
 

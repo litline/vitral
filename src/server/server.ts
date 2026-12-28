@@ -88,6 +88,7 @@ const api: IHTTPController = {
     routes: [],
     subControllers: [
         AuthTokens.IMeController,
+        AuthTokens.IQuotaController,
         FilesTokens.IFilesController,
         FilesTokens.ITrashController,
         TagsTokens.ITagsController,

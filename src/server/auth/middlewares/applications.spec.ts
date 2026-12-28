@@ -22,6 +22,7 @@ import { UploadsController } from '../../uploads/controllers/uploads.controller'
 import { UploadService } from '../../uploads/services/upload.service';
 
 import { MeController } from '../controllers/me.controller';
+import { QuotaController } from '../controllers/quota.controller';
 import { ApplicationService } from '../services/application.service';
 import { Guard } from './guard.middleware';
 
@@ -95,6 +96,7 @@ describe('Applications', () => {
                     guard,
                 ),
                 new MeController(guard, {} as never, {} as never, {} as never, {} as never, {}),
+                new QuotaController(guard, quota),
             ],
         }));
         owner = (await applications.owner('surco')).id;
@@ -127,6 +129,24 @@ describe('Applications', () => {
         });
         const adas = await call('GET', '/tags', undefined, { cookie: 'vitral_session=1' });
         expect(adas.body).toStrictEqual([]);
+    });
+
+    it('should know how much space it has left, and that everybody shares the disk', async () => {
+        const quota = () => ask('GET', '/quota').then(({ body }) => body);
+
+        await expect(quota()).resolves.toStrictEqual({ limit: 1000, used: 20, free: 960, maxFile: null });
+        // What is on its way also takes space
+        await ask('POST', '/uploads', { name: 'b', size: 80 });
+        await expect(quota()).resolves.toStrictEqual({ limit: 1000, used: 100, free: 880, maxFile: null });
+        await database.query('update files set size = 5000 where id = $1', [ADAS]);
+        await expect(quota()).resolves.toMatchObject({ used: 100, free: 0 });
+
+        await expect(call('GET', '/quota')).resolves.toMatchObject({ status: 401 });
+        await expect(call('GET', '/quota', undefined, from({}, 'other'))).resolves.toMatchObject({ status: 403 });
+        await expect(call('GET', '/quota', undefined, { cookie: 'vitral_session=1' })).resolves.toMatchObject({
+            status: 200,
+            body: { used: 5000 },
+        });
     });
 
     it('should not do what is only for people, whatever Keto says', async () => {

@@ -1,0 +1,34 @@
+{
+    "type": "object",
+    "properties": {
+        "limit": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes that whoever asks can keep"
+        },
+        "used": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes of its files, and of the uploads that have not finished"
+        },
+        "free": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes that still fit. Fewer than the difference when there is not so much space left for everybody"
+        },
+        "maxFile": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "format": "int64",
+            "description": "Bytes of the biggest file it can upload. `null`: any"
+        }
+    },
+    "required": [
+        "limit",
+        "used",
+        "free",
+        "maxFile"
+    ]
+}

@@ -29,6 +29,7 @@ import type { MeUpdate } from '../types/me-update.type';
 import type { Permission } from '../types/permission.type';
 import type { Person } from '../types/person.type';
 import type { ProfileUpdate } from '../types/profile-update.type';
+import type { Quota } from '../types/quota.type';
 import type { Share } from '../types/share.type';
 import type { ShareChanges } from '../types/share-changes.type';
 import type { ShareCheck } from '../types/share-check.type';
@@ -96,6 +97,11 @@ export class VitralApiClient {
 
     public me(): Promise<Me> {
         return this.answer(this.client.GET('/api/me'));
+    }
+
+    /** Also for applications: what they can keep, what they keep and what still fits */
+    public quota(): Promise<Quota> {
+        return this.answer(this.client.GET('/api/quota'));
     }
 
     public updateMe(body: MeUpdate): Promise<void> {

@@ -68,6 +68,9 @@
         "/api/me": {
             "$ref": "./auth/paths/me.path.json"
         },
+        "/api/quota": {
+            "$ref": "./auth/paths/quota.path.json"
+        },
         "/api/files": {
             "$ref": "./files/paths/files.path.json"
         },

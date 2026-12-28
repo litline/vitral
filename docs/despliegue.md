@@ -2,7 +2,7 @@
 
 De pruebas: **sin copias de seguridad, así que no guardes aquí nada que no tengas en otro sitio.**
 
-Todo lo del clúster está en [`deploy/infra.patch`](../deploy/infra.patch), un parche para `xuty-lab/xuty-dev`.
+Todo lo del clúster está en los manifiestos de `xuty-lab/xuty-dev`, y Flux los aplica. Esta guía sirve para una instalación desde cero.
 
 ## Qué cambia
 
@@ -12,10 +12,11 @@ Todo lo del clúster está en [`deploy/infra.patch`](../deploy/infra.patch), un 
 | `access` | El cliente de Hydra, y el que descarga la imagen |
 | `infrastructure/block-io` | Pide una clave (`ACCESS_TOKEN`), y deja entrar a la API de Vitral. **Se reinicia** |
 | `identity/bia` | Acepta peticiones desde Vitral, para dar permisos. **Se reinicia** |
-| `identity/keto`, `database` | Dejan entrar a Vitral |
+| `identity/keto` | Deja entrar a Vitral |
+| `database` | Deja entrar a Vitral, y un Job crea su base de datos |
 | `infrastructure/image-automation` | Flux sigue las versiones nuevas |
 
-Los 21 ficheros se pueden leer en el parche antes de aplicarlo. No abre ningún puerto en el router ni necesita tocar Cloudflare: `*.xuty.dev` ya llega.
+No abre ningún puerto en el router ni necesita tocar Cloudflare: `*.xuty.dev` ya llega.
 
 ## 1. Publicar la imagen
 
@@ -33,36 +34,32 @@ printf '{"auths":{"registry.xuty.dev":{"auth":"%s"}}}' "$(printf 'pull-vitral:%s
 ./sops-secret.sh -n registry-pull -N vitral -t docker-registry -f config.json=/tmp/config.json
 shred -u /tmp/config.json
 
-SECRET="$(openssl rand -hex 32)"; TOKEN="$(openssl rand -hex 32)"
+SECRET="$(openssl rand -hex 32)"; TOKEN="$(openssl rand -hex 32)"; DATABASE="$(openssl rand -hex 32)"
 ./sops-secret.sh -n hydra-client-vitral -N identity -l CLIENT_ID=vitral -l CLIENT_SECRET="$SECRET"
 ./sops-secret.sh -n block-io-access -N block-io -l ACCESS_TOKEN="$TOKEN"
+./sops-secret.sh -n postgres-vitral -N database -l VITRAL_PASSWORD="$DATABASE"
 ./sops-secret.sh -n vitral -N vitral -l OAUTH_CLIENT_SECRET="$SECRET" -l BLOCK_IO_TOKEN="$TOKEN" \
-  -l DATABASE_PASSWORD="$(openssl rand -hex 32)" -l TRANSFER_SECRET="$(openssl rand -hex 32)"
-unset SECRET TOKEN
+  -l DATABASE_PASSWORD="$DATABASE" -l TRANSFER_SECRET="$(openssl rand -hex 32)"
+unset SECRET TOKEN DATABASE
 ```
 
-## 3. Aplicar el parche
-
-Cambia la ruta si tu copia de Vitral está en otro sitio:
+## 3. Subir los secretos
 
 ```bash
-git pull --rebase && git apply --3way ../../webs/vitral/deploy/infra.patch && git add secrets && git status --short
+git pull --rebase --autostash && git add secrets && git status --short
 ```
 
 Revísalo, haz el commit y súbelo. Los secretos y los manifiestos van **en el mismo commit**: si falta uno, Flux no aplica esa capa.
 
-## 4. Crear la base de datos
+## 4. La base de datos
 
-Una sola vez, cuando Flux ya haya creado el secreto. Hasta entonces Vitral se reinicia, y es normal.
+La crea el Job `postgres-vitral` (`database/vitral.yaml`) en cuanto Flux lo aplica. Hasta entonces Vitral se reinicia, y es normal. Las tablas las crea Vitral al arrancar.
 
 ```bash
-PASSWORD="$(kubectl -n vitral get secret vitral -o jsonpath='{.data.DATABASE_PASSWORD}' | base64 -d)"
-printf "CREATE ROLE vitral LOGIN PASSWORD '%s';\nCREATE DATABASE vitral OWNER vitral;\n" "$PASSWORD" |
-  kubectl -n database exec -i postgres-0 -- psql -U postgres -v ON_ERROR_STOP=1
-unset PASSWORD
+kubectl -n database logs job/postgres-vitral
 ```
 
-Las tablas las crea Vitral al arrancar.
+Se puede repetir sin perder nada. Para cambiar la contraseña, cámbiala en los dos secretos (`secrets/database/postgres-vitral.yaml` y `secrets/vitral/vitral.yaml`), súbelos y borra el Job: Flux lo vuelve a crear.
 
 ## 5. Darte permiso
 

@@ -37,6 +37,7 @@ export type { Permission } from './types/permission.type';
 export type { Person } from './types/person.type';
 export type { Profile } from './types/profile.type';
 export type { ProfileUpdate } from './types/profile-update.type';
+export type { Quota } from './types/quota.type';
 export type { RuleItem } from './types/rule-item.type';
 export type { Share } from './types/share.type';
 export type { ShareChanges } from './types/share-changes.type';

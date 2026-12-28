@@ -5,6 +5,7 @@ import { IHTTPController } from '../crosscutting/http-server/interfaces';
 import { AuthTokens } from './auth.tokens';
 import { AuthController } from './controllers/auth.controller';
 import { MeController } from './controllers/me.controller';
+import { QuotaController } from './controllers/quota.controller';
 import {
     IAppLoginService,
     IApplicationService,
@@ -27,6 +28,7 @@ const authModule = new ContainerModule(({ bind }) => {
     bind<IGuard>(AuthTokens.IGuard).to(Guard).inSingletonScope();
     bind<IHTTPController>(AuthTokens.IAuthController).to(AuthController);
     bind<IHTTPController>(AuthTokens.IMeController).to(MeController);
+    bind<IHTTPController>(AuthTokens.IQuotaController).to(QuotaController);
 });
 
 export { authModule, AuthTokens, ICurrentSession, IGuard, ISessionService };
