@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { Folder, FolderCreate, FolderRule, FolderUpdate } from '../../../package';
 import { folderFinder } from '../../../rules/folder-finder.function';
 import { namedFolders, ruleTags, usersOfFolder, withSubfolders } from '../../../rules/named-folders.function';
+import { RuleFolder } from '../../../rules/rule-folder.type';
 
 import { conflict, HTTPError, notFound } from '../../crosscutting/common/errors/http-error';
 import { toName } from '../../crosscutting/common/functions/to-name.function';
@@ -35,8 +36,9 @@ export class FolderService implements IFolderService {
                 [userId],
             ),
             this.database.query<{ drafts: number; trash: number }>(
-                `select (count(*) filter (where trashed_at is null))::int as drafts, count(trashed_at)::int as trash
-                 from files where owner_id = $1 and (not ready or trashed_at is not null)`,
+                // Apart, each one has its index
+                `select (select count(*)::int from files where owner_id = $1 and not ready and trashed_at is null) as drafts,
+                    (select count(*)::int from files where owner_id = $1 and trashed_at is not null) as trash`,
                 [userId],
             ),
         ]);
@@ -117,7 +119,7 @@ export class FolderService implements IFolderService {
     }
 
     public async condition(userId: string, id: string | undefined, params: unknown[]) {
-        const folders = new Map((await this.folders(this.database, userId)).map((folder) => [folder.id, folder]));
+        const folders = new Map((await this.needed(userId, id)).map((folder) => [folder.id, folder]));
 
         if (!id) {
             return unclassifiedCondition(folders, params);
@@ -133,8 +135,10 @@ export class FolderService implements IFolderService {
     public async ruleCondition(userId: string, rule: FolderRule, params: unknown[]) {
         // As a folder at the root that nobody sees. No other one has an empty name
         const folder = { id: '', name: '', parentId: null, rule };
+        // With only tags, the others have nothing to say, and there can be thousands
+        const others = namedFolders(folder).length ? undefined : [];
 
-        return folderCondition('', await this.check(this.database, userId, folder), params);
+        return folderCondition('', await this.check(this.database, userId, folder, others), params);
     }
 
     private folders(database: IDatabase, userId: string) {
@@ -144,15 +148,30 @@ export class FolderService implements IFolderService {
         );
     }
 
+    /** A folder and what it needs: its parents, and the ones that they name. Without it, the ones that are not in another */
+    private needed(userId: string, id?: string) {
+        return this.database.query<RuleFolder>(
+            `with recursive needed as (
+                select id, parent_id, rule from folders
+                where owner_id = $1 and case when $2::uuid is null then parent_id is null else id = $2 end
+                union
+                select folders.id, folders.parent_id, folders.rule from needed join folders on folders.owner_id = $1
+                    and folders.id = any(needed.parent_id
+                        || array(select (jsonb_path_query(needed.rule, '$.**.folder') #>> '{}')::uuid))
+             ) select id, parent_id as "parentId", rule from needed`,
+            [userId, id ?? null],
+        );
+    }
+
     /** Whether a folder can be saved like this. Returns all of them, with it */
-    private async check(database: IDatabase, userId: string, folder: FolderRow) {
+    private async check(database: IDatabase, userId: string, folder: FolderRow, known?: FolderRow[]) {
         const { id, name, parentId, rule } = folder;
 
         if (!rule.all.length && !rule.none.length) {
             throw new HTTPError(400, 'BAD_REQUEST', 'The rule has no conditions');
         }
 
-        const others = (await this.folders(database, userId)).filter((other) => other.id !== id);
+        const others = (known ?? (await this.folders(database, userId))).filter((other) => other.id !== id);
         const all = new Map([...others, folder].map((one) => [one.id, one]));
 
         if (namedFolders(folder).some((named) => !all.has(named))) {
@@ -160,12 +179,12 @@ export class FolderService implements IFolderService {
         }
 
         const tags = [...new Set(ruleTags(rule))];
-        const known = await database.query('select id from tags where owner_id = $1 and id = any($2::int[])', [
+        const owned = await database.query('select id from tags where owner_id = $1 and id = any($2::int[])', [
             userId,
             tags,
         ]);
 
-        if (known.length < tags.length) {
+        if (owned.length < tags.length) {
             throw notFound('Tag');
         }
 

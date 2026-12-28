@@ -20,12 +20,14 @@ export interface IQuotaService {
     /** The same, with what still fits: the space of everybody can end before */
     room(userId: string): Promise<Quota>;
     /** The ones that count for someone */
-    limitsOf(userId: string, database?: IDatabase): Promise<IPersonLimits>;
+    limitsOf(userId: string, database?: IDatabase, profiles?: string[]): Promise<IPersonLimits>;
+    /** The profiles that someone has. Keto says them, so they are asked for before a transaction */
+    profiles(userId: string): Promise<string[]>;
     /**
      * Fails when there is no space for `size` more bytes, or it is too much for one file. Until the transaction ends
-     * nobody else can reserve, so two uploads can not take the same space
+     * nobody else can reserve, so two uploads can not take the same space. That is why it does not wait for Keto here
      */
-    reserve(transaction: IDatabase, userId: string, size: number): Promise<void>;
+    reserve(transaction: IDatabase, userId: string, size: number, profiles: string[]): Promise<void>;
     limits(): Promise<ILimits>;
     setLimits(limits: StorageUpdate): Promise<void>;
     /** Of everybody */

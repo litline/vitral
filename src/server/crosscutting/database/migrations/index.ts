@@ -9,6 +9,7 @@ import { SHARES } from './008-shares';
 import { SHARE_NEWS } from './009-share-news';
 import { PROFILES } from './010-profiles';
 import { APPLICATIONS } from './011-applications';
+import { MANY_FILES } from './012-many-files';
 
 /** In order. The version of each one is its position */
 export const MIGRATIONS = [
@@ -23,4 +24,5 @@ export const MIGRATIONS = [
     SHARE_NEWS,
     PROFILES,
     APPLICATIONS,
+    MANY_FILES,
 ];

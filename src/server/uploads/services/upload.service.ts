@@ -47,7 +47,7 @@ const toTags = (ids: number[] = []) => [...new Set(ids)].sort((a, b) => a - b);
 export class UploadService implements IUploadService {
     constructor(
         @inject(DatabaseTokens.IDatabase) private readonly database: IDatabase,
-        @inject(PeopleTokens.IQuotaService) private readonly quotaService: Pick<IQuotaService, 'reserve'>,
+        @inject(PeopleTokens.IQuotaService) private readonly quotaService: Pick<IQuotaService, 'profiles' | 'reserve'>,
         @inject(StorageTokens.IBlockIo) private readonly blockIo: Pick<IBlockIo, 'join' | 'upload'>,
         @inject(StorageTokens.IBlobDeletionService) private readonly deletions: IBlobDeletionService,
         @inject(CommonTokens.IEnvironmentService)
@@ -57,6 +57,7 @@ export class UploadService implements IUploadService {
     public async create(userId: string, file: UploadCreate, actor = userId) {
         const { name, size, type = '', modifiedAt, path = '', metadata = {}, location, prepared } = file;
         const places = location?.length ? location : null;
+        const profiles = await this.quotaService.profiles(userId);
 
         const row = await this.database.transaction(async (transaction) => {
             // No tag is deleted meanwhile
@@ -77,7 +78,7 @@ export class UploadService implements IUploadService {
                 return this.goOn(transaction, same, places, prepared);
             }
 
-            await this.quotaService.reserve(transaction, userId, size);
+            await this.quotaService.reserve(transaction, userId, size, profiles);
             const [created] = await transaction.query<IUploadRow>(
                 `insert into uploads (id, owner_id, name, original_name, size, media_type, modified_at, part_size, path,
                     metadata, location, description, tag_ids, ready)

@@ -12,7 +12,9 @@ describe('People and their space', () => {
     const NOTHING = { quota: null, maxFile: null, maxLinks: null };
 
     const reserve = (user: string, size: number) =>
-        database.transaction((transaction) => quota.reserve(transaction, user, size));
+        quota
+            .profiles(user)
+            .then((names) => database.transaction((transaction) => quota.reserve(transaction, user, size, names)));
     const file = (owner: string, size: number) =>
         database.query(
             `insert into files (id, owner_id, name, original_name, size, blob_id)

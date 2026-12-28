@@ -45,9 +45,13 @@ export class QuotaService implements IQuotaService {
         return { limit, used, free: Math.max(0, Math.min(limit - used, everybody.limit - taken)), maxFile };
     }
 
-    public async limitsOf(userId: string, database = this.database): Promise<IPersonLimits> {
+    public profiles(userId: string) {
+        return this.accessService.profiles(userId);
+    }
+
+    public async limitsOf(userId: string, database = this.database, profiles?: string[]): Promise<IPersonLimits> {
         const { defaultQuota, maxFile, maxLinks } = await this.read(database);
-        const names = await this.accessService.profiles(userId);
+        const names = profiles ?? (await this.profiles(userId));
         const rows = await database.query<Limits & { own: boolean }>(
             `select true as own, quota, max_file as "maxFile", max_links as "maxLinks" from users where id = $1
              union all select false, quota, max_file, max_links from profiles where name = any($2::text[])`,
@@ -62,10 +66,10 @@ export class QuotaService implements IQuotaService {
         );
     }
 
-    public async reserve(transaction: IDatabase, userId: string, size: number) {
+    public async reserve(transaction: IDatabase, userId: string, size: number, profiles: string[]) {
         await transaction.query('select pg_advisory_xact_lock($1)', [LOCK]);
 
-        const { quota, maxFile } = await this.limitsOf(userId, transaction);
+        const { quota, maxFile } = await this.limitsOf(userId, transaction, profiles);
 
         if (maxFile !== null && size > maxFile) {
             throw conflict('FILE_TOO_LARGE', 'This person can not upload such a big file');

@@ -2,7 +2,7 @@ import { ADA, addPeople, BOB, getDatabase } from '@mocks/database.mock';
 import { getLoggerService } from '@mocks/logger-service.mock';
 import { getGuard, serve } from '@mocks/serve.mock';
 
-import { FilePage, RuleItem } from '../../package';
+import { FilePage, FolderRule, RuleItem } from '../../package';
 import { readGrant } from '../../transfer/protocol/grant-token.function';
 import { PART_SIZE } from '../../transfer/protocol/parts.function';
 
@@ -134,6 +134,22 @@ describe('Files', () => {
             await Promise.all([1, 2, 3, 4].map((number) => add(number)));
             await database.query('update files set tag_ids = $1 where id = $2', [[tags.a], id(1)]);
             await database.query('update files set ready = false, tag_ids = $1 where id = $2', [[tags.a], id(2)]);
+        });
+
+        it('should follow what a folder needs: its parents, and the ones that they name', async () => {
+            const make = async (name: string, all: object[], none: object[] = [], parentId: string | null = null) =>
+                (await folders.create(ADA, { name, parentId, rule: { all: [{ any: all }], none } as FolderRule })).id;
+            await database.query('update files set tag_ids = $1 where id = $2', [[tags.a, tags.b], id(3)]);
+
+            const a = await make('a', [{ tag: tags.a }]);
+            const b = await make('b', [{ tag: tags.b }]);
+            const named = await make('named', [{ folder: a }]);
+            const child = await make('child', [{ folder: b }, { tag: tags.a }], [], named);
+            const without = await make('without', [{ tag: tags.a }], [{ folder: b }], named);
+
+            await expect(ids(`folder=${child}`)).resolves.toStrictEqual([id(3), id(1)]);
+            await expect(ids(`folder=${without}`)).resolves.toStrictEqual([id(1)]);
+            await expect(ids('in=unclassified')).resolves.toStrictEqual([id(4)]);
         });
 
         it('should show each file only where it is', async () => {

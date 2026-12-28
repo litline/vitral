@@ -104,7 +104,10 @@ export class FileService implements IFileService {
         const next = params.length + 1;
         const rows = await this.database.query<IFileRow & { cursor: string }>(
             `select ${FILE_COLUMNS}, (extract(epoch from ${column}) * 1000000)::bigint || '_' || id as cursor
-             from files where ${where} order by ${column} desc, id desc limit $${next} offset $${next + 1}`,
+             from files join (
+                -- Only the ids: far from the start, the ones before them are counted without being read
+                select id from files where ${where} order by ${column} desc, id desc limit $${next} offset $${next + 1}
+             ) as page using (id) order by ${column} desc, id desc`,
             [...params, limit + 1, offset],
         );
         const page = rows.slice(0, limit);
