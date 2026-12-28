@@ -467,6 +467,7 @@ El diseño de Block IO la describe como una pieza aparte sin usuarios; habrá qu
 | Administración | Todo |
 
 - **El servidor de Vitral solo lee los permisos.** Los cambia el navegador llamando a Bia, con la sesión de quien está delante. Un fallo de Vitral no puede dar permisos a nadie.
+- **En la aplicación los perfiles se ven, pero no se cambian:** se entra con el navegador, y la sesión de Bia se queda en él. Lo dice, y manda allí.
 - **Nadie da ni quita un permiso que no tiene**, y nadie puede quitarse a sí mismo la administración. Lo vigila Bia, con una API que sirve para cualquier aplicación.
 - **Un cambio tarda 30 segundos como mucho**, y si se hace desde Vitral es inmediato.
 - Si Keto no responde, no entra nadie.

@@ -639,6 +639,7 @@
         "errors": {
             "bia": "Bia no responde. Los perfiles se pueden ver, pero no cambiar.",
             "session": "Tu sesión de Bia ha terminado. Cierra sesión y vuelve a entrar para cambiar los perfiles.",
+            "app": "Desde la aplicación los perfiles se ven, pero no se cambian. Para cambiarlos, abre Vitral en tu navegador.",
             "covered": "No se ha cambiado: hay permisos que tú no tienes, y no se pueden dar ni quitar.",
             "last": "No puedes quitarte a ti la administración. Tiene que hacerlo otra persona que administre."
         }

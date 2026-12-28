@@ -218,6 +218,18 @@ describe('Admin', () => {
         expect(api.admin.refreshAccess).not.toHaveBeenCalled();
     });
 
+    it('should say in the app that the session of Bia is in the browser', async () => {
+        vi.stubGlobal('isTauri', true);
+        bia.saveMember.mockRejectedValue(biaError(401));
+        const screen = await render();
+        await screen.press('Abrir la ficha de Bob');
+        await check(screen, 'Invitados');
+        await screen.press('Guardar');
+
+        expect(screen.text()).toContain('abre Vitral en tu navegador');
+        vi.unstubAllGlobals();
+    });
+
     it('should not let give what it does not have', async () => {
         const screen = await render(['use', 'members', 'people:view', 'uploads:manage', 'sharing:manage']);
         await screen.press('Abrir la ficha de Bob');

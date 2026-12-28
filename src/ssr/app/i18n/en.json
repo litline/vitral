@@ -639,6 +639,7 @@
         "errors": {
             "bia": "Bia is not responding. Profiles can be seen, but not changed.",
             "session": "Your Bia session has ended. Sign out and in again to change profiles.",
+            "app": "In the app you can see the profiles, but not change them. To change them, open Vitral in your browser.",
             "covered": "Nothing was changed: there are permissions you don't have, and you can't give or take them.",
             "last": "You can't take the administration away from yourself. Someone else who manages Vitral has to do it."
         }
