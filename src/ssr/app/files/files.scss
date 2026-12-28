@@ -2,6 +2,8 @@
     display: flex;
     align-items: flex-start;
     min-height: 100%;
+    /* `keepRows` does it, the same in every browser */
+    overflow-anchor: none;
 }
 
 .files__main {
@@ -39,10 +41,6 @@
 
 .vitral-subtitle + .files__table {
     margin-top: 10px;
-}
-
-.files__more {
-    margin-top: 20px;
 }
 
 /* Next to the list where there is room, over it where there is not */

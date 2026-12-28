@@ -81,10 +81,13 @@ export class Layout {
         afterNextRender(() => this.drawn.set(true));
         const place = screenScroll(() => this.content()?.nativeElement.scrollTop ?? 0);
 
-        // Another screen starts from the top, and one of before, where it was
-        afterRenderEffect(() => {
-            this.path();
-            this.content()?.nativeElement.scrollTo?.({ top: place() });
+        // Another screen starts from the top, and one of before, where it was. It is in the first phase that writes, so a
+        // screen that wants to show something further down does it after this
+        afterRenderEffect({
+            write: () => {
+                this.path();
+                this.content()?.nativeElement.scrollTo?.({ top: place() });
+            },
         });
     }
 

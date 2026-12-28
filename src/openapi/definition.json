@@ -95,6 +95,9 @@
         "/api/tags": {
             "$ref": "./tags/paths/tags.path.json"
         },
+        "/api/tags/delete": {
+            "$ref": "./tags/paths/tags-delete.path.json"
+        },
         "/api/tags/{id}": {
             "$ref": "./tags/paths/tag.path.json"
         },

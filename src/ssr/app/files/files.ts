@@ -9,8 +9,8 @@ import {
     inject,
     input,
     linkedSignal,
-    signal,
     untracked,
+    viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -37,7 +37,8 @@ import { IShareDialogData, ShareDialog } from '../shares/components/share-dialog
 import { FileDetails } from './components/file-details/file-details';
 import { FileDialog, IFileDialogData } from './components/file-dialog/file-dialog';
 import { FileTable } from './components/file-table/file-table';
-import { FilesStore, IArrival, Place } from './files.store';
+import { Place } from './file-list.class';
+import { FilesStore, IArrival } from './files.store';
 import { keepRows } from './functions/keep-rows.function';
 import { UploadsService } from './uploads.service';
 
@@ -72,6 +73,7 @@ export class Files {
     private readonly dialog = inject(LlDialog);
     private readonly feedback = inject(FeedbackService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    private readonly table = viewChild(FileTable);
     private readonly location = inject(Location);
     private readonly router = inject(Router);
 
@@ -79,7 +81,6 @@ export class Files {
     protected readonly session = inject(SessionStore);
     protected readonly store = inject(FilesStore);
     protected readonly uploads = inject(UploadsService);
-    protected readonly loading = signal(false);
     protected readonly icons: Record<string, string> = {
         root: 'cloud_upload',
         search: 'search_off',
@@ -118,18 +119,33 @@ export class Files {
 
     /** Chosen to see what it is. The address has it, so going back closes it */
     protected readonly opened = linkedSignal(() => this.file());
-    protected readonly shown = computed(() =>
-        this.kind() === 'trash' ? undefined : this.store.files().find(({ id, ready }) => ready && id === this.opened()),
-    );
-    /** Its neighbours in the list */
-    protected readonly around = computed(() => {
-        const files = this.store.files().filter(({ ready }) => ready);
-        const index = files.findIndex(({ id }) => id === this.shown()?.id);
+    protected readonly shown = computed(() => {
+        const file = this.kind() === 'trash' ? undefined : this.store.list.find(this.opened());
 
-        return { previous: files[index - 1], next: index < 0 ? undefined : files[index + 1] };
+        return file?.ready ? file : undefined;
+    });
+    /** Whether there is something before and after it in the list. They may not have arrived yet */
+    protected readonly around = computed(() => {
+        const index = this.store.list.indexOf(this.shown()?.id);
+        const any = (other: number, end: number, step: number) => {
+            for (let one = other; one !== end; one += step) {
+                if (this.store.list.at(one)?.ready !== false) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+
+        return {
+            previous: index !== undefined && any(index - 1, -1, -1),
+            next: index !== undefined && any(index + 1, this.store.list.total(), 1),
+        };
     });
 
     private rowsStay?: () => void;
+    /** The one of the address has already been looked for in the list */
+    private arrived = false;
 
     constructor() {
         // It is before the first thing that is seen here
@@ -140,20 +156,36 @@ export class Files {
                 untracked(() => this.store.enter(arrival));
             }
         });
+        effect(() => (this.store.list.opened = this.opened()));
         // The signals have changed, and the page has not yet
         effect(() => {
-            this.store.files();
+            this.store.list.files();
             this.library.folders();
             this.rowsStay = keepRows(this.host);
         });
         afterRenderEffect(() => {
-            this.store.files();
+            this.store.list.files();
             this.library.folders();
             this.rowsStay?.();
             this.rowsStay = undefined;
         });
+        // The one of the address may be thousands of files below. The layout goes to the top when the navigation ends, in a phase before this one
+        afterRenderEffect(() => {
+            const arriving = !!this.router.currentNavigation();
+            const index = untracked(() => this.store.list.indexOf(this.shown()?.id));
+
+            if (this.arrived || index === undefined) {
+                return;
+            }
+
+            this.table()?.reveal(index);
+            this.arrived = !arriving;
+        });
         effect(() => this.uploads.folder.set(this.folder()));
-        inject(DestroyRef).onDestroy(() => this.uploads.folder.set(undefined));
+        inject(DestroyRef).onDestroy(() => {
+            this.uploads.folder.set(undefined);
+            this.store.list.opened = undefined;
+        });
     }
 
     protected show(file: VitralFile) {
@@ -181,11 +213,30 @@ export class Files {
         this.host.querySelector<HTMLElement>(`[data-file="${id}"]`)?.focus({ preventScroll: true });
     }
 
-    protected move(file: VitralFile | undefined) {
-        if (file) {
-            this.open(file);
-            this.host.querySelector(`[data-file="${file.id}"]`)?.closest('tr')?.scrollIntoView({ block: 'nearest' });
-        }
+    /** To the next one that has something to see, or to the one before */
+    protected async move(step: 1 | -1) {
+        const { list } = this.store;
+        const from = this.shown()?.id;
+
+        await this.feedback.attempt(async () => {
+            let index = list.indexOf(from);
+
+            while (index !== undefined && (index += step) >= 0 && index < list.total()) {
+                const [file] = await list.between(index, index);
+
+                // Another was opened, or it was closed, while it was arriving
+                if (this.shown()?.id !== from) {
+                    return;
+                }
+
+                if (file?.ready) {
+                    this.open(file);
+                    this.table()?.reveal(index);
+
+                    return;
+                }
+            }
+        });
     }
 
     /** With one open, the arrows go through the list */
@@ -198,7 +249,7 @@ export class Files {
             this.hide();
         } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
             event.preventDefault();
-            this.move(this.around()[event.key === 'ArrowUp' ? 'previous' : 'next']);
+            void this.move(event.key === 'ArrowUp' ? -1 : 1);
         }
     }
 
@@ -268,15 +319,10 @@ export class Files {
         }
     }
 
-    protected async more() {
-        this.loading.set(true);
-        await this.feedback.attempt(() => this.store.loadMore());
-        this.loading.set(false);
-    }
-
     private open({ id }: VitralFile) {
         const another = !!this.shown();
 
+        this.arrived = true;
         this.entered ||= !another;
         this.opened.set(id);
         this.go(id, another);

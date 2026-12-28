@@ -23,15 +23,9 @@ function getList(...names: string[]) {
 }
 
 describe('keepRows', () => {
-    const stub = (alone: boolean) => vi.stubGlobal('CSS', { supports: () => alone });
-
-    afterEach(() => {
-        vi.unstubAllGlobals();
-        document.body.replaceChildren();
-    });
+    afterEach(() => document.body.replaceChildren());
 
     it('should leave what is seen where it was when something appears above', () => {
-        stub(false);
         const { scroller, host, add, rows } = getList('a', 'b', 'c', 'd');
         scroller.scrollTop = 50;
         const stay = keepRows(host)!;
@@ -42,7 +36,6 @@ describe('keepRows', () => {
     });
 
     it('should follow the next one when the first that was seen has gone', () => {
-        stub(false);
         const { scroller, host, rows } = getList('a', 'b', 'c', 'd');
         scroller.scrollTop = 50;
         const stay = keepRows(host)!;
@@ -53,7 +46,6 @@ describe('keepRows', () => {
     });
 
     it('should not touch another list', () => {
-        stub(false);
         const { scroller, host, add, rows } = getList('a', 'b');
         scroller.scrollTop = 10;
         const stay = keepRows(host)!;
@@ -64,14 +56,9 @@ describe('keepRows', () => {
         expect(scroller.scrollTop).toBe(10);
     });
 
-    it('should do nothing at the top, where the browser does it alone, or where nothing moves', () => {
-        stub(false);
-        const { scroller, host } = getList('a');
+    it('should do nothing at the top, or where nothing moves', () => {
+        const { host } = getList('a');
         expect(keepRows(host)).toBeUndefined();
         expect(keepRows(document.createElement('div'))).toBeUndefined();
-
-        scroller.scrollTop = 10;
-        stub(true);
-        expect(keepRows(host)).toBeUndefined();
     });
 });

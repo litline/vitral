@@ -1,122 +1,141 @@
-@if (selected().length) {
-    <div class="file-table__bar" role="toolbar" [attr.aria-label]="'files.selection' | transloco">
-        <span class="ll-label-md">{{ 'files.selected' | transloco: { count: selected().length } }}</span>
+@if (selection.count(); as count) {
+    <div class="vitral-bar" role="toolbar" [attr.aria-label]="'files.selection' | transloco">
+        <span class="ll-label-md">{{ 'files.selected' | transloco: { count: (count | number)! } }}</span>
         @if (trash()) {
-            <button ll-button type="button" size="sm" (click)="restored.emit(selected()); clear()">
+            <button ll-button type="button" size="sm" (click)="restored.emit(selection.files())">
                 <ll-icon>restore_from_trash</ll-icon> {{ 'trash.restore' | transloco }}
             </button>
         } @else {
-            <button ll-button type="button" size="sm" (click)="edited.emit(selected())">
+            <button ll-button type="button" size="sm" (click)="edited.emit(selection.files())">
                 <ll-icon>sell</ll-icon> {{ 'files.prepare' | transloco }}
             </button>
             @if (shareable()) {
-                <button ll-button type="button" size="sm" (click)="shared.emit(selected())">
+                <button ll-button type="button" size="sm" (click)="shared.emit(selection.files())">
                     <ll-icon>share</ll-icon> {{ 'shares.share' | transloco }}
                 </button>
             }
-            <button ll-button type="button" size="sm" (click)="trashed.emit(selected()); clear()">
+            <button ll-button type="button" size="sm" (click)="trashed.emit(selection.files())">
                 <ll-icon>delete</ll-icon> {{ 'trash.move' | transloco }}
             </button>
         }
-        <button ll-button="text" type="button" size="sm" (click)="clear()">{{ 'files.clear' | transloco }}</button>
+        <button ll-button="text" type="button" size="sm" (click)="selection.clear()">{{ 'files.clear' | transloco }}</button>
     </div>
 }
-<div class="ll-table-container">
-    <table ll-table interactive [dataSource]="files()" [trackBy]="trackById">
+<div class="ll-table-container" [style.min-height.px]="whole()">
+    <table
+        ll-table
+        interactive
+        [dataSource]="rows()"
+        [trackBy]="trackBy"
+        [attr.aria-rowcount]="list.total() + 1"
+        [style.--above.px]="above()"
+    >
         <ng-container llColumnDef="select">
             <th ll-header-cell *llHeaderCellDef class="file-table__select">
                 <ll-checkbox
                     [aria-label]="'files.all' | transloco"
-                    [checked]="selected().length === files().length"
-                    [indeterminate]="!!selected().length && selected().length < files().length"
+                    [checked]="selection.all()"
+                    [indeterminate]="!!selection.count() && !selection.all()"
+                    [disabled]="selection.gathering()"
                     (change)="toggleAll()"
                 />
             </th>
-            <td ll-cell *llCellDef="let file" class="file-table__select">
-                <ll-checkbox
-                    [aria-label]="'files.select' | transloco: { name: file.name }"
-                    [checked]="isSelected(file)"
-                    (change)="toggle(file)"
-                />
+            <td ll-cell *llCellDef="let row" class="file-table__select" (mousedown)="press($event)">
+                @if (row.file; as file) {
+                    <ll-checkbox
+                        [aria-label]="'files.select' | transloco: { name: file.name }"
+                        [checked]="selection.has(file.id)"
+                        (change)="toggle(file)"
+                    />
+                }
             </td>
         </ng-container>
         <ng-container llColumnDef="name">
             <th ll-header-cell *llHeaderCellDef>{{ 'files.name' | transloco }}</th>
-            <td ll-cell *llCellDef="let file">
-                <div class="file-table__file">
-                    <ll-icon>{{ icon(file) }}</ll-icon>
-                    <div>
-                        @if (trash()) {
-                            <span class="file-table__name">{{ file.name }}</span>
-                        } @else {
-                            <button
-                                type="button"
-                                class="file-table__name"
-                                [attr.data-file]="file.id"
-                                (click)="opened.emit(file)"
-                            >
-                                {{ file.name }}
-                            </button>
-                        }
-                        @if (file.tagIds.length) {
-                            <ll-tag-set>
-                                @for (tag of library.tagsOf(file.tagIds); track tag.id) {
-                                    <ll-tag size="sm" [hue]="tag.hue">{{ tag.name }}</ll-tag>
-                                }
-                            </ll-tag-set>
-                        }
+            <td ll-cell *llCellDef="let row" class="file-table__main">
+                @if (row.file; as file) {
+                    <div class="file-table__file">
+                        <ll-icon>{{ icon(file) }}</ll-icon>
+                        <div>
+                            @if (trash()) {
+                                <span class="file-table__name" [title]="file.name">{{ file.name }}</span>
+                            } @else {
+                                <button
+                                    type="button"
+                                    class="file-table__name"
+                                    [title]="file.name"
+                                    [attr.data-file]="file.id"
+                                    (click)="opened.emit(file)"
+                                >
+                                    {{ file.name }}
+                                </button>
+                            }
+                            @if (file.tagIds.length) {
+                                <ll-tag-set>
+                                    @for (tag of library.tagsOf(file.tagIds); track tag.id) {
+                                        <ll-tag size="sm" [hue]="tag.hue">{{ tag.name }}</ll-tag>
+                                    }
+                                </ll-tag-set>
+                            }
+                        </div>
                     </div>
-                </div>
+                } @else {
+                    <span class="file-table__coming"></span>
+                }
             </td>
         </ng-container>
         <ng-container llColumnDef="date">
             <th ll-header-cell *llHeaderCellDef class="file-table__date">
                 {{ (trash() ? 'trash.date' : 'files.date') | transloco }}
             </th>
-            <td ll-cell *llCellDef="let file" class="ll-cell--muted file-table__date">
-                {{ file.trashedAt ?? file.createdAt | date: 'mediumDate' }}
+            <td ll-cell *llCellDef="let row" class="ll-cell--muted file-table__date">
+                {{ row.file?.trashedAt ?? row.file?.createdAt | date: 'mediumDate' }}
             </td>
         </ng-container>
         <ng-container llColumnDef="size">
             <th ll-header-cell *llHeaderCellDef class="ll-cell--end file-table__size">
                 {{ 'files.size' | transloco }}
             </th>
-            <td ll-cell *llCellDef="let file" class="ll-cell--muted ll-cell--end file-table__size">
-                {{ file.size | bytes }}
+            <td ll-cell *llCellDef="let row" class="ll-cell--muted ll-cell--end file-table__size">
+                @if (row.file; as file) {
+                    {{ file.size | bytes }}
+                }
             </td>
         </ng-container>
         <ng-container llColumnDef="actions">
             <th ll-header-cell *llHeaderCellDef class="ll-cell--end">
                 <span class="vitral-hidden">{{ 'files.actions' | transloco }}</span>
             </th>
-            <td ll-cell *llCellDef="let file" class="ll-cell--end file-table__actions">
-                @if (trash()) {
-                    <button
-                        ll-icon-button="text"
-                        type="button"
-                        [attr.aria-label]="'trash.restoreOne' | transloco: { name: file.name }"
-                        (click)="restored.emit([file])"
-                    >
-                        <ll-icon>restore_from_trash</ll-icon>
-                    </button>
-                    <button
-                        ll-icon-button="text"
-                        type="button"
-                        [attr.aria-label]="'trash.delete.label' | transloco: { name: file.name }"
-                        (click)="deleted.emit(file)"
-                    >
-                        <ll-icon>delete_forever</ll-icon>
-                    </button>
-                } @else {
-                    <app-download-button [file]="file" />
-                    <button
-                        ll-icon-button="text"
-                        type="button"
-                        [attr.aria-label]="'trash.moveOne' | transloco: { name: file.name }"
-                        (click)="trashed.emit([file])"
-                    >
-                        <ll-icon>delete</ll-icon>
-                    </button>
+            <td ll-cell *llCellDef="let row" class="ll-cell--end file-table__actions">
+                @if (row.file; as file) {
+                    @if (trash()) {
+                        <button
+                            ll-icon-button="text"
+                            type="button"
+                            [attr.aria-label]="'trash.restoreOne' | transloco: { name: file.name }"
+                            (click)="restored.emit([file])"
+                        >
+                            <ll-icon>restore_from_trash</ll-icon>
+                        </button>
+                        <button
+                            ll-icon-button="text"
+                            type="button"
+                            [attr.aria-label]="'trash.delete.label' | transloco: { name: file.name }"
+                            (click)="deleted.emit(file)"
+                        >
+                            <ll-icon>delete_forever</ll-icon>
+                        </button>
+                    } @else {
+                        <app-download-button [file]="file" />
+                        <button
+                            ll-icon-button="text"
+                            type="button"
+                            [attr.aria-label]="'trash.moveOne' | transloco: { name: file.name }"
+                            (click)="trashed.emit([file])"
+                        >
+                            <ll-icon>delete</ll-icon>
+                        </button>
+                    }
                 }
             </td>
         </ng-container>
@@ -124,7 +143,8 @@
         <tr
             ll-row
             *llRowDef="let row; columns: columns"
-            [class.ll-row--selected]="isSelected(row) || row.id === current()"
+            [attr.aria-rowindex]="row.index + 2"
+            [class.ll-row--selected]="row.file && (selection.has(row.file.id) || row.file.id === current())"
         ></tr>
     </table>
 </div>

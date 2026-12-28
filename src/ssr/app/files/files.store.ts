@@ -17,12 +17,16 @@ import { LibraryStore } from '../library/library.store';
 import { TransfersStore } from '../transfers/transfers.store';
 import { uploadKey } from '../transfers/upload-key.function';
 
-export type Place = Pick<FilesQuery, 'folder' | 'in' | 'search'>;
+import { FileList, MOST, Place } from './file-list.class';
+import { FileSelection } from './file-selection.class';
+
 export type FileChanges = Omit<FilesUpdate, 'ids'>;
 
 /** Everything that a place needs to be seen */
 export interface IArrival {
     place: Place;
+    /** The one that is open */
+    file?: string;
     page?: FilePage;
     uploads: Upload[];
     library: { tags: Tag[]; library: Library };
@@ -30,8 +34,6 @@ export interface IArrival {
 
 /** The most that the API takes in one request */
 const BATCH = 1000;
-const PAGE = 100;
-const MAX_PAGE = 200;
 /** Hundreds of small files can finish almost at once */
 const SOON = 300;
 const NOT_SO_SOON = 2000;
@@ -51,27 +53,27 @@ export class FilesStore {
     private readonly session = inject(SessionStore);
     private readonly transfers = inject(TransfersStore);
 
-    private readonly loaded = signal<VitralFile[]>([]);
-    private readonly next = signal<string | undefined>(undefined);
     private readonly left = signal<Upload[]>([]);
-    private readonly notThere = signal(false);
-    private readonly first = onceRendered('FILES', async (place: Place) => {
-        const [page, uploads] = await Promise.all([this.ask(place), this.api.uploads.list()]);
+    private readonly first = onceRendered('FILES', async (place: Place, file?: string) => {
+        const [page, uploads] = await Promise.all([
+            this.ask({ ...place, ...(file && { around: file }) }),
+            this.api.uploads.list(),
+        ]);
 
         return { page, uploads };
     });
 
-    private place: Place = {};
     private soon?: ReturnType<typeof setTimeout>;
     /** Something changed after asking */
     private missed = false;
     /** Uploads with something decided. If the API knew them before, it has to be told */
     private planned: UploadTransfer[] = [];
 
-    public readonly files = this.loaded.asReadonly();
-    public readonly more = computed(() => !!this.next());
-    /** The folder has been deleted, or it never was */
-    public readonly missing = this.notThere.asReadonly();
+    public readonly list = new FileList(
+        (query) => this.ask(query),
+        () => this.reloadSoon(),
+    );
+    public readonly selection = new FileSelection(this.list);
     /** Uploads that this browser does not know */
     private readonly foreign = computed(() => {
         // They would be asked for a moment, and then not
@@ -104,17 +106,17 @@ export class FilesStore {
     }
 
     /** Only asks. What is on the screen does not change until the user is in the other place */
-    public async bring(place: Place): Promise<IArrival> {
-        const [found, library] = await Promise.all([this.first(place), this.library.bring()]);
+    public async bring(place: Place, file?: string): Promise<IArrival> {
+        const [found, library] = await Promise.all([this.first(place, file), this.library.bring()]);
 
-        return { place, library, ...found };
+        return { place, file, library, ...found };
     }
 
-    public enter({ place, page, uploads, library }: IArrival) {
-        this.place = place;
+    public enter({ place, file, page, uploads, library }: IArrival) {
         this.library.show(library);
         this.left.set(uploads);
-        this.show(place, page);
+        this.list.enter(place, page, file);
+        this.selection.clear();
     }
 
     /** For the screens without files */
@@ -124,26 +126,14 @@ export class FilesStore {
 
     /** What is on the screen, after something changed */
     public async reload() {
-        const { place } = this;
-        const [page] = await Promise.all([
-            this.askAgain(place, this.loaded().length),
-            this.library.refresh(),
-            this.session.refresh(),
-        ]);
-
-        this.show(place, page);
-    }
-
-    public async loadMore() {
-        const { place } = this;
-
-        this.show(place, await this.ask({ ...place, after: this.next() }), this.loaded());
+        await Promise.all([this.list.reload(), this.library.refresh(), this.session.refresh()]);
     }
 
     public async update(groups: { files: VitralFile[]; changes: FileChanges }[]) {
         try {
             for (const { files, changes } of groups) {
                 await this.inBatches(files, (ids) => this.api.files.update({ ids, ...changes }));
+                this.selection.drop(files);
             }
         } finally {
             // Also when only some could change
@@ -165,7 +155,7 @@ export class FilesStore {
 
         try {
             for (let after: string | undefined, more = wanted.size > 0; more; more = !!after) {
-                const { data, next } = await this.api.files.list({ in: 'drafts', limit: MAX_PAGE, after });
+                const { data, next } = await this.api.files.list({ in: 'drafts', limit: MOST, after });
 
                 drafts.push(...data.filter((file) => wanted.has(draftKey(file))));
                 after = next;
@@ -178,11 +168,11 @@ export class FilesStore {
     }
 
     public async trash(files: VitralFile[]) {
-        await this.inBatches(files, (ids) => this.api.trash.add(ids)).finally(() => this.reload());
+        await this.leave(files, (ids) => this.api.trash.add(ids));
     }
 
     public async restore(files: VitralFile[]) {
-        await this.inBatches(files, (ids) => this.api.trash.restore(ids)).finally(() => this.reload());
+        await this.leave(files, (ids) => this.api.trash.restore(ids));
     }
 
     /** For ever: the file no longer says where it was made */
@@ -192,13 +182,15 @@ export class FilesStore {
     }
 
     /** For ever */
-    public async delete({ id }: VitralFile) {
-        await this.api.files.delete(id);
+    public async delete(file: VitralFile) {
+        await this.api.files.delete(file.id);
+        this.selection.drop([file]);
         await this.reload();
     }
 
     public async emptyTrash() {
         await this.api.trash.empty();
+        this.selection.clear();
         await this.reload();
     }
 
@@ -217,6 +209,17 @@ export class FilesStore {
         await this.transfers.discard(record, this.left());
         await this.session.refresh();
         this.left.set(await this.api.uploads.list());
+    }
+
+    /** They will not be in this place anymore */
+    private async leave(files: VitralFile[], work: (ids: string[]) => Promise<void>) {
+        try {
+            await this.inBatches(files, work);
+            this.selection.drop(files);
+        } finally {
+            // Also when only some could go
+            await this.reload();
+        }
     }
 
     private async inBatches(files: VitralFile[], work: (ids: string[]) => Promise<void>) {
@@ -296,24 +299,6 @@ export class FilesStore {
         }, wait);
     }
 
-    /** As many as there were: with fewer, the screen would jump */
-    private async askAgain(place: Place, count: number): Promise<FilePage | undefined> {
-        const page = await this.ask({ ...place, limit: Math.min(MAX_PAGE, Math.max(PAGE, count)) });
-
-        while (page?.next && page.data.length < count) {
-            const more = await this.ask({
-                ...place,
-                limit: Math.min(MAX_PAGE, Math.max(PAGE, count - page.data.length)),
-                after: page.next,
-            });
-
-            page.data.push(...(more?.data ?? []));
-            page.next = more?.next;
-        }
-
-        return page;
-    }
-
     private async ask(query: FilesQuery): Promise<FilePage | undefined> {
         // Nothing was written yet
         if (query.search === '') {
@@ -329,18 +314,5 @@ export class FilesStore {
 
             throw error;
         }
-    }
-
-    private show(place: Place, page: FilePage | undefined, before: VitralFile[] = []) {
-        // The user went to another place meanwhile
-        if (place !== this.place) {
-            return;
-        }
-
-        const known = new Set(before.map(({ id }) => id));
-
-        this.loaded.set([...before, ...(page?.data ?? []).filter(({ id }) => !known.has(id))]);
-        this.next.set(page?.next);
-        this.notThere.set(!page);
     }
 }

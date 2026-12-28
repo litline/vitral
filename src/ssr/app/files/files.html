@@ -55,7 +55,7 @@
                     </button>
                 }
                 @if (kind() === 'trash') {
-                    @if (store.files().length) {
+                    @if (store.list.total()) {
                         <button ll-button type="button" (click)="empty()">
                             <ll-icon>delete_forever</ll-icon> {{ 'trash.empty.title' | transloco }}
                         </button>
@@ -97,17 +97,16 @@
                     ></a>
                 }
             </div>
-            @if (kind() !== 'search' || store.files().length) {
+            @if (kind() !== 'search' || store.list.total()) {
                 <h2 class="ll-headline-md vitral-subtitle">
                     {{ (kind() === 'root' ? 'files.unclassified' : 'files.inside') | transloco }}
                 </h2>
             }
         }
 
-        @if (store.files().length) {
+        @if (store.list.total()) {
             <app-file-table
                 class="files__table"
-                [files]="store.files()"
                 [trash]="kind() === 'trash'"
                 [current]="shown()?.id"
                 (opened)="show($event)"
@@ -117,11 +116,6 @@
                 (restored)="restore($event)"
                 (deleted)="delete($event)"
             />
-            @if (store.more()) {
-                <button ll-button type="button" class="files__more" [disabled]="loading()" (click)="more()">
-                    {{ 'files.more' | transloco }}
-                </button>
-            }
         } @else if (kind() !== 'search' || !children().length) {
             @let empty =
                 kind() === 'root' && children().length
@@ -148,10 +142,10 @@
     <app-file-details
         class="files__details"
         [file]="file"
-        [previous]="!!around().previous"
-        [next]="!!around().next"
+        [previous]="around().previous"
+        [next]="around().next"
         (closed)="hide()"
-        (moved)="move(around()[$event])"
+        (moved)="move($event === 'previous' ? -1 : 1)"
         (edited)="edit([file])"
         (trashed)="trash([file])"
         (shared)="share({ files: [file] })"

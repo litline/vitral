@@ -68,6 +68,13 @@ A la izquierda, un menú; en el móvil, abajo. La cabecera y el menú no se muev
 | Ajustes | Idioma, tema, espacio, privacidad y la aplicación |
 | Administrar | Solo para quien puede |
 
+**Una lista puede tener miles de ficheros**, y se maneja entera:
+
+- **La barra de scroll es la de toda la lista.** Solo se piden y se pintan las filas que se ven, así que se llega al final sin cargar lo de en medio. Por eso todas las filas miden lo mismo, y un nombre largo se corta.
+- **La casilla de arriba elige todo lo del sitio**, también lo que no se ha visto. Con Mayúsculas y un clic se elige todo hasta ahí.
+- **Lo que miras no se mueve** cuando llega o se va algo por encima. Lo hace Vitral, y no el navegador: el motor de la aplicación en Linux no sabe.
+- **La API da las páginas de dos formas:** `offset`, para ir a cualquier sitio y saber el total, y `after`, para recorrerlo todo sin saltarse nada aunque cambie. Como mucho, 1.000 por petición. `around` da la página donde está un fichero, para abrir su dirección.
+
 ### Dónde se decide
 
 La regla está escrita dos veces, y una prueba con reglas al azar compara el resultado de las dos:
@@ -81,6 +88,7 @@ Al nombrar carpetas que nombran a otras, una regla puede crecer sin fin. Hay un 
 
 - **Una carpeta** borra también sus subcarpetas. No se pierde ningún fichero: solo eran reglas. Si otra carpeta la nombra, no deja y dice cuál.
 - **Una etiqueta** que use alguna carpeta tampoco se puede borrar sin cambiar antes la regla. Si era una exclusión, quitarla haría aparecer ficheros.
+- **Muchas etiquetas a la vez** se eligen en su pantalla, y un botón elige las que no se usan. Las que pide una regla se quedan, y se dice cuántas son. En la API se borran todas o ninguna.
 
 ## 3. Ficheros
 

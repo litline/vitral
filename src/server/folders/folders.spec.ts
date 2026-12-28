@@ -97,6 +97,22 @@ describe('Tags and folders', () => {
             await expect(database.query('select tag_ids from uploads')).resolves.toStrictEqual([{ tag_ids: [] }]);
         });
 
+        it('should delete many at once or, when a folder needs one, none', async () => {
+            const [a, b, c] = [await newTag('a'), await newTag('b'), await newTag('c')];
+            await addFile([a.id, b.id, c.id]);
+            await addFile([b.id]);
+            await newFolder('C', { all: [{ any: [{ tag: c.id }] }], none: [] });
+            const remove = (...ids: number[]) => call('POST', '/tags/delete', { ids });
+
+            await expect(remove(a.id, c.id)).resolves.toMatchObject({ status: 409, body: { code: 'TAG_IN_USE' } });
+            expect((await call('GET', '/tags')).body).toHaveLength(3);
+            // Another device may have deleted some of them
+            await expect(remove(a.id, b.id, 999)).resolves.toMatchObject({ status: 204 });
+            await expect(tagsOfFiles()).resolves.toStrictEqual([[c.id], []]);
+            await expect(remove(a.id)).resolves.toMatchObject({ status: 404 });
+            await expect(remove()).resolves.toMatchObject({ status: 400 });
+        });
+
         it('should not delete one that a folder needs, also to leave files out', async () => {
             const [a, b] = [await newTag('a'), await newTag('b')];
             await addFile([a.id]);

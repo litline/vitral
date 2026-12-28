@@ -86,7 +86,7 @@
         @if (some().length) {
             <div class="file-dialog__some">
                 <p class="ll-caption vitral-muted">{{ 'editor.some' | transloco }}</p>
-                <ll-tag-set>
+                <ll-tag-set class="file-dialog__many">
                     @for (tag of library.tagsOf(some()); track tag.id) {
                         <ll-tag size="sm" removable [hue]="tag.hue" (removed)="dropSome(tag.id)">{{ tag.name }}</ll-tag>
                     }

@@ -67,24 +67,25 @@ export class TagService implements ITagService {
         });
     }
 
-    public async delete(userId: string, id: number) {
+    public async delete(userId: string, ids: number[]) {
         await this.database.transaction(async (transaction) => {
             await lockPerson(transaction, userId);
 
-            const deleted = await transaction.query('delete from tags where id = $2 and owner_id = $1 returning id', [
-                userId,
-                id,
-            ]);
+            const deleted = await transaction.query(
+                'delete from tags where id = any($2::int[]) and owner_id = $1 returning id',
+                [userId, ids],
+            );
 
             if (!deleted.length) {
                 throw notFound('Tag');
             }
 
+            const gone = new Set(ids);
             const folders = await transaction.query<{ name: string; rule: FolderRule }>(
                 'select name, rule from folders where owner_id = $1 order by lower(name)',
                 [userId],
             );
-            const using = folders.filter(({ rule }) => ruleTags(rule).includes(id));
+            const using = folders.filter(({ rule }) => ruleTags(rule).some((id) => gone.has(id)));
 
             // Without it, a rule could let more files in. This undoes the deletion too
             if (using.length) {
@@ -94,9 +95,11 @@ export class TagService implements ITagService {
             // First the uploads: one that finishes meanwhile is already a file for the second
             for (const table of ['uploads', 'files']) {
                 await transaction.query(
-                    `update ${table} set tag_ids = array_remove(tag_ids, $2::int)
-                     where owner_id = $1 and tag_ids @> array[$2::int]`,
-                    [userId, id],
+                    `update ${table} set tag_ids = array(
+                        select tag from unnest(tag_ids) as tag where tag <> all($2::int[]) order by tag
+                     )
+                     where owner_id = $1 and tag_ids && $2::int[]`,
+                    [userId, ids],
                 );
             }
         });

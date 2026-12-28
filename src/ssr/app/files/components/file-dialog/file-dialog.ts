@@ -93,6 +93,12 @@ interface IGroup {
             border-block: 1px solid var(--ll-seam);
             list-style: none;
         }
+        .file-dialog__many {
+            max-height: min(200px, 30vh);
+            padding-inline-end: 10px;
+            overflow: hidden auto;
+            overscroll-behavior: contain;
+        }
         .file-dialog__tree li {
             display: flex;
             align-items: center;

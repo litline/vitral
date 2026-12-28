@@ -83,6 +83,38 @@ describe('Tags', () => {
         expect(api.tags.update).toHaveBeenCalledWith(2, { name: 'viaje', hue: null });
     });
 
+    it('should delete many at once, and keep the ones that a folder uses', async () => {
+        api.tags.deleteMany.mockResolvedValue();
+        const screen = await open();
+        const confirm = vi.spyOn(TestBed.inject(LlDialog), 'confirm').mockReturnValue(of(true));
+        const [all, photo, work] = screen.all<HTMLInputElement>('table input[type=checkbox]');
+        photo.click();
+        await screen.settle();
+        screen.all('[role=toolbar] button')[0].click();
+        await screen.settle();
+        expect(screen.text()).toContain('No se puede borrar ninguna');
+        expect(confirm).not.toHaveBeenCalled();
+
+        all.click();
+        await screen.settle();
+        expect(screen.text()).toContain('Seleccionados: 3');
+        api.tags.list.mockResolvedValue([PHOTO, TRAVEL]);
+        screen.all('[role=toolbar] button')[0].click();
+        await screen.settle();
+        expect(confirm.mock.calls[0][0].message).toContain('Se quedan las que usan las reglas de alguna carpeta: 2');
+        expect(api.tags.deleteMany).toHaveBeenCalledExactlyOnceWith([3]);
+        expect(work.isConnected).toBe(false);
+    });
+
+    it('should choose the ones that are not used', async () => {
+        const screen = await open();
+        await screen.press('Seleccionar las que no se usan (1)');
+
+        expect(screen.all('.ll-row--selected').map(({ textContent }) => textContent)).toStrictEqual([
+            expect.stringContaining('trabajo'),
+        ]);
+    });
+
     it('should delete only the ones that no folder uses', async () => {
         api.tags.delete.mockResolvedValue();
         const screen = await open();

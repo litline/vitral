@@ -1,0 +1,50 @@
+{
+    "post": {
+        "tags": [
+            "Tags"
+        ],
+        "operationId": "deleteTags",
+        "summary": "Deletes many tags at once, and takes them off their files. `TAG_IN_USE`: the rule of some folder names one of them, and none is deleted",
+        "security": [
+            {
+                "session": []
+            },
+            {
+                "application": []
+            }
+        ],
+        "requestBody": {
+            "required": true,
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "$ref": "../requests/tags-delete.request.json"
+                    }
+                }
+            }
+        },
+        "responses": {
+            "204": {
+                "description": "Done"
+            },
+            "400": {
+                "$ref": "../../common/responses/bad-request.response.json"
+            },
+            "401": {
+                "$ref": "../../common/responses/unauthorized.response.json"
+            },
+            "403": {
+                "$ref": "../../common/responses/forbidden.response.json"
+            },
+            "404": {
+                "$ref": "../../common/responses/not-found.response.json"
+            },
+            "409": {
+                "$ref": "../../common/responses/conflict.response.json"
+            },
+            "500": {
+                "$ref": "../../common/responses/internal-server-error.response.json"
+            }
+        }
+    }
+}

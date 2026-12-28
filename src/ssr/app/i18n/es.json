@@ -274,7 +274,21 @@
             "red": "Rojo",
             "gray": "Gris"
         },
-        "auto": "Tendrá el color de su carpeta principal. Si no está en ninguna, gris."
+        "auto": "Tendrá el color de su carpeta principal. Si no está en ninguna, gris.",
+        "selection": "Con las etiquetas seleccionadas",
+        "all": "Seleccionar todas las etiquetas",
+        "unused": "Seleccionar las que no se usan ({{count}})",
+        "allInUse": "No se puede borrar ninguna: las usan las reglas de alguna carpeta.",
+        "deleteMany": {
+            "title": "Borrar etiquetas",
+            "text": "Etiquetas que se borrarán: {{count}}. Se quitarán de los ficheros que las tienen, también de los que están en la papelera. Los ficheros no se borran.",
+            "confirm": "Borrar"
+        },
+        "deleteSome": {
+            "title": "Borrar etiquetas",
+            "text": "Etiquetas que se borrarán: {{count}}. Se quitarán de los ficheros que las tienen, también de los que están en la papelera. Los ficheros no se borran. Se quedan las que usan las reglas de alguna carpeta: {{kept}}.",
+            "confirm": "Borrar"
+        }
     },
     "trash": {
         "move": "A la papelera",

@@ -143,6 +143,9 @@ export class VitralApiClient {
             this.answer(this.client.PATCH('/api/tags/{id}', { params: { path: { id } }, body })),
         delete: (id: number): Promise<void> =>
             this.answer(this.client.DELETE('/api/tags/{id}', { params: { path: { id } } })),
+        /** All of them or, when a folder needs one, none. At most 1000 each time */
+        deleteMany: (ids: number[]): Promise<void> =>
+            this.answer(this.client.POST('/api/tags/delete', { body: { ids } })),
     };
 
     public readonly folders = {

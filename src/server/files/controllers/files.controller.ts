@@ -25,14 +25,23 @@ const QUERY = {
     type: 'object',
     properties: {
         after: { type: 'string', maxLength: 64 },
-        // It arrives as text: from 1 to 200
-        limit: { type: 'string', pattern: '^([1-9]\\d?|1\\d\\d|200)$' },
+        // They arrive as text: from 1 to 1000
+        limit: { type: 'string', pattern: '^([1-9]\\d{0,2}|1000)$' },
+        offset: { type: 'string', pattern: '^\\d{1,9}$' },
+        around: ID_PARAMS.properties.id,
         in: { enum: ['unclassified', 'drafts', 'trash'] },
         folder: ID_PARAMS.properties.id,
         search: { type: 'string', minLength: 1, maxLength: 200 },
     },
-    // One place or the other
-    not: { required: ['in', 'folder'] },
+    not: {
+        anyOf: [
+            // One place or the other
+            { required: ['in', 'folder'] },
+            // It already says where it begins
+            { required: ['after', 'offset'] },
+            { required: ['after', 'around'] },
+        ],
+    },
     additionalProperties: false,
 };
 /** The same, without a place: the rule says it, and it does not have to be of any folder */
@@ -41,7 +50,7 @@ const SEARCH = {
     properties: {
         rule: RULE,
         after: QUERY.properties.after,
-        limit: { type: 'integer', minimum: 1, maximum: 200 },
+        limit: { type: 'integer', minimum: 1, maximum: 1000 },
         search: QUERY.properties.search,
     },
     required: ['rule'],
@@ -120,10 +129,14 @@ export class FilesController implements IHTTPController {
     }
 
     public async list({ query }: Request, response: Response) {
-        const { limit, ...rest } = query as Omit<FilesQuery, 'limit'> & { limit?: string };
+        const { limit, offset, ...rest } = query as Omit<FilesQuery, 'limit' | 'offset'> & {
+            limit?: string;
+            offset?: string;
+        };
         const page = await this.fileService.list(currentUser(response).id, {
             ...rest,
             limit: limit ? Number(limit) : undefined,
+            offset: offset ? Number(offset) : undefined,
         });
 
         await new HTTPResponse(page, {}).reply(response);

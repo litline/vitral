@@ -31,6 +31,20 @@ const TAG = {
     properties: { name: { type: 'string', minLength: 1, maxLength: 64 }, hue: { enum: HUES } },
     additionalProperties: false,
 };
+const IDS = {
+    type: 'object',
+    properties: {
+        ids: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 1000,
+            uniqueItems: true,
+            items: { type: 'integer', minimum: 1, maximum: 999_999_999 },
+        },
+    },
+    required: ['ids'],
+    additionalProperties: false,
+};
 /** Without a color again, it has the one of its folder */
 const CHANGES = {
     ...TAG,
@@ -57,6 +71,12 @@ export class TagsController implements IHTTPController {
                 method: EHTTPMethod.POST,
                 action: this.create.bind(this),
                 middlewares: { before: [new ValidateBody({ ...TAG, required: ['name'] })] },
+            },
+            {
+                method: EHTTPMethod.POST,
+                path: '/delete',
+                action: this.deleteMany.bind(this),
+                middlewares: { before: [new ValidateBody(IDS)] },
             },
             {
                 method: EHTTPMethod.PATCH,
@@ -87,7 +107,12 @@ export class TagsController implements IHTTPController {
     }
 
     public async delete({ params }: Request, response: Response) {
-        await this.tagService.delete(currentUser(response).id, Number(params['id']));
+        await this.tagService.delete(currentUser(response).id, [Number(params['id'])]);
+        await new NoContentHTTPResponse().reply(response);
+    }
+
+    public async deleteMany({ body }: Request, response: Response) {
+        await this.tagService.delete(currentUser(response).id, body.ids);
         await new NoContentHTTPResponse().reply(response);
     }
 }

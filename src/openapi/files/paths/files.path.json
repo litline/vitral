@@ -30,9 +30,30 @@
                 "schema": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 200,
+                    "maximum": 1000,
                     "default": 100
                 }
+            },
+            {
+                "name": "offset",
+                "in": "query",
+                "required": false,
+                "schema": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 999999999
+                },
+                "description": "How many to skip, to begin anywhere. To go through all of them, `after` is better: new files do not move it"
+            },
+            {
+                "name": "around",
+                "in": "query",
+                "required": false,
+                "schema": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "description": "The page that has this file, counting pages of `limit`. If it is not in the place, the one of `offset`"
             },
             {
                 "name": "in",

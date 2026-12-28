@@ -2,6 +2,18 @@
     margin-top: var(--ll-space-lg);
 }
 
+.tags__bar {
+    margin-top: var(--ll-space-lg);
+
+    + .tags__table {
+        margin-top: 0;
+    }
+}
+
+.tags__select {
+    width: 24px;
+}
+
 .tags__folders {
     a {
         margin-inline-end: 12px;

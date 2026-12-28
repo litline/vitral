@@ -15,7 +15,7 @@ export function getApi() {
         updateMe: no(),
         files: { list: no(), search: no(), update: no(), delete: no(), download: no(), removeLocation: no() },
         trash: { add: no(), restore: no(), empty: no() },
-        tags: { list: no(), create: no(), update: no(), delete: no() },
+        tags: { list: no(), create: no(), update: no(), delete: no(), deleteMany: no() },
         folders: { list: no(), create: no(), update: no(), delete: no() },
         uploads: { list: no(), known: vi.fn().mockResolvedValue([]), create: no(), get: no(), complete: no(), cancel: no() },
         connections: { settings: no(), connect: no(), node: no() },

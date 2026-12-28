@@ -1,4 +1,5 @@
-import { inject, Injectable } from '@angular/core';
+import { formatNumber } from '@angular/common';
+import { inject, Injectable, LOCALE_ID } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { TranslocoService } from '@jsverse/transloco';
@@ -15,6 +16,7 @@ type Params = Record<string, string | number>;
 @Injectable({ providedIn: 'root' })
 export class FeedbackService {
     private readonly dialog = inject(LlDialog);
+    private readonly locale = inject(LOCALE_ID);
     private readonly snackBar = inject(LlSnackBar);
     private readonly transloco = inject(TranslocoService);
 
@@ -66,6 +68,11 @@ export class FeedbackService {
     }
 
     private text(key: string, params?: Params) {
-        return this.transloco.translate<string>(key, params);
+        const readable = Object.entries(params ?? {}).map(([name, value]) => [
+            name,
+            typeof value === 'number' ? formatNumber(value, this.locale) : value,
+        ]);
+
+        return this.transloco.translate<string>(key, Object.fromEntries(readable));
     }
 }

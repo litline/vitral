@@ -138,6 +138,24 @@ a:not([class]) {
     overflow-wrap: anywhere;
 }
 
+/* What can be done with the chosen ones of a list. It goes with the user */
+.vitral-bar {
+    @include ll.float;
+    position: sticky;
+    z-index: 2;
+    top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 7px 8px 7px 16px;
+
+    > span {
+        margin-inline-end: auto;
+    }
+}
+
 /* A place with nothing in it */
 .vitral-empty {
     display: grid;

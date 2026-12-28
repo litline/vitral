@@ -274,7 +274,21 @@
             "red": "Red",
             "gray": "Gray"
         },
-        "auto": "It will have the color of its main folder. If it is in none, gray."
+        "auto": "It will have the color of its main folder. If it is in none, gray.",
+        "selection": "With the selected tags",
+        "all": "Select all the tags",
+        "unused": "Select the unused ones ({{count}})",
+        "allInUse": "None of them can be deleted: the rules of some folder use them.",
+        "deleteMany": {
+            "title": "Delete tags",
+            "text": "Tags that will be deleted: {{count}}. They will be taken off the files that have them, also the ones in the trash. The files are not deleted.",
+            "confirm": "Delete"
+        },
+        "deleteSome": {
+            "title": "Delete tags",
+            "text": "Tags that will be deleted: {{count}}. They will be taken off the files that have them, also the ones in the trash. The files are not deleted. The ones that the rules of some folder use stay: {{kept}}.",
+            "confirm": "Delete"
+        }
     },
     "trash": {
         "move": "To the trash",

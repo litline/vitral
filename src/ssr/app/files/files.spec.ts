@@ -21,7 +21,8 @@ import { ITransferItem, TransfersStore } from '../transfers/transfers.store';
 
 import { Files } from './files';
 import { filesResolver } from './files.resolver';
-import { FilesStore, Place } from './files.store';
+import { Place } from './file-list.class';
+import { FilesStore } from './files.store';
 import { UploadsService } from './uploads.service';
 
 /** Reads what it is told, and the API gives it an id when it starts */
@@ -96,7 +97,7 @@ describe('Files', () => {
     beforeEach(() => {
         api = getApi();
         api.me.mockResolvedValue(ADA_ME);
-        api.files.list.mockResolvedValue({ data: [getFile('a', { tagIds: [2] })], next: 'a' });
+        api.files.list.mockResolvedValue({ data: [getFile('a', { tagIds: [2] })] });
         api.uploads.list.mockResolvedValue([]);
         api.tags.list.mockResolvedValue([PHOTO, TRAVEL, WORK]);
         api.folders.list.mockResolvedValue(getLibrary());
@@ -110,19 +111,13 @@ describe('Files', () => {
     });
 
     describe('places', () => {
-        it('should show the main folders and what is in none, and more files when asked', async () => {
+        it('should show the main folders and what is in none', async () => {
             const screen = await open();
             expect(api.files.list).toHaveBeenCalledWith({ in: 'unclassified' });
             expect(screen.all('a[ll-folder]').map(({ textContent }) => textContent)).toStrictEqual([
                 expect.stringMatching(/Fotos.*1.*foto/),
             ]);
             expect(screen.all('tr[ll-row]')[0].textContent).toMatch(/a\.pdf.*viaje.*48,2 MB/s);
-
-            api.files.list.mockResolvedValue({ data: [getFile('a'), getFile('b')] });
-            await screen.press('Ver más');
-            expect(api.files.list).toHaveBeenLastCalledWith({ in: 'unclassified', after: 'a' });
-            expect(screen.all('tr[ll-row]')).toHaveLength(2);
-            expect(screen.text()).not.toContain('Ver más');
         });
 
         it('should show a folder with its path, its rule and its folders', async () => {
@@ -160,7 +155,7 @@ describe('Files', () => {
 
             expect(api.files.list).not.toHaveBeenCalled();
             expect(api.folders.list).not.toHaveBeenCalled();
-            expect(TestBed.inject(FilesStore).files()).toStrictEqual([]);
+            expect(TestBed.inject(FilesStore).list.files()).toStrictEqual([]);
         });
 
         it('should not show the files of the place before, when they arrive late', async () => {
@@ -174,7 +169,7 @@ describe('Files', () => {
             answer({ data: [getFile('root')] });
             await late;
 
-            expect(store.files().map(({ id }) => id)).toStrictEqual(['drafts']);
+            expect(store.list.files().map(({ id }) => id)).toStrictEqual(['drafts']);
         });
 
         it('should not change what is on the screen until the user is in the other place', async () => {
@@ -187,27 +182,6 @@ describe('Files', () => {
             TestBed.inject(FilesStore).enter(arrival);
             await screen.settle();
             expect(screen.all('tr[ll-row]')[0].textContent).toContain('draft.pdf');
-        });
-
-        it('should have as many files as before when something changes', async () => {
-            const files = Array.from({ length: 450 }, (_, index) => getFile(`f${index}`));
-            const page = (from: number, count: number) => {
-                const data = files.slice(from, from + count);
-
-                return { data, next: from + count < files.length ? data.at(-1)!.id : undefined };
-            };
-            api.files.list.mockImplementation(async ({ after, limit = 100 } = {}) =>
-                page(files.findIndex(({ id }) => id === after) + 1, limit),
-            );
-            await open();
-            const store = TestBed.inject(FilesStore);
-            await store.loadMore();
-            await store.loadMore();
-            expect(store.files()).toHaveLength(300);
-
-            await store.reload();
-            expect(store.files().map(({ id }) => id)).toStrictEqual(files.slice(0, 300).map(({ id }) => id));
-            expect(store.more()).toBe(true);
         });
     });
 
@@ -250,6 +224,31 @@ describe('Files', () => {
             await screen.press('Vaciar la papelera');
             expect(api.files.delete).toHaveBeenCalledWith('a');
             expect(api.trash.empty).toHaveBeenCalled();
+        });
+
+        it('should move all of them, also the ones that nobody has seen', async () => {
+            const files = Array.from({ length: 2300 }, (_, index) => getFile(`f${index}`));
+            api.files.list.mockImplementation(async ({ after, limit = 100 } = {}) => {
+                const from = files.findIndex(({ id }) => id === after) + 1;
+                const data = files.slice(from, from + limit);
+
+                return {
+                    data,
+                    next: from + limit < files.length ? data.at(-1)!.id : undefined,
+                    ...(!after && { total: files.length, offset: 0 }),
+                };
+            });
+            const screen = await open();
+            expect(screen.all('tr[ll-row]').length).toBeLessThan(100);
+            screen.all('table input[type=checkbox]')[0].click();
+            await screen.settle();
+            expect(screen.text()).toContain('Seleccionados: 2.300');
+
+            api.files.list.mockResolvedValue({ data: [] });
+            await screen.press('A la papelera');
+            expect(api.trash.add.mock.calls.map(([ids]) => ids.length)).toStrictEqual([1000, 1000, 300]);
+            expect(screen.text()).toContain('2.300 ficheros en la papelera');
+            expect(screen.text()).not.toContain('Seleccionados');
         });
 
         it('should work with many at once', async () => {
@@ -847,7 +846,6 @@ describe('Files', () => {
                 document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: one, bubbles: true }));
                 await screen.settle();
             };
-            HTMLElement.prototype.scrollIntoView = vi.fn();
             await key('ArrowDown');
             expect(name()).toBeUndefined();
 

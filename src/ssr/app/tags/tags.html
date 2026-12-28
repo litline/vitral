@@ -5,14 +5,47 @@
             <p class="ll-body-md vitral-muted">{{ 'tags.text' | transloco }}</p>
         </div>
         <div class="vitral-header__buttons">
+            @if (unused().length; as count) {
+                <button ll-button type="button" (click)="choose(unused())">
+                    <ll-icon>checklist</ll-icon> {{ 'tags.unused' | transloco: { count: (count | number)! } }}
+                </button>
+            }
             <button ll-button="filled" type="button" (click)="open()">
                 <ll-icon>add</ll-icon> {{ 'tags.new' | transloco }}
             </button>
         </div>
     </header>
     @if (library.tags().length) {
+        @if (selected().length; as count) {
+            <div class="vitral-bar tags__bar" role="toolbar" [attr.aria-label]="'tags.selection' | transloco">
+                <span class="ll-label-md">{{ 'files.selected' | transloco: { count: (count | number)! } }}</span>
+                <button ll-button type="button" size="sm" (click)="deleteSelected()">
+                    <ll-icon>delete</ll-icon> {{ 'tags.delete.confirm' | transloco }}
+                </button>
+                <button ll-button="text" type="button" size="sm" (click)="choose([])">
+                    {{ 'files.clear' | transloco }}
+                </button>
+            </div>
+        }
         <div class="ll-table-container tags__table">
             <table ll-table [dataSource]="library.tags()">
+                <ng-container llColumnDef="select">
+                    <th ll-header-cell *llHeaderCellDef class="tags__select">
+                        <ll-checkbox
+                            [aria-label]="'tags.all' | transloco"
+                            [checked]="selected().length === library.tags().length"
+                            [indeterminate]="!!selected().length && selected().length < library.tags().length"
+                            (change)="toggleAll()"
+                        />
+                    </th>
+                    <td ll-cell *llCellDef="let tag" class="tags__select">
+                        <ll-checkbox
+                            [aria-label]="'files.select' | transloco: { name: tag.name }"
+                            [checked]="isSelected(tag)"
+                            (change)="toggle(tag)"
+                        />
+                    </td>
+                </ng-container>
                 <ng-container llColumnDef="name">
                     <th ll-header-cell *llHeaderCellDef>{{ 'files.name' | transloco }}</th>
                     <td ll-cell *llCellDef="let tag">
@@ -55,7 +88,7 @@
                     </td>
                 </ng-container>
                 <tr ll-header-row *llHeaderRowDef="columns"></tr>
-                <tr ll-row *llRowDef="let row; columns: columns"></tr>
+                <tr ll-row *llRowDef="let row; columns: columns" [class.ll-row--selected]="isSelected(row)"></tr>
             </table>
         </div>
     } @else {

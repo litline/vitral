@@ -10,6 +10,14 @@
         "next": {
             "type": "string",
             "description": "To ask for the next page. Without it, this is the last one"
+        },
+        "total": {
+            "type": "integer",
+            "description": "How many there are in every page. Not with `after`"
+        },
+        "offset": {
+            "type": "integer",
+            "description": "How many there are before the first one. Not with `after`"
         }
     },
     "required": [

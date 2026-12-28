@@ -88,7 +88,41 @@ describe('Files', () => {
         expect(second.next).toBeUndefined();
     });
 
-    it.each(['limit=0', 'limit=201', 'limit=a', 'other=1', 'after=nothing'])('should refuse %s', async (query) => {
+    it('should begin at any position, and say how many there are', async () => {
+        // The last one is the oldest
+        await Promise.all([1, 2, 3, 4, 5].map((day) => add(day, ADA, `2026-12-${20 - day} 10:00:00+00`)));
+        await add(6, BOB);
+        await database.query('update files set trashed_at = now() where id = $1', [id(3)]);
+        const page = async (query: string) => {
+            const { data, total, offset, next } = (await call('GET', `/files?${query}`)).body as FilePage;
+
+            return { ids: data.map((file) => file.id), total, offset, more: !!next };
+        };
+        const last = { ids: [id(4), id(5)], total: 4, offset: 2, more: false };
+
+        await expect(page('limit=2&offset=2')).resolves.toStrictEqual(last);
+        await expect(page('limit=2&offset=1')).resolves.toMatchObject({ ids: [id(2), id(4)], offset: 1, more: true });
+        await expect(page('limit=2&offset=9')).resolves.toMatchObject({ ids: [], total: 4 });
+        // The page where it is, whatever the position says
+        await expect(page(`limit=2&around=${id(5)}`)).resolves.toStrictEqual(last);
+        await expect(page(`limit=2&offset=2&around=${id(1)}`)).resolves.toMatchObject({ offset: 0 });
+        // It is not there: in the trash, or of someone else
+        await expect(page(`limit=2&offset=2&around=${id(3)}`)).resolves.toStrictEqual(last);
+        await expect(page(`limit=2&around=${id(6)}`)).resolves.toMatchObject({ offset: 0, total: 4 });
+        await expect(page(`in=trash&around=${id(3)}`)).resolves.toMatchObject({ ids: [id(3)], total: 1 });
+        await expect(page(`limit=1&search=file&around=${id(2)}`)).resolves.toMatchObject({ offset: 1, total: 4 });
+    });
+
+    it.each([
+        'limit=0',
+        'limit=1001',
+        'limit=a',
+        'other=1',
+        'after=nothing',
+        'offset=-1',
+        'around=nothing',
+        `after=1_${id(1)}&offset=1`,
+    ])('should refuse %s', async (query) => {
         await expect(call('GET', `/files?${query}`)).resolves.toMatchObject({ status: 400 });
     });
 

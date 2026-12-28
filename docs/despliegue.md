@@ -63,20 +63,12 @@ Se puede repetir sin perder nada. Para cambiar la contraseña, cámbiala en los 
 
 ## 5. Darte permiso
 
-Solo para el primer administrador. A los demás se les da desde Vitral, en *Administrar → Personas*.
+Los perfiles y los primeros administradores están en `access/administrators/administrators.json`, por su usuario de Bia. Una tarea los escribe cada 10 minutos: crea los [perfiles](diseno.md#permisos) si no hay ninguno, y nunca le quita nada a nadie. A los demás se les da desde Vitral, en *Administrar → Personas*.
 
-La orden crea también los [perfiles](diseno.md#permisos) la primera vez.
-
-En una terminal, y déjala abierta:
+Para no esperar:
 
 ```bash
-kubectl -n identity port-forward svc/kratos-admin 4434:80 & kubectl -n identity port-forward svc/keto-read 4466:80 & kubectl -n identity port-forward svc/keto-write 4467:80 & wait
-```
-
-En otra, en la raíz de Vitral, con tu usuario de Bia:
-
-```bash
-npm run grant-access -- xuty
+kubectl -n identity create job --from=cronjob/app-administrators app-administrators-manual
 ```
 
 ## 6. Comprobar
@@ -123,7 +115,7 @@ Para que otra [guarde aquí sus ficheros](diseno.md#aplicaciones). En el clúste
 1. **Su cliente**, en `access/clients`: `client_credentials`, `accessTokenStrategy: jwt` y `audience: [vitral]`. Con su secreto, como los demás.
 2. **Su perfil**, en `access/vitral/applications.json`. Una tarea lo escribe en Keto cada 10 minutos, y se lo quita a la cuenta de servicio que no esté ahí.
 
-El perfil tiene que existir: los primeros los crea [`grant-access`](#5-darte-permiso).
+El perfil tiene que existir: los primeros los crea [la tarea del paso 5](#5-darte-permiso).
 
 En local, con el Ory de Bia, lo hace todo un comando. Enseña el secreto una sola vez:
 

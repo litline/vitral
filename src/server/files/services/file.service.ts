@@ -18,6 +18,13 @@ import { IDownloadOptions, IFileService } from '../interfaces/file.service.inter
 
 const PAGE = 100;
 
+/** Files of a place, in its order */
+interface IChosen {
+    column: string;
+    where: string;
+    params: unknown[];
+}
+
 @injectable()
 export class FileService implements IFileService {
     constructor(
@@ -27,19 +34,22 @@ export class FileService implements IFileService {
         private readonly environment: Pick<IEnvironmentService, 'transferSecret'>,
     ) {}
 
-    /** The cursor is the date, in microseconds, and the id: new files do not move the pages that are left */
+    /**
+     * The cursor is the date, in microseconds, and the id: new files do not move the pages that are left. By position,
+     * they do, but it can begin anywhere
+     */
     public async list(userId: string, query: FilesQuery & Partial<FilesSearch>) {
-        const { after, limit = PAGE, in: place, folder, rule, search } = query;
+        const { after, around, limit = PAGE, offset = 0, in: place, folder, rule, search } = query;
         const [, date, id] = /^(\d+)_([0-9a-f-]{36})$/.exec(after ?? '') ?? [];
 
         if (after && !id) {
             throw new HTTPError(400, 'BAD_REQUEST', '"after" is not of any page');
         }
 
-        const params: unknown[] = [userId, date ?? null, id ?? null, limit + 1];
+        const params: unknown[] = [userId];
         const trash = place === 'trash';
         const column = trash ? 'trashed_at' : 'created_at';
-        const conditions = [trash ? 'trashed_at is not null' : 'trashed_at is null'];
+        const conditions = ['owner_id = $1', trash ? 'trashed_at is not null' : 'trashed_at is null'];
 
         // Whoever looks for something may have left it to prepare
         if (!trash && (place || folder || rule || !search)) {
@@ -62,16 +72,59 @@ export class FileService implements IFileService {
             ))`);
         }
 
+        const chosen: IChosen = { column, where: conditions.join(' and '), params };
+        const next = params.length + 1;
+
+        if (after) {
+            return this.page(
+                {
+                    ...chosen,
+                    where: `${chosen.where} and (${column}, id) <
+                        (timestamptz 'epoch' + $${next}::bigint * interval '1 microsecond', $${next + 1}::uuid)`,
+                    params: [...params, date, id],
+                },
+                limit,
+            );
+        }
+
+        const index = around && (await this.indexOf(around, chosen));
+        const from = typeof index === 'number' ? index - (index % limit) : offset;
+        const [page, [{ total }]] = await Promise.all([
+            this.page(chosen, limit, from),
+            this.database.query<{ total: number }>(
+                `select count(*)::int as total from files where ${chosen.where}`,
+                params,
+            ),
+        ]);
+
+        return { ...page, total, offset: from };
+    }
+
+    private async page({ column, where, params }: IChosen, limit: number, offset = 0) {
+        const next = params.length + 1;
         const rows = await this.database.query<IFileRow & { cursor: string }>(
             `select ${FILE_COLUMNS}, (extract(epoch from ${column}) * 1000000)::bigint || '_' || id as cursor
-             from files where owner_id = $1 and ${conditions.join(' and ')}
-                and ($2::bigint is null or (${column}, id) < (timestamptz 'epoch' + $2 * interval '1 microsecond', $3::uuid))
-             order by ${column} desc, id desc limit $4`,
-            params,
+             from files where ${where} order by ${column} desc, id desc limit $${next} offset $${next + 1}`,
+            [...params, limit + 1, offset],
         );
         const page = rows.slice(0, limit);
 
         return { data: page.map(toFile), ...(rows.length > limit && { next: page.at(-1)!.cursor }) };
+    }
+
+    /** How many there are before it. Nothing, if it is not one of them */
+    private async indexOf(id: string, { column, where, params }: IChosen): Promise<number | undefined> {
+        const [found] = await this.database.query<{ index: number }>(
+            `select (
+                select count(*)::int from files where ${where} and (${column}, id) > (one.moment, one.itself)
+             ) as index
+             from (
+                select ${column} as moment, id as itself from files where ${where} and id = $${params.length + 1}
+             ) as one`,
+            [...params, id],
+        );
+
+        return found?.index;
     }
 
     public async update(userId: string, changes: FilesUpdate) {

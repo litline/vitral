@@ -15,6 +15,9 @@ import { onceRendered } from '@common/functions/once-rendered.function';
 import { ruleText } from './functions/rule-text.function';
 import { Colored, tagHues } from './functions/tag-hues.function';
 
+/** The most that the API takes in one request */
+const BATCH = 1000;
+
 /** As it is seen: `hue` is always there, and `chosen` only if somebody chose it */
 export interface IColoredTag extends Tag {
     hue: LlHue;
@@ -42,6 +45,17 @@ export class LibraryStore {
         return this.loadedTags().map((tag): IColoredTag => ({ ...tag, hue: hues.get(tag.id)!, chosen: tag.hue }));
     });
     public readonly counts = this.library.asReadonly();
+    private readonly foldersByTag = computed(() => {
+        const folders = new Map<number, Folder[]>();
+
+        for (const folder of this.folders()) {
+            for (const id of new Set(ruleTags(folder.rule))) {
+                folders.set(id, [...(folders.get(id) ?? []), folder]);
+            }
+        }
+
+        return folders;
+    });
 
     public async load() {
         this.show(await this.bring());
@@ -135,7 +149,7 @@ export class LibraryStore {
     }
 
     public foldersWithTag(id: number) {
-        return this.folders().filter(({ rule }) => ruleTags(rule).includes(id));
+        return this.foldersByTag().get(id) ?? [];
     }
 
     /** Without a color, it has the one of its folder */
@@ -202,6 +216,17 @@ export class LibraryStore {
     public async deleteTag(id: number) {
         await this.api.tags.delete(id);
         await this.refresh();
+    }
+
+    public async deleteTags(ids: number[]) {
+        try {
+            for (let index = 0; index < ids.length; index += BATCH) {
+                await this.api.tags.deleteMany(ids.slice(index, index + BATCH));
+            }
+        } finally {
+            // Also when only some could be deleted
+            await this.refresh();
+        }
     }
 
     public async createFolder(folder: FolderCreate) {
