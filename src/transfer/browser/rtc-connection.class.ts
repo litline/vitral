@@ -1,17 +1,20 @@
 import { TransferAnswer, TransferRequest } from '../protocol/messages.type';
+import { natOf } from '../protocol/nat-of.function';
 import { FRAME_SIZE } from '../protocol/parts.function';
 
 import { IConnection, IPartRequest } from './connection.interface';
+import { Doors, ILane } from './doors.class';
 import { ConnectionBlockedError, ConnectionLostError, PartError } from './errors';
+import { IPeer, isOver, once, openPeer } from './open-peer.function';
 import { sha256 } from './sha256.function';
 
 /** Bytes waiting to leave: enough to never stop, and few to know how it is going */
 const MAX_BUFFERED = 1024 * 1024;
 const LOW_BUFFERED = 256 * 1024;
 
-/** The addresses of this side are found in much less, unless a STUN server does not answer */
-const GATHERING_TIMEOUT = 2500;
 const OPENING_TIMEOUT = 15_000;
+/** No STUN server has answered: only what is near can open, and it does it at once */
+const NEAR_TIMEOUT = 5000;
 /** Without a single byte moving, the connection is dead even if nobody has said it */
 const SILENCE_TIMEOUT = 30_000;
 
@@ -24,20 +27,6 @@ interface IExchange {
     reject(error: Error): void;
 }
 
-const once = (target: EventTarget, type: string, milliseconds: number, check: () => boolean) =>
-    new Promise<boolean>((resolve) => {
-        const finish = (done: boolean) => {
-            clearTimeout(timer);
-            target.removeEventListener(type, look);
-            resolve(done);
-        };
-        const look = () => check() && finish(true);
-        const timer = setTimeout(() => finish(false), milliseconds);
-
-        target.addEventListener(type, look);
-        look();
-    });
-
 /** Direct connection with the transfer service (WebRTC) */
 export class RtcConnection implements IConnection {
     private exchange?: IExchange;
@@ -47,38 +36,57 @@ export class RtcConnection implements IConnection {
     private alive = 0;
     private buffered = 0;
 
-    private constructor(
-        private readonly peer: RTCPeerConnection,
-        private readonly channel: RTCDataChannel,
-    ) {
+    private readonly peer: RTCPeerConnection;
+    private readonly channel: RTCDataChannel;
+    private readonly leave: () => void;
+
+    private constructor({ peer, channel, leave }: ILane) {
+        this.peer = peer;
+        this.channel = channel;
+        this.leave = leave;
         channel.binaryType = 'arraybuffer';
         channel.bufferedAmountLowThreshold = LOW_BUFFERED;
         channel.addEventListener('message', ({ data }) => this.receive(data));
         channel.addEventListener('close', () => this.close());
-        peer.addEventListener('connectionstatechange', () => {
-            // It could come back from `disconnected`, but opening another one is faster than waiting
-            if (['closed', 'disconnected', 'failed'].includes(peer.connectionState)) {
-                this.close();
-            }
-        });
+        peer.addEventListener('connectionstatechange', () => isOver(peer) && this.close());
     }
 
-    /** `connect` gives our description to the API, and returns the one of the transfer service */
-    public static async open(stunUrls: string[], connect: (sdp: string) => Promise<string>): Promise<RtcConnection> {
-        const peer = new RTCPeerConnection({ iceServers: stunUrls.length ? [{ urls: stunUrls }] : [] });
+    /**
+     * `connect` gives our description to the API, and returns the one of the transfer service. With `doors`, it also opens
+     * from the networks that give each call another port: only with a service that knows of them, not between browsers
+     */
+    public static async open(
+        stunUrls: string[],
+        connect: (sdp: string) => Promise<string>,
+        doors?: Doors,
+    ): Promise<RtcConnection> {
+        const lane = await doors?.join();
+
+        if (lane) {
+            return new RtcConnection(lane);
+        }
+
+        const first = await openPeer(stunUrls);
+
+        const { nat } = natOf(first.peer.localDescription!.sdp);
+
+        if (doors && nat === 'variable') {
+            return new RtcConnection(await doors.open(first, connect));
+        }
+
+        return this.connect(first, connect, stunUrls.length && nat === 'unknown' ? NEAR_TIMEOUT : OPENING_TIMEOUT);
+    }
+
+    private static async connect({ peer, channel }: IPeer, connect: (sdp: string) => Promise<string>, patience: number) {
+        const connection = new RtcConnection({ peer, channel, leave: () => peer.close() });
 
         try {
-            const channel = peer.createDataChannel('parts');
-            const connection = new RtcConnection(peer, channel);
-
-            await peer.setLocalDescription();
-            await once(peer, 'icegatheringstatechange', GATHERING_TIMEOUT, () => peer.iceGatheringState === 'complete');
             await peer.setRemoteDescription({ type: 'answer', sdp: await connect(peer.localDescription!.sdp) });
 
             const settled = () => channel.readyState === 'open' || connection.lost;
             await Promise.race([
-                once(channel, 'open', OPENING_TIMEOUT, settled),
-                once(peer, 'connectionstatechange', OPENING_TIMEOUT, settled),
+                once(channel, 'open', patience, settled),
+                once(peer, 'connectionstatechange', patience, settled),
             ]);
 
             if (channel.readyState !== 'open') {
@@ -134,8 +142,12 @@ export class RtcConnection implements IConnection {
     }
 
     public close() {
-        this.lost = true;
-        this.peer.close();
+        // Only once: others may go on through the same way
+        if (!this.lost) {
+            this.lost = true;
+            this.leave();
+        }
+
         this.exchange?.reject(new ConnectionLostError());
     }
 

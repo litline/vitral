@@ -53,6 +53,8 @@ const connection = await RtcConnection.open(stunUrls, (sdp) => api.connect(sdp))
 const part = await connection.get({ token, part: 0, onBytes: () => {} }, partLength(size, partSize, 0));
 ```
 
+Some networks, mostly of phones, give each call another port, and nothing opens. With `new Doors()` as the third argument, always the same one, it also opens from them.
+
 `PartQueue` shares a few connections among many files and tries again what fails. `UploadTransfer` uploads a file with it, and goes on where it was. `new Pace(4)` limits how many connections it opens.
 
 ## License

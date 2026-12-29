@@ -3,6 +3,7 @@
  * come from `files.download`, `uploads.create` and `connections`
  */
 export type { IConnection, IPartRequest } from '../transfer/browser/connection.interface';
+export { Doors } from '../transfer/browser/doors.class';
 export {
     ConnectionBlockedError,
     ConnectionLostError,

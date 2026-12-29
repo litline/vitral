@@ -5,6 +5,8 @@ import { writeFileSync } from 'node:fs';
 import { BlockIoClient } from '../../block-io/block-io-client.class';
 import { LoggerService } from '../../server/crosscutting/common/services/logger.service';
 
+import { natOf } from '../protocol/nat-of.function';
+
 import { ApiLink } from './api-link.class';
 import { Peers } from './peers.class';
 
@@ -32,6 +34,7 @@ const peers = new Peers({
     blockIo: new BlockIoClient(BLOCK_IO_URL, BLOCK_IO_TOKEN),
     store: (upload, part) => link.store(upload, part),
     onError: (error) => logger.warn('Transfer failed', { error }),
+    onDoors: (result) => logger.info(result.opened ? 'Door found' : 'No door found', { ...result }),
 });
 let connected = false;
 
@@ -52,7 +55,11 @@ void link.listen({
         const sdp = await peers.accept(offer);
 
         // Never the addresses: they say where people are
-        logger.info(sdp ? 'Connection accepted' : 'Connection refused', { user: offer.user, connections: peers.size });
+        logger.info(sdp ? 'Connection accepted' : 'Connection refused', {
+            user: offer.user,
+            connections: peers.size,
+            nat: natOf(offer.sdp).nat,
+        });
 
         return sdp;
     },

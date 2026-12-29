@@ -7,6 +7,7 @@ import { isApp, isPhoneApp } from '../../../transfer/app/is-app.function';
 import type { NativeApp } from '../../../transfer/app/native-app.class';
 import { INativeRoot, isRoot } from '../../../transfer/app/native.types';
 import { IConnection } from '../../../transfer/browser/connection.interface';
+import { Doors } from '../../../transfer/browser/doors.class';
 import { DownloadTransfer } from '../../../transfer/browser/download-transfer.class';
 import { IDownloadRecord, IUploadRecord } from '../../../transfer/browser/memory/memory-record.type';
 import { TransferMemory } from '../../../transfer/browser/memory/transfer-memory.class';
@@ -149,6 +150,7 @@ export class TransfersStore {
     private native?: Promise<NativeApp>;
     private phone?: NativeApp;
     private stunUrls?: Promise<string[]>;
+    private readonly doors = new Doors();
     private reading = 0;
     private leaving = false;
     private telling?: ReturnType<typeof setTimeout>;
@@ -991,6 +993,7 @@ export class TransfersStore {
             return await RtcConnection.open(
                 await this.settings(),
                 (sdp) => this.source.connect(sdp),
+                this.doors,
             );
         } catch (error) {
             this.stunUrls = undefined;

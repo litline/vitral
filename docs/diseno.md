@@ -260,6 +260,25 @@ Cada uno pregunta a un servidor STUN qué dirección se ve desde fuera, se las c
 - **Depende también del otro lado.** Tu operador móvil lo permitió en la prueba de abajo. Otros, o algunas wifis públicas, pueden impedirlo. Un [estudio con libp2p][punch] mide en torno a un 70 % de éxito.
 - **En casa va por la red local** sin tocar el DNS: los dos lados también se dan su dirección interna.
 
+### Redes que cambian de puerto
+
+Algunas operadoras, sobre todo de móvil, dan un puerto distinto para cada destino (CGNAT). Lo que ve un servidor STUN no le sirve a nadie más, y la conexión de arriba no se abre nunca. La solución está tomada de [Hyperswarm][hyperdht]:
+
+1. **El navegador lo nota antes de llamar:** dos servidores STUN ven dos puertos distintos.
+2. **Llama desde 64 conexiones a la vez**, las puertas. Cada una sale por un puerto que nadie conoce.
+3. **El servicio llama a puertos al azar** desde un solo sitio, 500 por segundo, hasta dar con una. Al haber 64, acierta la mitad de las veces en 700 llamadas, y el 95 % en 3.000.
+4. **La que se abre la usan todos.** Cada transferencia lleva su propio canal, y las demás puertas se cierran.
+
+En una red simulada, con Chrome 129 y este mismo código, se abrió en las 10 pasadas, entre 0,7 y 4,9 s. Antes fallaba a los 15 s.
+
+- **La API no cambia.** Las puertas viajan dentro de la descripción de WebRTC, en líneas que una versión anterior no entiende y deja pasar.
+- **Sigue sin abrirse ningún puerto en el router.** Hace falta que el del servidor sea de los que no cambian, y el servicio lo comprueba cada vez.
+- **Una búsqueda a la vez, y con tope.** El router de una casa recuerda un rato cada llamada sin respuesta, y no tiene memoria para muchas.
+- **Quien llega con un enlace no puede pedirlo.** La dirección a la que se llama la dice el navegador y no hay cómo comprobarla: solo se acepta de quien tiene cuenta, y nunca una dirección privada.
+- **El servicio apunta** el tipo de red de cada conexión (`nat`) y cómo fue cada búsqueda (`Door found`, `No door found`), sin direcciones.
+- **Si no pasa UDP, no hay nada que hacer** por aquí: queda el intermediario.
+- **Sin probar:** una operadora real, Firefox, Safari y Android.
+
 ### Pruebas reales: móvil con datos, 2026-12-25
 
 Un Android con Chrome y sin wifi, sin abrir puertos ni usar intermediario. Una sola pasada en cada sitio. Media en Mbps:
@@ -724,6 +743,7 @@ En su propio *namespace*, `vitral`. Los manifiestos y los pasos están en [despl
 [uidt]: https://developer.android.com/develop/background-work/background-tasks/uidt
 [original]: https://developer.android.com/training/data-storage/shared/media
 [lan]: https://developer.android.com/privacy-and-security/local-network-permission
+[hyperdht]: https://github.com/holepunchto/hyperdht
 [iroh]: https://github.com/n0-computer/iroh
 [iroh-web]: https://docs.iroh.computer/languages/wasm-browser.md
 [alerts]: https://developers.cloudflare.com/billing/manage/budget-alerts/
